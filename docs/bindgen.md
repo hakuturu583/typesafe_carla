@@ -76,7 +76,9 @@ A function has:
 - `out`: the result type, or `{type, name}` (optional; its default name is `out`);
 - `doc`: a comment for the header (optional).
 - `optional`: `{name, missing_in}`, for a method that a supported LibCarla
-  lacks (e.g. ue5-dev only). The call goes through `TSC_CALL_OPTIONAL` and
+  lacks -- one a newer branch added (e.g. ue58-dev only) as much as one a
+  newer branch removed (`Vehicle.get_failure_state`, gone in ue58-dev, so
+  `missing_in: ["ue58-dev"]`). The call goes through `TSC_CALL_OPTIONAL` and
   raises TSC_ERROR naming `name` (e.g.
   `TrafficManager.global_large_vehicle_wide_turn`) where the method is
   missing. `validate` accepts the method missing only on a libcarla build

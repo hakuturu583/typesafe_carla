@@ -1592,7 +1592,7 @@ tsc_status_t tsc_vehicle_close_door(tsc_vehicle_t *vehicle, int32_t door) {
 
 tsc_status_t tsc_vehicle_get_failure_state(tsc_vehicle_t *vehicle, int32_t *out) {
   return TSC_GUARD({
-    assign_out(out, "out", [&] { return static_cast<int32_t>(vehicle_of(vehicle).GetFailureState()); });
+    require_ptr(out, "out"); TSC_CALL_OPTIONAL_THEN(([&](auto &&r_) { *out = static_cast<int32_t>(r_); }), vehicle_of(vehicle), GetFailureState, "Vehicle.get_failure_state");
   });
 }
 
@@ -1860,6 +1860,12 @@ tsc_status_t tsc_world_get_actors_by_id(tsc_world_t *world, const uint32_t *acto
                                         tsc_actor_list_t **out_list) {
   return new_handle(__func__, out_list, [&] {
     return new tsc_actor_list(world_of(world).GetActors(to_vector(actor_ids, count, "actor_ids")));
+  }, "out_list");
+}
+
+tsc_status_t tsc_world_get_static_actors(tsc_world_t *world, tsc_actor_list_t **out_list) {
+  return new_handle(__func__, out_list, [&] {
+    tsc_actor_list_t *h_ = nullptr; TSC_CALL_OPTIONAL_THEN(([&](auto &&r_) { h_ = new tsc_actor_list(r_); }), world_of(world), GetStaticActors, "World.get_static_actors"); return h_;
   }, "out_list");
 }
 

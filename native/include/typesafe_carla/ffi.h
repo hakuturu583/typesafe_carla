@@ -74,7 +74,7 @@ extern "C" {
  * 5.3: sensor sources: tsc_sensor_source_t, tsc_sensor_source_install / _load /
  *      _push, tsc_sensor_data_new_image / _lidar / _semantic_lidar. */
 #define TSC_ABI_VERSION_MAJOR 5
-#define TSC_ABI_VERSION_MINOR 3
+#define TSC_ABI_VERSION_MINOR 4
 #define TSC_ABI_VERSION ((TSC_ABI_VERSION_MAJOR << 16) | TSC_ABI_VERSION_MINOR)
 
 /* ------------------------------------------------------------------------ */
@@ -320,6 +320,8 @@ TSC_API tsc_status_t tsc_world_get_actors(tsc_world_t *world, tsc_actor_list_t *
 TSC_API tsc_status_t tsc_world_get_actors_by_id(tsc_world_t *world,
                                                 const uint32_t *actor_ids, size_t count,
                                                 tsc_actor_list_t **out_list);
+/* The actors CARLA ue58-dev leaves out of the per-tick world snapshot because they do not move (static props, traffic signs and lights) or follow their walker (AI walker controllers). They are part of get_actors(); one RPC, re-fetched only after the server reports them changed. TSC_ERROR on a LibCarla without it. */
+TSC_API tsc_status_t tsc_world_get_static_actors(tsc_world_t *world, tsc_actor_list_t **out_list);
 TSC_API tsc_status_t tsc_world_get_blueprint_library(tsc_world_t *world,
                                                      tsc_blueprint_library_t **out_library);
 /* attachment_type: tsc_attachment_type_t, always checked; used only with a parent (may be NULL). */
@@ -1895,7 +1897,7 @@ TSC_API tsc_status_t tsc_vehicle_apply_ackermann_controller_settings(
 /* door: tsc_vehicle_door_t */
 TSC_API tsc_status_t tsc_vehicle_open_door(tsc_vehicle_t *vehicle, int32_t door);
 TSC_API tsc_status_t tsc_vehicle_close_door(tsc_vehicle_t *vehicle, int32_t door);
-/* state: tsc_vehicle_failure_state_t */
+/* state: tsc_vehicle_failure_state_t. CARLA ue58-dev dropped the failure state from the per-tick actor records and with it Vehicle::GetFailureState: TSC_ERROR there. */
 TSC_API tsc_status_t tsc_vehicle_get_failure_state(tsc_vehicle_t *vehicle, int32_t *out);
 TSC_API tsc_status_t tsc_vehicle_show_debug_telemetry(tsc_vehicle_t *vehicle, int32_t enabled);
 /* wheel_location: tsc_vehicle_wheel_location_t; *out in degrees */

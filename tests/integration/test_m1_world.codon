@@ -50,7 +50,16 @@ assert len(generated) > 100
 # --- Snapshots -------------------------------------------------------------------
 snap = world.wait_for_tick(10.0)
 print("snapshot", snap, snap.timestamp)
-assert snap.frame > 0 and len(snap) == len(world.get_actors())
+# CARLA ue58-dev leaves the actors that cannot move out of the per-tick state
+# (World.get_static_actors serves them), so the snapshot and the actor list
+# differ by exactly those; before that branch the snapshot held them all.
+statics = 0
+try:
+    statics = len(world.get_static_actors())
+except carla.CarlaError as e:
+    assert "is not available in LibCarla" in str(e), str(e)
+print("snapshot", len(snap), "+ static", statics, "actors", len(world.get_actors()))
+assert snap.frame > 0 and len(snap) + statics == len(world.get_actors())
 assert snap.timestamp.elapsed_seconds > 0.0
 first = snap[0]
 assert snap.find(first.id) is not None and snap.has_actor(first.id)

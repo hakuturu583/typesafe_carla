@@ -415,7 +415,12 @@ class Vehicle:
         _check(tsc_vehicle_close_door(self._h.ptr, _i32(door_idx.value, "door_idx")))
 
     def get_failure_state(self) -> VehicleFailureState:
-        """From the last tick's snapshot (no RPC)."""
+        """From the last tick's snapshot (no RPC).
+
+        A compile error in a program built for CARLA ue58-dev: it dropped the
+        failure state from the per-tick actor records, and Vehicle's
+        GetFailureState with it."""
+        carla_api_missing_in("Vehicle.get_failure_state", "ue58-dev")
         out = Ptr[i32](1)
         _check(tsc_vehicle_get_failure_state(self._h.ptr, out))
         return VehicleFailureState(int(out[0]))

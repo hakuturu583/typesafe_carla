@@ -186,7 +186,7 @@ def test_optional_methods_are_checked_against_the_carla_ref():
 # codon/typesafe_carla/_blocking.codon). Adding one is a deliberate change.
 BLOCKING_CALLS = {
     "tsc_world_tick", "tsc_world_wait_for_tick", "tsc_world_apply_settings_ext",
-    "tsc_world_get_map", "tsc_tick_listener_wait_for_frame",
+    "tsc_world_get_map", "tsc_world_get_static_actors", "tsc_tick_listener_wait_for_frame",
     "tsc_client_get_world", "tsc_client_load_world", "tsc_client_reload_world",
     "tsc_client_load_world_if_different", "tsc_client_generate_opendrive_world",
     "tsc_client_replay_file", "tsc_client_replay_file_ex", "tsc_client_apply_batch_sync",

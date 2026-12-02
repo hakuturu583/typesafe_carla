@@ -78,6 +78,15 @@ struct ActorData {
   bool is_traffic_light() const { return type_id == "traffic.traffic_light"; }
   // LibCarla's ActorFactory: every other "traffic." actor is a TrafficSign.
   bool is_traffic_sign() const { return !is_traffic_light() && type_id.rfind("traffic.", 0) == 0; }
+  // CARLA ue58-dev's World::GetStaticActors: an actor the server leaves out
+  // of the per-tick episode state because it cannot move (a static prop, a
+  // traffic sign or light) or because it is where its walker is (an AI walker
+  // controller attached to one). FWorldObserver::IsStaticActor also wants a
+  // non-dormant actor without physics, which the mock has no notion of.
+  bool is_static_actor() const {
+    return type_id.rfind("static.", 0) == 0 || is_traffic_light() || is_traffic_sign() ||
+           (is_walker_ai_controller() && parent.has_value());
+  }
   void set_light(rpc::TrafficLightState state) {  // restarts the phase timer
     light = state;
     elapsed = 0.0f;
@@ -867,6 +876,23 @@ SharedPtr<ActorList> World::GetActors() const {
   {
     std::lock_guard<std::mutex> lock(_episode->mutex);
     for (const auto &entry : _episode->actors) snapshot.push_back(entry.second);
+  }
+  std::vector<SharedPtr<Actor>> actors;
+  for (const auto &data : snapshot) actors.push_back(mock::MakeActor(_episode, data));
+  return std::make_shared<ActorList>(std::move(actors));
+}
+
+// CARLA ue58-dev (#10381, #10385): the actors the server leaves out of the
+// per-tick episode state, fetched with their own RPC. GetActors() still lists
+// them, and the mock's world snapshots still carry them (LibCarla ue5-dev's
+// behaviour, which the mock mirrors).
+SharedPtr<ActorList> World::GetStaticActors() const {
+  std::vector<mock::ActorData> snapshot;
+  {
+    std::lock_guard<std::mutex> lock(_episode->mutex);
+    for (const auto &entry : _episode->actors) {
+      if (entry.second.is_static_actor()) snapshot.push_back(entry.second);
+    }
   }
   std::vector<SharedPtr<Actor>> actors;
   for (const auto &data : snapshot) actors.push_back(mock::MakeActor(_episode, data));

@@ -7,7 +7,7 @@ from ._ffi import (Handle, CTransform, CWorldSettings, tsc_world_get_id, tsc_wor
                    TSC_NOT_FOUND, tsc_world_get_map,
                    tsc_world_get_snapshot, tsc_world_wait_for_tick)
 from ._ffi import CWorldSettingsExt, tsc_world_get_settings_ext, tsc_world_apply_settings_ext
-from ._ffi import tsc_actor_get_world
+from ._ffi import tsc_actor_get_world, tsc_world_get_static_actors
 from .errors import _check, _is_actor_id, _actor_id, _i32
 from ._eq import _f32, _f32_eq
 from .constants import AttachmentType
@@ -18,6 +18,7 @@ from .map import Map
 from .snapshot import WorldSnapshot
 from ._callbacks import _dispatch_point, _await_tick_callbacks
 from ._blocking import _blocking_begin, _blocking_end
+from ._carla_ref import carla_api_missing_in
 from ._fmt import fmt_g, fmt_g32, fmt_bool
 
 def _fixed_step(fixed: Optional[float]) -> float:
@@ -188,6 +189,23 @@ class World:
         ids = array([_actor_id(i) for i in actor_ids])
         out = Ptr[cobj](1)
         _check(tsc_world_get_actors_by_id(self._h.ptr, ids, len(actor_ids), out))
+        return ActorList(Handle(out[0]))
+
+    def get_static_actors(self) -> ActorList:
+        """The actors CARLA ue58-dev keeps out of the per-tick world snapshot:
+        those that cannot move (static props, traffic signs and lights) and the
+        AI walker controllers that are where their walker is. get_actors()
+        lists them as well; get_snapshot() and on_tick() do not.
+
+        One RPC, which LibCarla repeats only after the server reports the set
+        changed. A compile error in a program built for a CARLA whose LibCarla
+        has no World::GetStaticActors (0.10.0, ue5-dev, 1.0)."""
+        carla_api_missing_in("World.get_static_actors", "0.10.0", "ue5-dev", "1.0")
+        out = Ptr[cobj](1)
+        blk = _blocking_begin()  # one RPC to the server (issue #122)
+        rc = tsc_world_get_static_actors(self._h.ptr, out)
+        _blocking_end(blk)
+        _check(rc)
         return ActorList(Handle(out[0]))
 
     def get_actor(self, actor_id: int) -> Optional[Actor]:

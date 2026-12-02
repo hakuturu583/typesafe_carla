@@ -160,12 +160,6 @@ elseif(TSC_BACKEND STREQUAL "libcarla")
   set(ENABLE_ALL_WARNINGS OFF)
   set(ENABLE_RTTI ON)        # Actor::as_vehicle relies on dynamic_pointer_cast
   set(ENABLE_EXCEPTIONS ON)  # errors are caught and converted at the C ABI
-  # LibCarla's image I/O formats. ue58-dev (carla-simulator/carla#10419) adds
-  # jpeg, tiff, bmp, tga and pnm to the default and builds libjpeg-turbo and
-  # libtiff for them; the shim never uses LibCarla's ImageIO (it writes PNGs
-  # itself, native/src/sensor_image.cpp), so keep the previous default and
-  # link neither. A normal variable shadows CARLA's cache option (CMP0126).
-  set(LIBCARLA_IMAGE_SUPPORTED_FORMATS png)
 
   # CARLA unconditionally downloads SQLite for its server-side tools, but
   # carla-client never links it. Point FetchContent at an empty stand-in so the
@@ -224,6 +218,16 @@ elseif(TSC_BACKEND STREQUAL "libcarla")
     set(_tsc_fc_base "${CMAKE_BINARY_DIR}/_deps")
   endif()
   set(ZLIB_INCLUDE_DIRS "${_tsc_fc_base}/zlib-src;${_tsc_fc_base}/zlib-build")
+
+  # CARLA ue58-dev gave LibCarla's image output jpeg and tiff, each an
+  # ExternalProject (libjpeg-turbo, libtiff) that carla-client links. The shim
+  # never uses LibCarla's ImageIO -- native/src/sensor_image.cpp writes PNG
+  # itself, because LibCarla's build does not export libpng's headers -- and an
+  # ExternalProject's sources do not exist at configure time, so their licenses
+  # could not be collected into THIRD_PARTY_NOTICES from what was built.
+  # Build LibCarla with the formats that need no library of their own instead;
+  # the refs before ue58-dev ignore the variable.
+  set(LIBCARLA_IMAGE_SUPPORTED_FORMATS "png;bmp;tga;pnm")
 
   add_subdirectory("${TSC_CARLA_DIR}" "${CMAKE_BINARY_DIR}/carla" EXCLUDE_FROM_ALL SYSTEM)
   if(NOT TARGET carla-client)

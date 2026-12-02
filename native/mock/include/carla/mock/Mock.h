@@ -1538,6 +1538,8 @@ class World {
   SharedPtr<BlueprintLibrary> GetBlueprintLibrary() const;
   SharedPtr<ActorList> GetActors() const;
   SharedPtr<ActorList> GetActors(const std::vector<rpc::ActorId> &actor_ids) const;
+  // CARLA ue58-dev only: the actors that are not in the per-tick snapshot.
+  SharedPtr<ActorList> GetStaticActors() const;
   SharedPtr<Actor> GetActor(rpc::ActorId id) const;
   SharedPtr<Actor> SpawnActor(const ActorBlueprint &blueprint, const geom::Transform &transform,
                               Actor *parent = nullptr,

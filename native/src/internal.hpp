@@ -17,6 +17,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -436,16 +437,23 @@ inline const carla::client::Map &map_of(const tsc_map_t *m) {
 }
 
 // carla.Map(name, xodr_content) (bindings/map.yaml). When the XML does not
-// parse, LibCarla's throw_exception rethrows its runtime_error by value as a
-// plain std::exception, whose message is just "std::exception"; that one
-// error gets a readable message. Any other error (e.g. out_of_range from a
-// well-formed but inconsistent document) passes through unchanged.
+// parse, LibCarla's Map::MakeMap throws runtime_error("failed to generate
+// map") through throw_exception, which up to ue5-dev takes a
+// `const std::exception &` and slices it: the error arrives as a plain
+// std::exception whose message is just "std::exception". CARLA ue58-dev made
+// throw_exception a template, so the same error keeps its type and message.
+// Both are that one error, and both get the same readable message. Any other
+// error (e.g. out_of_range from a well-formed but inconsistent document)
+// passes through unchanged.
 inline carla::SharedPtr<carla::client::Map> new_map_from_opendrive(std::string name,
                                                                    std::string xodr_content) {
   try {
     return std::make_shared<carla::client::Map>(std::move(name), std::move(xodr_content));
   } catch (const std::exception &e) {
-    if (typeid(e) != typeid(std::exception)) throw;
+    if (typeid(e) != typeid(std::exception) &&
+        std::string_view(e.what()) != "failed to generate map") {
+      throw;
+    }
     throw std::runtime_error("the OpenDRIVE document does not parse");
   }
 }
