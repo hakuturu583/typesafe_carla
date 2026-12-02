@@ -323,6 +323,7 @@ int main(void) {
   expect_null_rejected(tsc_world_get_id(NULL, (uint64_t[1]){0}), "tsc_world_get_id");
   expect_null_rejected(tsc_world_get_actors(NULL, (tsc_actor_list_t *[1]){NULL}), "tsc_world_get_actors");
   expect_null_rejected(tsc_world_get_actors_by_id(NULL, NULL, 1, (tsc_actor_list_t *[1]){NULL}), "tsc_world_get_actors_by_id");
+  expect_null_rejected(tsc_world_get_static_actors(NULL, (tsc_actor_list_t *[1]){NULL}), "tsc_world_get_static_actors");
   expect_null_rejected(tsc_world_get_blueprint_library(NULL, (tsc_blueprint_library_t *[1]){NULL}), "tsc_world_get_blueprint_library");
   expect_null_rejected(tsc_world_spawn_actor(NULL, NULL, NULL, NULL, 99, (tsc_actor_t *[1]){NULL}), "tsc_world_spawn_actor");
   expect_null_rejected(tsc_world_try_spawn_actor(NULL, NULL, NULL, NULL, 99, (tsc_actor_t *[1]){NULL}), "tsc_world_try_spawn_actor");
@@ -393,6 +394,6 @@ int main(void) {
   if (tsc_junction_list_size(NULL) != 0) { fputs("tsc_junction_list_size(NULL)\n", stderr); ++g_failures; }
   expect_null_rejected(tsc_junction_list_get(NULL, 0, (tsc_junction_t *[1]){NULL}), "tsc_junction_list_get");
   if (g_failures != 0) return 1;
-  printf("test_generated: 359 generated functions reject NULL handles\n");
+  printf("test_generated: 360 generated functions reject NULL handles\n");
   return 0;
 }

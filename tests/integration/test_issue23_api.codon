@@ -114,8 +114,14 @@ try:
             pass
     vehicle.set_autopilot(True, tm.get_port())
     tm.set_osm_mode(False)
-    tm.set_respawn_dormant_vehicles(False)
-    tm.set_boundaries_respawn_dormant_vehicles(25.0, 100.0)
+    # CARLA ue58-dev and 1.0 dropped dormant-vehicle respawning.
+    try:
+        tm.set_respawn_dormant_vehicles(False)
+        tm.set_boundaries_respawn_dormant_vehicles(25.0, 100.0)
+    except carla.CarlaError as e:
+        assert "is not available in LibCarla" in str(e), str(e)
+        print("NOTE: dormant-vehicle respawning is not available in LibCarla",
+              carla.libcarla_version())
     tm.set_hybrid_physics_radius(70.0)
     tm.global_lane_offset(0.0)
     tm.keep_slow_lane_rule_percentage(vehicle, 0.0)

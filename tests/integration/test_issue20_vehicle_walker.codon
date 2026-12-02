@@ -54,10 +54,16 @@ try:
     print("ackermann speed", speed)
     assert abs(speed - 4.0) < 0.5, speed
 
-    # Failure state from the snapshot.
-    state = car.get_failure_state()
-    print("failure state", state)
-    assert state == carla.VehicleFailureState.NONE
+    # Failure state from the snapshot. CARLA ue58-dev left it out of the
+    # per-tick actor records and dropped Vehicle::GetFailureState with it.
+    try:
+        state = car.get_failure_state()
+        print("failure state", state)
+        assert state == carla.VehicleFailureState.NONE
+    except carla.CarlaError as e:
+        assert "is not available in LibCarla" in str(e), str(e)  # CARLA ue58-dev
+        print("NOTE: get_failure_state is not available in LibCarla",
+              carla.libcarla_version())
 
     # Telemetry and the vehicle's bones: in ue5-dev's LibCarla, not in 0.10.0's.
     try:
@@ -90,7 +96,18 @@ try:
         print("NOTE: the server reports no wheel steer angle")
     else:
         assert abs(fl) > 1.0
-    car.set_wheel_steer_direction(carla.VehicleWheelLocation.FR_Wheel, 10.0)  # visual only
+    # Visual only. A CARLA ue58-dev server (carla-simulator/carla#9943) turns
+    # the wheel bone only while the wheel animation override is on, and
+    # rejects the call otherwise; the override is in ue58-dev and 1.0 alone.
+    overridden = True
+    try:
+        car.set_wheel_animation_override(True)
+    except carla.CarlaError as e:
+        assert "is not available in LibCarla" in str(e), str(e)
+        overridden = False
+    car.set_wheel_steer_direction(carla.VehicleWheelLocation.FR_Wheel, 10.0)
+    if overridden:
+        car.set_wheel_animation_override(False)
 
     # Doors and the on-screen telemetry: asynchronous, nothing to read back.
     car.open_door(carla.VehicleDoor.All)
