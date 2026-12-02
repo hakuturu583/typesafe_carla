@@ -269,11 +269,13 @@ vehicle_wheel_location:
   to_carla: 'to_enum<carla::rpc::VehicleWheelLocation>({}, TSC_WHEEL_FL, TSC_WHEEL_BR, "wheel location")'
   invalid: 99
   cpp: ["carla::rpc::VehicleWheelLocation"]
-# tsc_vehicle_failure_state_t.
+# tsc_vehicle_failure_state_t. Written by a statement: the output of an
+# `optional` method (CARLA ue58-dev dropped rpc::VehicleFailureState with the
+# failure state of the per-tick actor records).
 vehicle_failure_state:
   c: int32_t
   codon: i32
-  from_carla: "static_cast<int32_t>({})"
+  assign: "*{out} = static_cast<int32_t>({})"
   cpp: ["carla::rpc::VehicleFailureState"]
 # Output buffer of transforms, two-call pattern (see bounding_box_buffer).
 transform_buffer:

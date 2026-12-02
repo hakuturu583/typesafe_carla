@@ -11,6 +11,11 @@ blocks:
       args: {actor_ids: uint32_array}
       out: {type: actor_list_handle, name: out_list}
       doc: "In request order; ids that name no actor are left out (as in LibCarla). Destroyed actors may still be listed (LibCarla's actor cache is only cleared when an episode starts)."
+    get_static_actors:
+      call: GetStaticActors
+      out: {type: actor_list_handle, name: out_list}
+      optional: {name: World.get_static_actors, missing_in: ["0.10.0", "ue5-dev", "1.0"]}
+      doc: "The actors CARLA ue58-dev leaves out of the per-tick world snapshot because they do not move (static props, traffic signs and lights) or follow their walker (AI walker controllers). They are part of get_actors(); one RPC, re-fetched only after the server reports them changed. TSC_ERROR on a LibCarla without it."
     get_blueprint_library:
       call: GetBlueprintLibrary
       out: {type: blueprint_library_handle, name: out_library}

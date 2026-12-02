@@ -20,7 +20,8 @@ blocks:
     get_failure_state:
       call: GetFailureState
       out: vehicle_failure_state
-      doc: "state: tsc_vehicle_failure_state_t"
+      optional: {name: Vehicle.get_failure_state, missing_in: ["ue58-dev"]}
+      doc: "state: tsc_vehicle_failure_state_t. CARLA ue58-dev dropped the failure state from the per-tick actor records and with it Vehicle::GetFailureState: TSC_ERROR there."
     show_debug_telemetry: {call: ShowDebugTelemetry, args: {enabled: bool}}
     get_wheel_steer_angle:
       call: GetWheelSteerAngle

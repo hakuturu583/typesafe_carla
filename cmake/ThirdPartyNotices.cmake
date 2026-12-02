@@ -17,9 +17,11 @@
 # notices without the sources.
 #
 # What carla-client links (both 0.10.0 and ue5-dev):
-#   - LibCarla itself and its vendored sources: pugixml, odrSpiral (compiled),
+#   - LibCarla itself and its vendored sources: odrSpiral (compiled),
 #     moodycamel ConcurrentQueue, Fast-Quadric-Mesh-Simplification and
 #     MeshReconstruction (header-only, compiled into LibCarla);
+#   - pugixml, vendored in LibCarla up to CARLA 1.0 and fetched as its own
+#     static library (pugixml::static) since ue58-dev;
 #   - Boost: the libraries CARLA requests and their dependencies, compiled
 #     (0.10.0 links atomic, chrono, container, context, coroutine, date_time,
 #     exception, filesystem, random, serialization, thread) and header-only
@@ -66,7 +68,7 @@ endfunction()
 
 # Link items covered by the notices below (by target name or library file).
 set(_TSC_COVERED_LINKS
-  "^(Boost::.*|boost_[a-z0-9_]+|RecastNavigation::(Recast|Detour|DetourCrowd)|Recast|Detour|DetourCrowd|png_static|zlibstatic|ZLIB::ZLIB|.*/libz\\.a|rpc)$")
+  "^(Boost::.*|boost_[a-z0-9_]+|RecastNavigation::(Recast|Detour|DetourCrowd)|Recast|Detour|DetourCrowd|png_static|zlibstatic|ZLIB::ZLIB|.*/libz\\.a|rpc|pugixml(::|-)static)$")
 # Link items that are system libraries, not shipped code.
 set(_TSC_SYSTEM_LINKS
   "^(Threads::Threads|m|dl|rt|pthread|-pthread|-lm|-ldl|/(usr/)?lib[^ ]*/lib(m|dl|rt|pthread)\\.(so|a))$")
@@ -341,12 +343,26 @@ function(tsc_collect_third_party_notices output)
     UPSTREAM "https://github.com/carla-simulator/carla" SOURCE "${TSC_CARLA_DIR}"
     FILES "${TSC_CARLA_DIR}/LICENSE" TEXT _carla_holders)
 
-  # The header credits pugxml (Kristen Wegner), which pugixml is based on.
-  _tsc_version("${_tp}/pugixml/pugixml.hpp" "pugixml parser - version ([0-9.]+)" _pugiv)
-  _tsc_leading_comment("${_tp}/pugixml/pugixml.hpp" _pugi "Arseny Kapoulkine" "Kristen Wegner")
-  _tsc_component(NAME "pugixml" VERSION "${_pugiv} (vendored in LibCarla)" LICENSE "MIT"
-    UPSTREAM "https://github.com/zeux/pugixml" SOURCE "${_tp}/pugixml"
-    HEADER _pugi FILES "${_tp}/pugixml/LICENSE.md")
+  # Vendored in LibCarla's sources (0.10.0, ue5-dev, 1.0), or, since CARLA
+  # ue58-dev upgraded it, fetched as its own target (pugixml::static).
+  if(EXISTS "${_tp}/pugixml")
+    set(_pugi_dir "${_tp}/pugixml")
+    set(_pugi_hpp "${_pugi_dir}/pugixml.hpp")
+    set(_pugi_where "vendored in LibCarla")
+    # That header credits pugxml (Kristen Wegner), which pugixml is based on;
+    # the releases CARLA fetches no longer carry the credit.
+    set(_pugi_holders "Arseny Kapoulkine" "Kristen Wegner")
+  else()
+    _tsc_dep_dir(pugixml _pugi_dir)
+    set(_pugi_hpp "${_pugi_dir}/src/pugixml.hpp")
+    set(_pugi_where "fetched by CARLA")
+    set(_pugi_holders "Arseny Kapoulkine")
+  endif()
+  _tsc_version("${_pugi_hpp}" "pugixml parser - version ([0-9.]+)" _pugiv)
+  _tsc_leading_comment("${_pugi_hpp}" _pugi ${_pugi_holders})
+  _tsc_component(NAME "pugixml" VERSION "${_pugiv} (${_pugi_where})" LICENSE "MIT"
+    UPSTREAM "https://github.com/zeux/pugixml" SOURCE "${_pugi_dir}"
+    HEADER _pugi FILES "${_pugi_dir}/LICENSE.md")
 
   _tsc_leading_comment("${_tp}/odrSpiral/odrSpiral.h" _odr "Copyright" "Apache License, Version 2.0")
   _tsc_component(NAME "odrSpiral" VERSION "(vendored in LibCarla)" LICENSE "Apache-2.0"

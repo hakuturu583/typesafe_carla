@@ -38,6 +38,17 @@ Use a client built from the same CARLA branch as your server: the RPC
 messages differ between branches (for example, `EpisodeSettings` gained a
 field in `ue58-dev`), so a mismatched client fails on such calls.
 
+`ue58-dev` also shrank the world snapshot the server sends on every tick: it
+leaves out the actors that cannot move (static props, traffic signs and
+lights) and the AI walker controllers that are where their walker is, and
+sends a traffic light's state as a compact record. LibCarla puts the pieces
+back, so `get_actors()`, `get_actor()`, `is_alive`, `get_transform()` and the
+semantic tags are unchanged -- but `world.get_snapshot()` and `on_tick()` list
+the remaining actors alone, and the others come from
+`world.get_static_actors()`, which that ref alone has. The same change dropped
+the vehicle failure state from the records: `Vehicle.get_failure_state()` is a
+compile error for `ue58-dev`, and available on every other ref.
+
 The published wheel contains LibCarla built from each CARLA UE5 ref listed in
 [`tools/release_carla_refs.txt`](../tools/release_carla_refs.txt): `ue5-dev`
 (the default), `ue58-dev`, and `1.0`, the CARLA 1.0 release tag (cut from

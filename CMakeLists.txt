@@ -219,6 +219,16 @@ elseif(TSC_BACKEND STREQUAL "libcarla")
   endif()
   set(ZLIB_INCLUDE_DIRS "${_tsc_fc_base}/zlib-src;${_tsc_fc_base}/zlib-build")
 
+  # CARLA ue58-dev gave LibCarla's image output jpeg and tiff, each an
+  # ExternalProject (libjpeg-turbo, libtiff) that carla-client links. The shim
+  # never uses LibCarla's ImageIO -- native/src/sensor_image.cpp writes PNG
+  # itself, because LibCarla's build does not export libpng's headers -- and an
+  # ExternalProject's sources do not exist at configure time, so their licenses
+  # could not be collected into THIRD_PARTY_NOTICES from what was built.
+  # Build LibCarla with the formats that need no library of their own instead;
+  # the refs before ue58-dev ignore the variable.
+  set(LIBCARLA_IMAGE_SUPPORTED_FORMATS "png;bmp;tga;pnm")
+
   add_subdirectory("${TSC_CARLA_DIR}" "${CMAKE_BINARY_DIR}/carla" EXCLUDE_FROM_ALL SYSTEM)
   if(NOT TARGET carla-client)
     message(FATAL_ERROR "CARLA at ${TSC_CARLA_DIR} did not define the carla-client target")
