@@ -26,6 +26,8 @@
 #     (asio, geometry, gil, algorithm, ...);
 #   - rpclib, with its bundled asio, msgpack-c, cppformat and optional-lite;
 #   - RecastNavigation (Recast, Detour, DetourCrowd), libpng and zlib.
+# ue58-dev no longer vendors pugixml (carla-simulator/carla#9889): CARLA fetches it
+# (FetchContent) and carla-client links pugixml::static.
 # Not linked: Eigen (fetched by CARLA, unused by the client), SQLite (replaced
 # by an empty stand-in; not linked) and Boost.Python (an empty target).
 #
@@ -66,7 +68,7 @@ endfunction()
 
 # Link items covered by the notices below (by target name or library file).
 set(_TSC_COVERED_LINKS
-  "^(Boost::.*|boost_[a-z0-9_]+|RecastNavigation::(Recast|Detour|DetourCrowd)|Recast|Detour|DetourCrowd|png_static|zlibstatic|ZLIB::ZLIB|.*/libz\\.a|rpc)$")
+  "^(Boost::.*|boost_[a-z0-9_]+|RecastNavigation::(Recast|Detour|DetourCrowd)|Recast|Detour|DetourCrowd|pugixml::static|pugixml-static|png_static|zlibstatic|ZLIB::ZLIB|.*/libz\\.a|rpc)$")
 # Link items that are system libraries, not shipped code.
 set(_TSC_SYSTEM_LINKS
   "^(Threads::Threads|m|dl|rt|pthread|-pthread|-lm|-ldl|/(usr/)?lib[^ ]*/lib(m|dl|rt|pthread)\\.(so|a))$")
@@ -305,6 +307,7 @@ function(tsc_collect_third_party_notices output)
     endif()
   endforeach()
   set(_tp "${TSC_CARLA_DIR}/LibCarla/source/third-party")
+  # pugixml is vendored except on ue58-dev, which fetches it instead.
   set(_known_vendored marchingcube moodycamel odrSpiral pugixml simplify)
   file(GLOB _vendored RELATIVE "${_tp}" "${_tp}/*")
   foreach(_v IN LISTS _vendored)
@@ -341,12 +344,23 @@ function(tsc_collect_third_party_notices output)
     UPSTREAM "https://github.com/carla-simulator/carla" SOURCE "${TSC_CARLA_DIR}"
     FILES "${TSC_CARLA_DIR}/LICENSE" TEXT _carla_holders)
 
-  # The header credits pugxml (Kristen Wegner), which pugixml is based on.
-  _tsc_version("${_tp}/pugixml/pugixml.hpp" "pugixml parser - version ([0-9.]+)" _pugiv)
-  _tsc_leading_comment("${_tp}/pugixml/pugixml.hpp" _pugi "Arseny Kapoulkine" "Kristen Wegner")
-  _tsc_component(NAME "pugixml" VERSION "${_pugiv} (vendored in LibCarla)" LICENSE "MIT"
-    UPSTREAM "https://github.com/zeux/pugixml" SOURCE "${_tp}/pugixml"
-    HEADER _pugi FILES "${_tp}/pugixml/LICENSE.md")
+  if(IS_DIRECTORY "${_tp}/pugixml")
+    # Vendored (0.10.0, ue5-dev, 1.0). The header credits pugxml (Kristen Wegner),
+    # which pugixml is based on.
+    _tsc_version("${_tp}/pugixml/pugixml.hpp" "pugixml parser - version ([0-9.]+)" _pugiv)
+    _tsc_leading_comment("${_tp}/pugixml/pugixml.hpp" _pugi "Arseny Kapoulkine" "Kristen Wegner")
+    _tsc_component(NAME "pugixml" VERSION "${_pugiv} (vendored in LibCarla)" LICENSE "MIT"
+      UPSTREAM "https://github.com/zeux/pugixml" SOURCE "${_tp}/pugixml"
+      HEADER _pugi FILES "${_tp}/pugixml/LICENSE.md")
+  else()
+    # Fetched by CARLA (ue58-dev, since carla-simulator/carla#9889).
+    _tsc_dep_dir(pugixml _pugixml)
+    _tsc_version("${_pugixml}/src/pugixml.hpp" "pugixml parser - version ([0-9.]+)" _pugiv)
+    _tsc_leading_comment("${_pugixml}/src/pugixml.hpp" _pugi "Arseny Kapoulkine" "MIT")
+    _tsc_component(NAME "pugixml" VERSION "${_pugiv}" LICENSE "MIT"
+      UPSTREAM "https://github.com/zeux/pugixml" SOURCE "${_pugixml}"
+      HEADER _pugi FILES "${_pugixml}/LICENSE.md")
+  endif()
 
   _tsc_leading_comment("${_tp}/odrSpiral/odrSpiral.h" _odr "Copyright" "Apache License, Version 2.0")
   _tsc_component(NAME "odrSpiral" VERSION "(vendored in LibCarla)" LICENSE "Apache-2.0"

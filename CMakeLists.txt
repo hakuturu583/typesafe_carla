@@ -160,6 +160,12 @@ elseif(TSC_BACKEND STREQUAL "libcarla")
   set(ENABLE_ALL_WARNINGS OFF)
   set(ENABLE_RTTI ON)        # Actor::as_vehicle relies on dynamic_pointer_cast
   set(ENABLE_EXCEPTIONS ON)  # errors are caught and converted at the C ABI
+  # LibCarla's image I/O formats. ue58-dev (carla-simulator/carla#10419) adds
+  # jpeg, tiff, bmp, tga and pnm to the default and builds libjpeg-turbo and
+  # libtiff for them; the shim never uses LibCarla's ImageIO (it writes PNGs
+  # itself, native/src/sensor_image.cpp), so keep the previous default and
+  # link neither. A normal variable shadows CARLA's cache option (CMP0126).
+  set(LIBCARLA_IMAGE_SUPPORTED_FORMATS png)
 
   # CARLA unconditionally downloads SQLite for its server-side tools, but
   # carla-client never links it. Point FetchContent at an empty stand-in so the

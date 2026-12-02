@@ -1110,8 +1110,10 @@ linked statically:
 - Boost (BSL-1.0);
 - rpclib (MIT), with its bundled asio, msgpack-c, cppformat and optional-lite;
 - RecastNavigation (Zlib), libpng (libpng-2.0 AND Libpng) and zlib (Zlib);
-- LibCarla's vendored pugixml, odrSpiral (Apache-2.0), moodycamel
-  ConcurrentQueue, Fast-Quadric-Mesh-Simplification and MeshReconstruction;
+- pugixml (MIT; vendored in LibCarla, except on ue58-dev, where CARLA
+  fetches it);
+- LibCarla's vendored odrSpiral (Apache-2.0), moodycamel ConcurrentQueue,
+  Fast-Quadric-Mesh-Simplification and MeshReconstruction;
 - the other MIT copyright holders named in LibCarla's own sources (e.g. the
   DVS sensor, GNSS measurement and vehicle physics files).
 
