@@ -8,7 +8,11 @@
 # passes on, merged into one include/, and imported targets that refer to them
 # relative to the prefix. Two include directories that hold the same header
 # with different contents fail the assembly (merging would change which one
-# the compiler finds).
+# the compiler finds), except a dependency's source and build directories
+# (FetchContent's <name>-src and <name>-build): there the build directory's
+# copy is the generated one the dependency installs (zlib 1.3.2, from CARLA
+# ue58-dev on, writes zconf.h there and leaves the template in its sources),
+# and it is kept.
 cmake_minimum_required(VERSION 3.27.2)
 
 if(NOT PB_DESC)
@@ -87,6 +91,23 @@ endforeach()
 # elsewhere (LibCarla/source, zlib's and libpng's source and build trees) only
 # files with a header extension are taken.
 set(_hdr_re "\\.(h|hh|hpp|hxx|h\\+\\+|inl|ipp|tcc|inc)$")
+# Whether two directories are one dependency's FetchContent source and build
+# directories (<base>/<name>-src, <base>/<name>-build): "build-first",
+# "build-second" or "no".
+function(_pb_src_build_pair first second out)
+  # (${CMAKE_MATCH_1} is expanded before MATCHES runs: test it separately.)
+  set(_r "no")
+  if(first MATCHES "^(.*)-build$")
+    if(second STREQUAL "${CMAKE_MATCH_1}-src")
+      set(_r "build-first")
+    endif()
+  elseif(first MATCHES "^(.*)-src$")
+    if(second STREQUAL "${CMAKE_MATCH_1}-build")
+      set(_r "build-second")
+    endif()
+  endif()
+  set(${out} "${_r}" PARENT_SCOPE)
+endfunction()
 set(_nfiles 0)
 foreach(_root IN LISTS PB_INCLUDE_DIRECTORIES)
   if(NOT IS_DIRECTORY "${_root}")
@@ -103,11 +124,20 @@ foreach(_root IN LISTS PB_INCLUDE_DIRECTORIES)
     if(EXISTS "${_to}")
       file(SHA256 "${_to}" _a)
       file(SHA256 "${_root}/${_f}" _b)
-      if(NOT _a STREQUAL _b)
+      if(_a STREQUAL _b)
+        continue()
+      endif()
+      _pb_src_build_pair("${_from_${_f}}" "${_root}" _pair)
+      if(_pair STREQUAL "build-first")
+        continue()
+      elseif(NOT _pair STREQUAL "build-second")
         message(FATAL_ERROR "LibCarla prebuilt: include/${_f} differs between include "
                             "directories (${_root} and ${_from_${_f}}); cannot merge them")
       endif()
-      continue()
+      message(STATUS "LibCarla prebuilt: include/${_f} from ${_root} (generated), "
+                     "not ${_from_${_f}}")
+      file(REMOVE "${_to}")
+      math(EXPR _nfiles "${_nfiles} - 1")
     endif()
     set(_from_${_f} "${_root}")
     get_filename_component(_d "${_to}" DIRECTORY)
