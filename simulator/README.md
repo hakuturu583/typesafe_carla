@@ -1,0 +1,115 @@
+# typesafe-carla-sim
+
+A CARLA-compatible traffic simulator without a renderer, written in Rust.
+It speaks LibCarla's **ue58-dev** RPC and streaming protocols, so
+[typesafe_carla](../README.md) (built for `ue58-dev`, `TYPESAFE_CARLA_CARLA_REF=ue58-dev`)
+connects to it exactly as to a CARLA server — and so does any other
+LibCarla client of that branch.
+
+In the spirit of Autoware's `simple_planning_simulator`: actors are
+bounding boxes that move kinematically on the HD map's road surface. There
+is no physics engine and no rendering.
+
+| | |
+|---|---|
+| Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` |
+| Height | Every vehicle and walker is draped on the road surface (elevation, superelevation, lane heights); vehicles pitch with the grade, and gravity acts along it |
+| Vehicles | Kinematic bicycle model with first-order throttle/brake and steering lags; `VehicleControl` and Ackermann control; lights, doors, physics control (max steer angle, mass) |
+| Traffic Manager | Works unchanged (it runs in the client): lane following, traffic lights, collision avoidance |
+| Walkers | `WalkerControl`, and server-side navigation for `controller.ai.walker` (start/go_to_location/set_max_speed/stop, random sidewalk destinations) |
+| Traffic lights | From the map's signals (`1000001`), grouped per junction, cycling green → yellow → all-red; set state/times, freeze, reset, group queries; vehicles see the light they are stopped at (`is_at_traffic_light`) |
+| Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle`, `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side) |
+| Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures — is refused at spawn time with an error. Also the recorder/replayer |
+
+## Running
+
+```sh
+cargo run --release -- --port 2000                   # asynchronous, real time
+cargo run --release -- --sync --fixed-delta 0.05     # the client ticks
+cargo run --release -- --map path/to/Town01.xodr
+cargo run --release -- --maps-dir ~/maps             # load_world("Town01") finds ~/maps/Town01.xodr
+cargo run --release -- --dump-map GridTown.xodr      # write the built-in map
+```
+
+RPC listens on `--port`, the sensor/world streams on `--port + 1`.
+
+## Python launcher
+
+```sh
+pip install ./simulator        # builds the wheel with maturin (needs cargo)
+```
+
+```python
+from typesafe_carla_sim import Simulator
+
+with Simulator(port=2000, sync=True, fixed_delta=0.05) as sim:
+    ...   # run your typesafe_carla program against localhost:2000
+```
+
+`Simulator(port=0)` picks a free port pair. From a source checkout without
+installing, `PYTHONPATH=simulator/python` works too: the launcher finds
+`target/release/typesafe-carla-sim`, or builds it with cargo. There is also a
+command line:
+
+```sh
+python -m typesafe_carla_sim --port 2000 --sync --fixed-delta 0.05
+```
+
+## With typesafe_carla
+
+```sh
+cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue58-dev && cmake --build build-carla -j
+export TYPESAFE_CARLA_LIB=$PWD/build-carla/libtypesafe_carla_ffi.so TYPESAFE_CARLA_CHECK_REF=ue58-dev
+uv run typesafe-codon run examples/traffic.py
+```
+
+(With an installed wheel, `TYPESAFE_CARLA_CARLA_REF=ue58-dev` selects the
+matching native library.)
+
+## How it is put together
+
+- `src/rpc.rs` — rpclib's msgpack-rpc framing and every RPC function LibCarla's
+  `client::detail::Client` calls (`Response<T>` / `Metadata` encodings).
+- `src/stream.rs` — LibCarla's streaming protocol (stream id handshake,
+  size-prefixed messages); the latest world snapshot is replayed to late
+  subscribers so a synchronous `tick()` never waits for a missed frame.
+- `src/world.rs` — actors, kinematics, traffic lights, sensors, and the
+  per-frame `EpisodeStateSerializer` snapshot (whole states; traffic lights
+  and signs are static actors served by `get_static_actors`, as ue58-dev
+  expects).
+- `src/odr.rs` — adapter over `xodr` (lane lookup, heights, signals, spawn
+  points); `src/gridmap.rs` generates GridTown.
+- `src/blueprints.rs` — the blueprint library.
+
+```sh
+cargo test
+```
+
+## Compatibility
+
+Against typesafe_carla's own server test suite (`tests/test_integration.py`,
+written for a real CARLA server), built for `ue58-dev`: 14 of 25 programs
+pass unchanged. Of the others, 10 stop at the first camera/LiDAR spawn or
+recorder call (by design), and `test_optional_none` walks `get_left_lane()`
+from the first waypoint that has one, which on a two-way single-lane road
+alternates between lanes 1 and -1 forever (LibCarla's `Map::GetLeft`); it
+relies on a CARLA town's road order.
+
+With the Traffic Manager driving 24 vehicles on GridTown for 60 s
+(synchronous, 20 Hz), vehicles stay within 5 cm of the lane center on
+average (0.7 m at most, in turns), stop at red lights and never enter a
+junction on red.
+
+## Speed
+
+Synchronous mode, 0.05 s steps, on a 4-core cloud VM:
+
+| | ms per tick | × real time |
+|---|---|---|
+| server alone, 36 vehicles + 25 walkers | 0.34 | ~150 |
+| server alone, 300 vehicles + 200 walkers | 1.8 | ~28 |
+| typesafe_carla client, 36 vehicles, own control | 0.67 | ~75 |
+| typesafe_carla client, 36 vehicles under the Traffic Manager + 25 walkers | 2.2 | ~23 |
+
+With the Traffic Manager, most of a tick is the TM itself (in the client).
+`cargo test --release bench_tick -- --ignored --nocapture` measures the server.

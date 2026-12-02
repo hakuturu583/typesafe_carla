@@ -1,0 +1,26 @@
+[build-system]
+requires = ["maturin>=1.5,<2"]
+build-backend = "maturin"
+
+[project]
+name = "typesafe-carla-sim"
+version = "0.1.0"
+description = "A CARLA-compatible (LibCarla ue58-dev protocol) traffic simulator without rendering, for typesafe_carla"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+keywords = ["carla", "simulation", "traffic", "opendrive"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering",
+]
+
+[tool.maturin]
+# Ships the Rust executable (typesafe-carla-sim) in the wheel's scripts and
+# the Python launcher package beside it.
+bindings = "bin"
+python-source = "python"
+module-name = "typesafe_carla_sim"
+strip = true

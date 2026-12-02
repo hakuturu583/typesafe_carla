@@ -1,0 +1,17 @@
+[package]
+name = "typesafe-carla-sim"
+version = "0.1.0"
+edition = "2021"
+description = "A lightweight CARLA-compatible traffic simulator (no rendering) for typesafe_carla"
+license = "MIT"
+
+[[bin]]
+name = "typesafe-carla-sim"
+path = "src/main.rs"
+
+[dependencies]
+rmpv = "1"
+xodr = "0.8"
+
+[profile.release]
+opt-level = 3
