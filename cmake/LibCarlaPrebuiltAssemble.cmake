@@ -8,7 +8,7 @@
 # passes on, merged into one include/, and imported targets that refer to them
 # relative to the prefix. Two include directories that hold the same header
 # with different contents fail the assembly (merging would change which one
-# the compiler finds).
+# the compiler finds), except zlib's zconf.h (see below).
 cmake_minimum_required(VERSION 3.27.2)
 
 if(NOT PB_DESC)
@@ -103,6 +103,19 @@ foreach(_root IN LISTS PB_INCLUDE_DIRECTORIES)
     if(EXISTS "${_to}")
       file(SHA256 "${_to}" _a)
       file(SHA256 "${_root}/${_f}" _b)
+      if(NOT _a STREQUAL _b AND _f STREQUAL "zconf.h"
+         AND (EXISTS "${_root}/zlib.h" OR EXISTS "${_from_${_f}}/zlib.h")
+         AND NOT (EXISTS "${_root}/zlib.h" AND EXISTS "${_from_${_f}}/zlib.h"))
+        # zlib >= 1.3.2 (CARLA ue58-dev) keeps its zconf.h in the source tree
+        # next to the one its build configures (older zlib renamed it). Only
+        # zlib.h includes it, by quotes, so the compiler always took the copy
+        # in zlib.h's own directory: keep that one.
+        if(EXISTS "${_root}/zlib.h")
+          file(COPY_FILE "${_root}/${_f}" "${_to}")
+          set(_from_${_f} "${_root}")
+        endif()
+        continue()
+      endif()
       if(NOT _a STREQUAL _b)
         message(FATAL_ERROR "LibCarla prebuilt: include/${_f} differs between include "
                             "directories (${_root} and ${_from_${_f}}); cannot merge them")
