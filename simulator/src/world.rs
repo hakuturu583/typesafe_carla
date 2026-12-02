@@ -1574,3 +1574,79 @@ mod tests {
         assert!(w.actors[&wid].tf.location.x > x0 + 1.0);
     }
 }
+
+#[cfg(test)]
+mod bench {
+    use super::*;
+
+    /// cargo test --release bench_tick -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn bench_tick() {
+        for (nv, nw) in [(36usize, 25usize), (100, 100), (300, 200)] {
+            let mut w = World::new(Arc::new(Streams::default()), 2001, None, 7);
+            w.load_map("GridTown", true).unwrap();
+            w.settings.fixed_delta_seconds = Some(0.05);
+            let pts = w.spawn_points.clone();
+            let mut spawned = 0;
+            // Spread vehicles along the lanes (several per spawn point when needed).
+            'outer: for k in 0..20 {
+                for p in &pts {
+                    let mut tf = *p;
+                    let yaw = tf.rotation.yaw.to_radians();
+                    tf.location.x += yaw.cos() * 6.0 * k as f32;
+                    tf.location.y += yaw.sin() * 6.0 * k as f32;
+                    let desc = ActorDescription {
+                        uid: 0,
+                        id: "vehicle.audi.a2".into(),
+                        attributes: vec![],
+                    };
+                    if let Ok(id) = w.spawn(desc, tf, 0) {
+                        if let Kind::Vehicle(v) = &mut w.actors.get_mut(&id).unwrap().kind {
+                            v.control.throttle = 0.3;
+                        }
+                        spawned += 1;
+                        if spawned == nv {
+                            break 'outer;
+                        }
+                    }
+                }
+            }
+            let mut walkers = 0;
+            while walkers < nw {
+                let p = w.random_sidewalk_point().unwrap();
+                let desc = ActorDescription {
+                    uid: 0,
+                    id: "walker.pedestrian.0001".into(),
+                    attributes: vec![],
+                };
+                if let Ok(id) = w.spawn(
+                    desc,
+                    Transform {
+                        location: Vec3::new(p.x, p.y, p.z + 1.0),
+                        rotation: Rotation::default(),
+                    },
+                    0,
+                ) {
+                    if let Kind::Walker(m) = &mut w.actors.get_mut(&id).unwrap().kind {
+                        m.nav = Some(Nav {
+                            target: None,
+                            max_speed: 1.4,
+                        });
+                    }
+                    walkers += 1;
+                }
+            }
+            for _ in 0..20 {
+                w.tick();
+            }
+            let n = 400;
+            let t0 = Instant::now();
+            for _ in 0..n {
+                w.tick();
+            }
+            let per = t0.elapsed().as_secs_f64() / n as f64;
+            println!("{spawned} vehicles, {walkers} walkers: {:.3} ms/tick -> {:.0} ticks/s, {:.0}x real time at 0.05 s steps", per * 1e3, 1.0 / per, 0.05 / per);
+        }
+    }
+}
