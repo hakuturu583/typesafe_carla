@@ -18,6 +18,8 @@ import os
 import platform as host
 import shutil
 import tarfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +47,31 @@ KEEP = ("bin/", "lib/codon/")
 LLVM_LICENSE = "include/llvm/Support/LICENSE.TXT"
 
 
+# GitHub's release and raw endpoints fail now and then (a 5xx, a reset, a rate
+# limit). A build that stops at the first of those costs a whole CI run and
+# makes a scheduled failure look like a real breakage, so try again a few
+# times with a growing pause. A 4xx other than 403/429 is the answer, not a
+# hiccup: it is raised at once. What is accepted is still the pinned sha256.
+_ATTEMPTS = 4
+
+
+def _download(url: str) -> bytes:
+    for attempt in range(1, _ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310 (pinned https URL)
+                return response.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code not in (403, 429):
+                raise
+            last: Exception = e
+        except (urllib.error.URLError, OSError) as e:
+            last = e
+        if attempt == _ATTEMPTS:
+            raise RuntimeError(f"{url}: download failed after {_ATTEMPTS} attempts: {last}")
+        time.sleep(2**attempt)
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def _fetch(url: str, sha256: str, cache: Path) -> bytes:
     cached = cache / hashlib.sha256(url.encode()).hexdigest()
     if cached.is_file():
@@ -52,8 +79,7 @@ def _fetch(url: str, sha256: str, cache: Path) -> bytes:
         if hashlib.sha256(data).hexdigest() == sha256:
             return data
         cached.unlink()  # stale or truncated: download again
-    with urllib.request.urlopen(url) as response:  # noqa: S310 (pinned https URL)
-        data = response.read()
+    data = _download(url)
     digest = hashlib.sha256(data).hexdigest()
     if digest != sha256:
         raise RuntimeError(f"{url}: sha256 {digest} does not match pinned {sha256}")
