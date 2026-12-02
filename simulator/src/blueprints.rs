@@ -39,6 +39,30 @@ pub enum BpKind {
     Rendering,
 }
 
+impl BpKind {
+    /// The sensor's serializer index in LibCarla's SensorRegistry, for the
+    /// sensors that stream data from the server.
+    pub fn sensor_type(self) -> Option<u64> {
+        match self {
+            BpKind::Collision => Some(0),
+            BpKind::Gnss => Some(4),
+            BpKind::Imu => Some(5),
+            BpKind::Obstacle => Some(7),
+            _ => None,
+        }
+    }
+    /// Measurements (sent every sensor tick, the latest replayed to a late
+    /// subscriber), as opposed to events (sent when they happen, live only).
+    pub fn is_measurement(self) -> bool {
+        matches!(self, BpKind::Gnss | BpKind::Imu)
+    }
+    /// Sends something every sensor tick (measurements and the obstacle
+    /// detector); collisions come from the collision pass.
+    pub fn ticks(self) -> bool {
+        matches!(self, BpKind::Gnss | BpKind::Imu | BpKind::Obstacle)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Blueprint {
     pub id: String,

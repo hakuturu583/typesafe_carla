@@ -3,8 +3,8 @@
 
 use crate::blueprints::{self, Blueprint, BpKind};
 use crate::msg::*;
-use crate::odr::{normalize_deg, OpenDrive};
-use crate::stream::Streams;
+use crate::odr::{normalize_deg, OpenDrive, RoadPos};
+use crate::stream::{message, Message, Streams};
 use rmpv::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f32::consts::PI;
@@ -14,13 +14,12 @@ use std::time::Instant;
 
 pub const EPISODE_STREAM: u32 = 1;
 const GRAVITY: f32 = 9.81;
-
-// Sensor type ids: the index of the serializer in LibCarla's SensorRegistry.
-const SENSOR_COLLISION: u64 = 0;
-const SENSOR_GNSS: u64 = 4;
-const SENSOR_IMU: u64 = 5;
-const SENSOR_OBSTACLE: u64 = 7;
+/// Serializer index of FWorldObserver in LibCarla's SensorRegistry.
 const SENSOR_WORLD_OBSERVER: u64 = 17;
+/// Green, yellow and all-red seconds of a traffic light, as CARLA's defaults.
+const DEFAULT_LIGHT_TIMES: (f32, f32, f32) = (10.0, 3.0, 2.0);
+/// Below this horizontal move (m) an actor keeps its ground height and pitch.
+const RESNAP_DISTANCE: f32 = 0.01;
 
 // rpc::TrafficLightState
 pub const TL_RED: u8 = 0;
@@ -37,23 +36,24 @@ pub struct VehicleModel {
     /// Front wheel angle (rad), positive to the right.
     pub steer: f32,
     pub accel: f32,
-    pub yaw_rate: f32,
     pub wheelbase: f32,
     pub max_steer_deg: f32,
     pub mass: f32,
     pub light_state: u32,
     pub open_doors: u8,
     pub speed_limit: f32,
-    pub tl_state: u8,
-    pub tl_id: ActorId,
-    pub has_tl: bool,
+    /// The traffic light the vehicle is stopped at or approaching, and its state.
+    pub traffic_light: Option<(ActorId, u8)>,
     pub physics_control: Option<Value>,
     pub wheels: u32,
+    /// Where the vehicle was last put on the road (by `snap_to_ground`).
+    pub road: Option<RoadPos>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Nav {
     pub target: Option<Vec3>,
+    /// 0: the walker's own speed.
     pub max_speed: f32,
 }
 
@@ -61,11 +61,12 @@ pub struct Nav {
 pub struct WalkerModel {
     pub control: WalkerControl,
     pub nav: Option<Nav>,
+    /// The blueprint's walking speed (m/s).
+    pub default_speed: f32,
 }
 
 #[derive(Clone, Debug)]
 pub struct TrafficLightModel {
-    pub sign_id: String,
     pub group: usize,
     pub pole_index: u32,
     pub state: u8,
@@ -94,7 +95,8 @@ pub enum Kind {
     Vehicle(Box<VehicleModel>),
     Walker(WalkerModel),
     TrafficLight(TrafficLightModel),
-    TrafficSign(String),
+    /// The map signal it stands for.
+    TrafficSign(usize),
     Sensor(SensorModel),
     WalkerController,
 }
@@ -117,10 +119,11 @@ pub struct Actor {
     pub physics: bool,
     pub collisions: bool,
     pub gravity: bool,
-    pub state: u8,
     pub kind: Kind,
     pub const_vel: Option<Vec3>,
     pub const_acc: Option<Vec3>,
+    /// Where (x, y) the actor was last put on the ground; `None` forces it.
+    pub grounded_at: Option<(f32, f32)>,
 }
 
 impl Actor {
@@ -129,6 +132,18 @@ impl Actor {
     }
     pub fn is_body(&self) -> bool {
         matches!(self.kind, Kind::Vehicle(_) | Kind::Walker(_))
+    }
+    /// The name `get_actor_name` and the level queries report.
+    pub fn name(&self) -> String {
+        format!("{}_{}", self.desc.id, self.id)
+    }
+    /// The bounding box in world coordinates.
+    pub fn world_bbox(&self) -> BoundingBox {
+        BoundingBox {
+            location: self.tf.apply(&self.bbox.location),
+            extent: self.bbox.extent,
+            rotation: self.tf.rotation,
+        }
     }
 }
 
@@ -152,17 +167,22 @@ pub struct World {
     pub elapsed: f64,
     pub start: Instant,
     pub last_tick: Instant,
+    /// Length of the last step (s); forces apply over it.
+    pub last_dt: f64,
     pub settings: EpisodeSettings,
     pub weather: Weather,
     pub imu_gravity: f32,
     pub map_name: String,
     pub map: OpenDrive,
     pub spawn_points: Vec<Transform>,
+    /// Where walkers go: sidewalk points (spawn points on a map without any).
     pub sidewalk_points: Vec<Vec3>,
     pub blueprints: Vec<Blueprint>,
     pub actors: BTreeMap<ActorId, Actor>,
     next_id: ActorId,
     pub groups: Vec<TlGroup>,
+    /// Traffic lights by the xodr lane they control: (light, map signal).
+    lights_by_lane: HashMap<usize, Vec<(ActorId, usize)>>,
     pub all_frozen: bool,
     pub static_version: u32,
     pub map_changed: bool,
@@ -172,6 +192,8 @@ pub struct World {
     pub streams: Arc<Streams>,
     pub stream_port: u16,
     pub contacts: HashSet<(ActorId, ActorId)>,
+    /// Stream messages produced under the world lock, sent after it (`take_outbox`).
+    outbox: Vec<(u32, Message)>,
     rng: u64,
     pub publish_tf: bool,
     /// What `version` answers (LibCarla warns unless it equals its own).
@@ -186,6 +208,13 @@ fn rng_next(state: &mut u64) -> u64 {
     x ^= x >> 27;
     *state = x;
     x.wrapping_mul(0x2545F4914F6CDD1D)
+}
+
+fn pick(rng: &mut u64, points: &[Vec3]) -> Option<Vec3> {
+    if points.is_empty() {
+        return None;
+    }
+    Some(points[(rng_next(rng) % points.len() as u64) as usize])
 }
 
 pub fn token_bytes(stream_id: u32, port: u16) -> Vec<u8> {
@@ -215,9 +244,15 @@ fn put_tf(buf: &mut Vec<u8>, t: &Transform) {
     put_f32(buf, t.rotation.roll);
 }
 
-/// SensorHeaderSerializer::Header.
-fn sensor_header(sensor_type: u64, frame: u64, timestamp: f64, tf: &Transform) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(256);
+/// A stream message starting with SensorHeaderSerializer::Header.
+fn sensor_header(
+    sensor_type: u64,
+    frame: u64,
+    timestamp: f64,
+    tf: &Transform,
+    capacity: usize,
+) -> Message {
+    let mut buf = message(48 + capacity);
     buf.extend_from_slice(&sensor_type.to_le_bytes());
     buf.extend_from_slice(&frame.to_le_bytes());
     buf.extend_from_slice(&timestamp.to_le_bytes());
@@ -229,37 +264,50 @@ fn yaw_of(v: &Vec3) -> f32 {
     v.y.atan2(v.x).to_degrees()
 }
 
-/// 2D oriented-box corners of an actor's bounding box.
-fn obb(a: &Actor) -> ([f32; 2], [f32; 2], [f32; 2], f32, f32) {
-    let c = a.tf.apply(&a.bbox.location);
-    let yaw = (a.tf.rotation.yaw + a.bbox.rotation.yaw).to_radians();
-    (
-        [c.x, c.y],
-        [yaw.cos(), yaw.sin()],
-        [-yaw.sin(), yaw.cos()],
-        a.bbox.extent.x,
-        a.bbox.extent.y,
-    )
+/// An actor's bounding box flattened for overlap tests: centre, axes,
+/// half sizes, vertical span and bounding radius.
+struct Footprint {
+    id: ActorId,
+    c: [f32; 2],
+    ax: [f32; 2],
+    ay: [f32; 2],
+    ex: f32,
+    ey: f32,
+    z: (f32, f32),
+    r: f32,
 }
 
-fn obb_overlap(a: &Actor, b: &Actor) -> bool {
-    let za = a.tf.location.z + a.bbox.location.z;
-    let zb = b.tf.location.z + b.bbox.location.z;
-    if (za - zb).abs() > a.bbox.extent.z + b.bbox.extent.z + 0.2 {
-        return false;
-    }
-    let (ca, ax, ay, ea, fa) = obb(a);
-    let (cb, bx, by, eb, fb) = obb(b);
-    let d = [cb[0] - ca[0], cb[1] - ca[1]];
-    let dot = |u: [f32; 2], v: [f32; 2]| u[0] * v[0] + u[1] * v[1];
-    for axis in [ax, ay, bx, by] {
-        let ra = ea * dot(ax, axis).abs() + fa * dot(ay, axis).abs();
-        let rb = eb * dot(bx, axis).abs() + fb * dot(by, axis).abs();
-        if dot(d, axis).abs() > ra + rb {
-            return false;
+impl Footprint {
+    fn of(a: &Actor) -> Footprint {
+        let c = a.tf.apply(&a.bbox.location);
+        let (s, k) = (a.tf.rotation.yaw + a.bbox.rotation.yaw)
+            .to_radians()
+            .sin_cos();
+        let (ex, ey, ez) = (a.bbox.extent.x, a.bbox.extent.y, a.bbox.extent.z);
+        Footprint {
+            id: a.id,
+            c: [c.x, c.y],
+            ax: [k, s],
+            ay: [-s, k],
+            ex,
+            ey,
+            z: (c.z - ez - 0.1, c.z + ez + 0.1),
+            r: (ex * ex + ey * ey).sqrt(),
         }
     }
-    true
+
+    fn overlaps(&self, o: &Footprint) -> bool {
+        if self.z.1 < o.z.0 || o.z.1 < self.z.0 {
+            return false;
+        }
+        let d = [o.c[0] - self.c[0], o.c[1] - self.c[1]];
+        let dot = |u: [f32; 2], v: [f32; 2]| u[0] * v[0] + u[1] * v[1];
+        [self.ax, self.ay, o.ax, o.ay].into_iter().all(|axis| {
+            let ra = self.ex * dot(self.ax, axis).abs() + self.ey * dot(self.ay, axis).abs();
+            let rb = o.ex * dot(o.ax, axis).abs() + o.ey * dot(o.ay, axis).abs();
+            dot(d, axis).abs() <= ra + rb
+        })
+    }
 }
 
 /// Distance along a ray (origin, unit dir) to an actor's box inflated by `r`.
@@ -291,11 +339,192 @@ fn ray_box(origin: &Vec3, dir: &Vec3, a: &Actor, r: f32) -> Option<f32> {
             tmax = tmax.min(t1.max(t2));
         }
     }
-    if tmax < tmin.max(0.0) {
-        None
-    } else {
-        Some(tmin.max(0.0))
+    (tmax >= tmin.max(0.0)).then_some(tmin.max(0.0))
+}
+
+/// Puts a vehicle or walker on the road surface under it (a vehicle also
+/// takes the road's grade as pitch and remembers its lane). An actor that has
+/// not moved keeps what it has: the map query is most of a tick's cost.
+fn snap_to_ground(map: &OpenDrive, a: &mut Actor) {
+    let l = a.tf.location;
+    if let Some((x, y)) = a.grounded_at {
+        if (l.x - x).abs() < RESNAP_DISTANCE && (l.y - y).abs() < RESNAP_DISTANCE {
+            return;
+        }
     }
+    a.grounded_at = Some((l.x, l.y));
+    let yaw = a.tf.rotation.yaw as f64;
+    match &mut a.kind {
+        Kind::Vehicle(v) => {
+            v.road = map
+                .locate(l.x as f64, l.y as f64, l.z as f64)
+                .filter(|p| p.dist <= 30.0);
+            if let Some(pos) = &v.road {
+                a.tf.location.z = pos.z as f32;
+                // Pitch from the road gradient along the vehicle's heading.
+                let slope = pos.slope * (yaw - pos.lane_yaw).to_radians().cos();
+                a.tf.rotation.pitch = slope.atan().to_degrees() as f32;
+            }
+        }
+        Kind::Walker(_) => {
+            let feet = (l.z - a.bbox.extent.z) as f64;
+            if let Some(z) = map.height(l.x as f64, l.y as f64, feet) {
+                a.tf.location.z = z as f32 + a.bbox.extent.z;
+            }
+        }
+        _ => {}
+    }
+}
+
+fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
+    let Kind::Vehicle(v) = &mut a.kind else {
+        return;
+    };
+    if !a.physics {
+        v.speed = 0.0;
+        a.vel = Vec3::ZERO;
+        a.acc = Vec3::ZERO;
+        a.ang_vel = Vec3::ZERO;
+        return;
+    }
+    let max_steer = v.max_steer_deg.to_radians();
+    let kmh = v.speed.abs() * 3.6;
+    // Like CARLA's default steering curve, less authority at speed.
+    let authority = 1.0 / (1.0 + kmh / 60.0);
+    let (target_steer, mut accel_cmd);
+    let g_slope = GRAVITY * a.tf.rotation.pitch.to_radians().sin();
+    if let Some(ack) = v.ackermann {
+        target_steer = -ack.steer.clamp(-max_steer, max_steer); // Ackermann steer: positive left
+        let max_acc = if ack.acceleration > 0.0 {
+            ack.acceleration
+        } else {
+            3.0
+        };
+        let kp = v.ackermann_settings[0].max(0.05) * 10.0;
+        accel_cmd = (kp * (ack.speed - v.speed)).clamp(-8.0, max_acc) + g_slope;
+    } else {
+        let c = v.control;
+        target_steer = c.steer * max_steer * authority;
+        let dir = if c.reverse { -1.0 } else { 1.0 };
+        let vmax = if c.reverse { 8.0 } else { 55.0 };
+        let throttle_acc = c.throttle * 4.0 * (1.0 - (v.speed.abs() / vmax).powi(2)).max(0.0);
+        let brake = if c.hand_brake {
+            1.0f32.max(c.brake)
+        } else {
+            c.brake
+        };
+        let resist = 0.15 + 0.0004 * v.speed * v.speed;
+        let retard = brake * 8.0 + resist;
+        accel_cmd = dir * throttle_acc;
+        // Braking and resistance oppose the motion; at rest they hold.
+        if v.speed.abs() > 0.05 {
+            accel_cmd -= v.speed.signum() * retard;
+        } else if accel_cmd.abs() <= retard + g_slope.abs() && c.throttle * 4.0 <= retard {
+            accel_cmd = 0.0;
+            v.speed = 0.0;
+        }
+        if v.speed.abs() > 0.05 || accel_cmd != 0.0 {
+            accel_cmd -= g_slope;
+        }
+    }
+    // First-order actuator lags (cf. simple_planning_simulator).
+    let k_acc = (dt / 0.15).min(1.0);
+    v.accel += (accel_cmd - v.accel) * k_acc;
+    let steer_rate = 1.2 * dt; // rad/s
+    let ds = ((target_steer - v.steer) * (dt / 0.08).min(1.0)).clamp(-steer_rate, steer_rate);
+    v.steer += ds;
+    let prev = v.speed;
+    let mut speed = v.speed + v.accel * dt;
+    let driving_dir = if v.ackermann.is_none() && v.control.reverse {
+        -1.0
+    } else {
+        1.0
+    };
+    if prev != 0.0 && speed.signum() != prev.signum() && driving_dir * prev >= 0.0 {
+        // Braking stops, it does not reverse.
+        speed = 0.0;
+        v.accel = 0.0;
+    }
+    if let Some(cv) = a.const_vel {
+        speed = cv.x;
+    }
+    v.speed = speed;
+    let (speed, accel) = (v.speed, v.accel);
+    let yaw_rate = speed * v.steer.tan() / v.wheelbase;
+    let yaw = a.tf.rotation.yaw.to_radians() + yaw_rate * dt * 0.5;
+    a.tf.location.x += speed * yaw.cos() * dt;
+    a.tf.location.y += speed * yaw.sin() * dt;
+    a.tf.rotation.yaw =
+        normalize_deg((a.tf.rotation.yaw.to_radians() + yaw_rate * dt).to_degrees() as f64) as f32;
+    let old_z = a.tf.location.z;
+    snap_to_ground(map, a);
+    let fwd = a.tf.rotation.forward();
+    let right = Rotation {
+        pitch: 0.0,
+        yaw: a.tf.rotation.yaw,
+        roll: 0.0,
+    }
+    .right();
+    a.vel = fwd.scale(speed);
+    a.vel.z = if dt > 0.0 {
+        (a.tf.location.z - old_z) / dt
+    } else {
+        0.0
+    };
+    a.acc = fwd.scale(accel).add(&right.scale(speed * yaw_rate));
+    a.ang_vel = Vec3::new(0.0, 0.0, yaw_rate.to_degrees());
+}
+
+fn step_walker(map: &OpenDrive, rng: &mut u64, targets: &[Vec3], a: &mut Actor, dt: f32) {
+    if !a.physics {
+        a.vel = Vec3::ZERO;
+        return;
+    }
+    let Kind::Walker(w) = &mut a.kind else { return };
+    let here = a.tf.location;
+    let (dir, speed) = match &mut w.nav {
+        Some(nav) => {
+            let to = nav
+                .target
+                .map(|t| Vec3::new(t.x - here.x, t.y - here.y, 0.0));
+            match to.filter(|d| d.len2d() >= 0.5) {
+                Some(d) => {
+                    let dist = d.len2d();
+                    let sp = if nav.max_speed > 0.0 {
+                        nav.max_speed
+                    } else {
+                        w.default_speed
+                    };
+                    (d.scale(1.0 / dist), sp.min(dist / dt.max(1e-3)))
+                }
+                None => {
+                    // Arrived (or no destination yet): walk somewhere else.
+                    nav.target = pick(rng, targets);
+                    (Vec3::new(1.0, 0.0, 0.0), 0.0)
+                }
+            }
+        }
+        None => {
+            let c = w.control;
+            let len = c.direction.len2d();
+            let dir = if len > 1e-6 {
+                Vec3::new(c.direction.x / len, c.direction.y / len, 0.0)
+            } else {
+                Vec3::new(1.0, 0.0, 0.0)
+            };
+            (dir, c.speed.max(0.0))
+        }
+    };
+    let speed = a.const_vel.map(|v| v.len2d()).unwrap_or(speed);
+    a.tf.location.x += dir.x * speed * dt;
+    a.tf.location.y += dir.y * speed * dt;
+    if speed > 0.01 {
+        a.tf.rotation.yaw = yaw_of(&dir);
+    }
+    snap_to_ground(map, a);
+    a.vel = dir.scale(speed);
+    a.acc = Vec3::ZERO;
+    a.ang_vel = Vec3::ZERO;
 }
 
 impl World {
@@ -305,12 +534,14 @@ impl World {
         maps_dir: Option<PathBuf>,
         seed: u64,
     ) -> World {
+        streams.open_replayed(EPISODE_STREAM);
         World {
             episode_id: 0,
             frame: 0,
             elapsed: 0.0,
             start: Instant::now(),
             last_tick: Instant::now(),
+            last_dt: 0.05,
             settings: EpisodeSettings::default(),
             weather: Weather::default(),
             imu_gravity: GRAVITY,
@@ -322,6 +553,7 @@ impl World {
             actors: BTreeMap::new(),
             next_id: 1,
             groups: vec![],
+            lights_by_lane: HashMap::new(),
             all_frozen: false,
             static_version: 0,
             map_changed: false,
@@ -331,14 +563,17 @@ impl World {
             streams,
             stream_port,
             contacts: HashSet::new(),
+            outbox: vec![],
             rng: seed.max(1),
             publish_tf: false,
             server_version: crate::rpc::SERVER_VERSION.to_string(),
         }
     }
 
-    pub fn random(&mut self) -> f32 {
-        (rng_next(&mut self.rng) >> 40) as f32 / (1u64 << 24) as f32
+    /// The stream messages produced since the last call, to send once the
+    /// world lock is released.
+    pub fn take_outbox(&mut self) -> Vec<(u32, Message)> {
+        std::mem::take(&mut self.outbox)
     }
 
     // --- maps ---------------------------------------------------------------
@@ -406,8 +641,12 @@ impl World {
     pub fn load_map(&mut self, name: &str, reset_settings: bool) -> Result<(), String> {
         let (map_name, xml) = self.resolve_map(name)?;
         let map = OpenDrive::parse(&xml)?;
+        for stream in self.actors.values().filter_map(|a| a.stream) {
+            self.streams.close(stream);
+        }
         self.actors.clear();
         self.groups.clear();
+        self.lights_by_lane.clear();
         self.contacts.clear();
         self.traffic_managers.clear();
         self.map = map;
@@ -420,13 +659,8 @@ impl World {
             .map
             .spawn_points()
             .into_iter()
-            .map(|(x, y, z, yaw)| Transform {
-                location: Vec3::new(x as f32, y as f32, z as f32),
-                rotation: Rotation {
-                    pitch: 0.0,
-                    yaw: yaw as f32,
-                    roll: 0.0,
-                },
+            .map(|(x, y, z, yaw)| {
+                Transform::at(Vec3::new(x as f32, y as f32, z as f32), yaw as f32)
             })
             .collect();
         self.sidewalk_points = self
@@ -435,70 +669,55 @@ impl World {
             .into_iter()
             .map(|(x, y, z)| Vec3::new(x as f32, y as f32, z as f32))
             .collect();
-        // Spectator.
+        if self.sidewalk_points.is_empty() {
+            self.sidewalk_points = self.spawn_points.iter().map(|t| t.location).collect();
+        }
+        let mut spectator_tf = Transform::at(Vec3::new(0.0, 0.0, 50.0), 0.0);
+        spectator_tf.rotation.pitch = -45.0;
         let spectator = self.new_actor(
-            ActorDescription {
-                uid: 0,
-                id: "spectator".into(),
-                attributes: vec![],
-            },
-            Transform {
-                location: Vec3::new(0.0, 0.0, 50.0),
-                rotation: Rotation {
-                    pitch: -45.0,
-                    yaw: 0.0,
-                    roll: 0.0,
-                },
-            },
+            ActorDescription::named("spectator"),
+            spectator_tf,
             Kind::Spectator,
         );
         self.actors.insert(spectator.id, spectator);
         self.create_traffic_lights();
-        self.static_version = (self.static_version % 0xFF_FFFF) + 1;
+        self.bump_static_version();
         self.map_changed = true;
         Ok(())
     }
 
     fn create_traffic_lights(&mut self) {
-        let signals = self.map.signals.clone();
-        let mut group_keys: Vec<String> = Vec::new();
+        let signals = std::mem::take(&mut self.map.signals);
+        let mut group_keys: Vec<&str> = Vec::new();
         for (index, sig) in signals.iter().enumerate() {
             let (x, y, z) = sig.position;
-            let tf = Transform {
-                location: Vec3::new(x as f32, y as f32, z as f32),
-                rotation: Rotation {
-                    pitch: 0.0,
-                    yaw: normalize_deg(sig.yaw) as f32,
-                    roll: 0.0,
-                },
-            };
+            let tf = Transform::at(
+                Vec3::new(x as f32, y as f32, z as f32),
+                normalize_deg(sig.yaw) as f32,
+            );
             if sig.is_traffic_light() {
                 let group = match group_keys.iter().position(|k| *k == sig.group_key) {
                     Some(g) => g,
                     None => {
-                        group_keys.push(sig.group_key.clone());
+                        group_keys.push(&sig.group_key);
                         self.groups.push(TlGroup::default());
                         self.groups.len() - 1
                     }
                 };
+                let (green, yellow, red) = DEFAULT_LIGHT_TIMES;
                 let model = TrafficLightModel {
-                    sign_id: sig.id.clone(),
                     group,
                     pole_index: self.groups[group].members.len() as u32,
                     state: TL_RED,
                     elapsed: 0.0,
                     frozen: false,
-                    green: 10.0,
-                    yellow: 3.0,
-                    red: 2.0,
+                    green,
+                    yellow,
+                    red,
                     signal: index,
                 };
                 let mut actor = self.new_actor(
-                    ActorDescription {
-                        uid: 0,
-                        id: "traffic.traffic_light".into(),
-                        attributes: vec![],
-                    },
+                    ActorDescription::named("traffic.traffic_light"),
                     tf,
                     Kind::TrafficLight(model),
                 );
@@ -508,6 +727,12 @@ impl World {
                     rotation: Rotation::default(),
                 };
                 actor.tags = vec![7];
+                for lane in &sig.lanes {
+                    self.lights_by_lane
+                        .entry(*lane)
+                        .or_default()
+                        .push((actor.id, index));
+                }
                 let grp = &mut self.groups[group];
                 grp.members.push(actor.id);
                 match sig
@@ -528,15 +753,8 @@ impl World {
                     ("274", Some(v)) => format!("traffic.speed_limit.{}", v as i64),
                     _ => continue,
                 };
-                let mut actor = self.new_actor(
-                    ActorDescription {
-                        uid: 0,
-                        id,
-                        attributes: vec![],
-                    },
-                    tf,
-                    Kind::TrafficSign(sig.id.clone()),
-                );
+                let mut actor =
+                    self.new_actor(ActorDescription::named(&id), tf, Kind::TrafficSign(index));
                 actor.bbox = BoundingBox {
                     location: Vec3::new(0.0, 0.0, 1.0),
                     extent: Vec3::new(0.3, 0.3, 1.0),
@@ -546,6 +764,7 @@ impl World {
                 self.actors.insert(actor.id, actor);
             }
         }
+        self.map.signals = signals;
         for g in 0..self.groups.len() {
             self.start_group_phase(g, 0, 0);
         }
@@ -570,10 +789,39 @@ impl World {
             physics: true,
             collisions: true,
             gravity: true,
-            state: 1,
             kind,
             const_vel: None,
             const_acc: None,
+            grounded_at: None,
+        }
+    }
+
+    // --- typed access -------------------------------------------------------
+
+    pub fn actor_mut(&mut self, id: ActorId) -> Result<&mut Actor, String> {
+        self.actors
+            .get_mut(&id)
+            .ok_or_else(|| format!("unable to find actor {id}"))
+    }
+
+    pub fn vehicle_mut(&mut self, id: ActorId) -> Result<&mut VehicleModel, String> {
+        match &mut self.actor_mut(id)?.kind {
+            Kind::Vehicle(v) => Ok(v),
+            _ => Err(format!("actor {id} is not a vehicle")),
+        }
+    }
+
+    pub fn walker_mut(&mut self, id: ActorId) -> Result<&mut WalkerModel, String> {
+        match &mut self.actor_mut(id)?.kind {
+            Kind::Walker(m) => Ok(m),
+            _ => Err(format!("actor {id} is not a walker")),
+        }
+    }
+
+    pub fn light_mut(&mut self, id: ActorId) -> Result<&mut TrafficLightModel, String> {
+        match &mut self.actor_mut(id)?.kind {
+            Kind::TrafficLight(t) => Ok(t),
+            _ => Err(format!("actor {id} is not a traffic light")),
         }
     }
 
@@ -595,19 +843,22 @@ impl World {
     }
 
     pub fn static_actor_value(&self, a: &Actor) -> Value {
-        let (sign_id, g, y, r, pole) = match &a.kind {
-            Kind::TrafficLight(t) => (t.sign_id.clone(), t.green, t.yellow, t.red, t.pole_index),
-            Kind::TrafficSign(sid) => (sid.clone(), 0.0, 0.0, 0.0, 0),
-            _ => (String::new(), 0.0, 0.0, 0.0, 0),
+        let (signal, times, pole) = match &a.kind {
+            Kind::TrafficLight(t) => (Some(t.signal), (t.green, t.yellow, t.red), t.pole_index),
+            Kind::TrafficSign(sig) => (Some(*sig), (0.0, 0.0, 0.0), 0),
+            _ => (None, (0.0, 0.0, 0.0), 0),
         };
+        let sign_id = signal
+            .map(|k| self.map.signals[k].id.as_str())
+            .unwrap_or("");
         Value::Array(vec![
             u(a.id as u64),
             a.tf.to_value(),
-            s(&sign_id),
+            s(sign_id),
             u(a.parent as u64),
-            f(g),
-            f(y),
-            f(r),
+            f(times.0),
+            f(times.1),
+            f(times.2),
             u(pole as u64),
         ])
     }
@@ -645,35 +896,33 @@ impl World {
                     desc.id
                 ))
             }
-            BpKind::Vehicle => {
-                let wheelbase = (bp.extent.x * 2.0 * 0.62).max(0.8);
-                Kind::Vehicle(Box::new(VehicleModel {
-                    control: VehicleControl::default(),
-                    ackermann: None,
-                    ackermann_settings: [0.15, 0.0, 0.25, 0.01, 0.0, 0.01],
-                    speed: 0.0,
-                    steer: 0.0,
-                    accel: 0.0,
-                    yaw_rate: 0.0,
-                    wheelbase,
-                    max_steer_deg: 70.0,
-                    mass: match bp.base_type {
-                        "truck" | "bus" => 8000.0,
-                        "motorcycle" => 250.0,
-                        "bicycle" => 90.0,
-                        _ => 1600.0,
-                    },
-                    light_state: 0,
-                    open_doors: 0,
-                    speed_limit: 30.0,
-                    tl_state: TL_GREEN,
-                    tl_id: 0,
-                    has_tl: false,
-                    physics_control: None,
-                    wheels: bp.wheels,
-                }))
-            }
-            BpKind::Walker => Kind::Walker(WalkerModel::default()),
+            BpKind::Vehicle => Kind::Vehicle(Box::new(VehicleModel {
+                control: VehicleControl::default(),
+                ackermann: None,
+                ackermann_settings: [0.15, 0.0, 0.25, 0.01, 0.0, 0.01],
+                speed: 0.0,
+                steer: 0.0,
+                accel: 0.0,
+                wheelbase: (bp.extent.x * 2.0 * 0.62).max(0.8),
+                max_steer_deg: 70.0,
+                mass: match bp.base_type {
+                    "truck" | "bus" => 8000.0,
+                    "motorcycle" => 250.0,
+                    "bicycle" => 90.0,
+                    _ => 1600.0,
+                },
+                light_state: 0,
+                open_doors: 0,
+                speed_limit: 30.0,
+                traffic_light: None,
+                physics_control: None,
+                wheels: bp.wheels,
+                road: None,
+            })),
+            BpKind::Walker => Kind::Walker(WalkerModel {
+                default_speed: desc.attr_f32("speed").unwrap_or(1.3),
+                ..Default::default()
+            }),
             BpKind::WalkerController => Kind::WalkerController,
             k => Kind::Sensor(SensorModel {
                 kind: k,
@@ -683,7 +932,7 @@ impl World {
                 hit_radius: desc.attr_f32("hit_radius").unwrap_or(0.5),
                 only_dynamics: desc
                     .attr("only_dynamics")
-                    .map(|x| x == "true" || x == "True")
+                    .map(|x| x.eq_ignore_ascii_case("true"))
                     .unwrap_or(false),
             }),
         };
@@ -712,20 +961,22 @@ impl World {
             }
             _ => {}
         }
-        match bp.kind {
-            BpKind::Collision | BpKind::Obstacle | BpKind::Gnss | BpKind::Imu => {
-                actor.stream = Some(1000 + actor.id);
+        if bp.kind.sensor_type().is_some() {
+            let stream = 1000 + actor.id;
+            actor.stream = Some(stream);
+            if bp.kind.is_measurement() {
+                self.streams.open_replayed(stream);
             }
-            _ => {}
         }
         if actor.is_body() && parent == 0 {
             actor.tf.rotation.pitch = 0.0;
             actor.tf.rotation.roll = 0.0;
-            self.snap_to_ground(&mut actor);
+            snap_to_ground(&self.map, &mut actor);
+            let me = Footprint::of(&actor);
             if let Some(other) = self
                 .actors
                 .values()
-                .find(|o| o.is_body() && o.collisions && obb_overlap(o, &actor))
+                .find(|o| o.is_body() && o.collisions && Footprint::of(o).overlaps(&me))
             {
                 return Err(format!(
                     "Spawn failed because of collision at spawn position (with actor {})",
@@ -759,68 +1010,50 @@ impl World {
         true
     }
 
-    fn snap_to_ground(&self, a: &mut Actor) {
-        let l = a.tf.location;
-        match &a.kind {
-            Kind::Vehicle(_) => {
-                let Some(pos) = self.map.locate(l.x as f64, l.y as f64, l.z as f64) else {
-                    return;
-                };
-                if pos.dist > 30.0 {
-                    return;
-                }
-                a.tf.location.z = pos.z as f32;
-                // Pitch from the road gradient along the vehicle's heading.
-                let rel = (a.tf.rotation.yaw as f64 - pos.lane_yaw).to_radians();
-                let slope = pos.slope * rel.cos();
-                a.tf.rotation.pitch = slope.atan().to_degrees() as f32;
-            }
-            Kind::Walker(_) => {
-                let feet = (l.z - a.bbox.extent.z) as f64;
-                if let Some(z) = self.map.height(l.x as f64, l.y as f64, feet) {
-                    a.tf.location.z = z as f32 + a.bbox.extent.z;
-                }
-            }
-            _ => {}
-        }
-    }
-
     // --- traffic lights -----------------------------------------------------
 
-    fn set_light(&mut self, id: ActorId, state: u8) {
-        if let Some(Actor {
-            kind: Kind::TrafficLight(t),
-            ..
-        }) = self.actors.get_mut(&id)
-        {
-            if t.state != state {
-                t.state = state;
-                t.elapsed = 0.0;
-            }
+    /// Sets a light's state; its elapsed time restarts when the state changes.
+    pub fn set_light_state(&mut self, id: ActorId, state: u8) -> Result<(), String> {
+        let t = self.light_mut(id)?;
+        if t.state != state {
+            t.state = state;
+            t.elapsed = 0.0;
         }
+        Ok(())
+    }
+
+    /// Sets a light's green, yellow or red time (static-actor data: clients refetch it).
+    pub fn set_light_time(&mut self, id: ActorId, color: u8, seconds: f32) -> Result<(), String> {
+        let t = self.light_mut(id)?;
+        match color {
+            TL_GREEN => t.green = seconds,
+            TL_YELLOW => t.yellow = seconds,
+            _ => t.red = seconds,
+        }
+        self.bump_static_version();
+        Ok(())
     }
 
     fn start_group_phase(&mut self, g: usize, current: usize, phase: u8) {
-        let phases = self.groups[g].phases.clone();
-        if phases.is_empty() {
-            return;
-        }
-        let current = current % phases.len();
-        self.groups[g].current = current;
-        self.groups[g].phase = phase;
-        self.groups[g].phase_time = 0.0;
-        for (k, ids) in phases.iter().enumerate() {
-            let state = if k == current && phase == 0 {
-                TL_GREEN
-            } else if k == current && phase == 1 {
-                TL_YELLOW
-            } else {
-                TL_RED
-            };
-            for id in ids {
-                self.set_light(*id, state);
+        let phases = std::mem::take(&mut self.groups[g].phases);
+        if !phases.is_empty() {
+            let current = current % phases.len();
+            let grp = &mut self.groups[g];
+            grp.current = current;
+            grp.phase = phase;
+            grp.phase_time = 0.0;
+            for (k, ids) in phases.iter().enumerate() {
+                let state = match (k == current, phase) {
+                    (true, 0) => TL_GREEN,
+                    (true, 1) => TL_YELLOW,
+                    _ => TL_RED,
+                };
+                for id in ids {
+                    let _ = self.set_light_state(*id, state);
+                }
             }
         }
+        self.groups[g].phases = phases;
     }
 
     /// Tells clients the static actors changed (they refetch them).
@@ -832,46 +1065,46 @@ impl World {
         self.start_group_phase(g, 0, 0);
     }
 
-    fn light_times(&self, id: ActorId) -> (f32, f32, f32) {
-        match self.actors.get(&id) {
-            Some(Actor {
-                kind: Kind::TrafficLight(t),
-                ..
-            }) => (t.green, t.yellow, t.red),
-            _ => (10.0, 3.0, 2.0),
-        }
-    }
-
     fn update_lights(&mut self, dt: f32) {
+        if self.all_frozen {
+            return;
+        }
         for a in self.actors.values_mut() {
             if let Kind::TrafficLight(t) = &mut a.kind {
-                if !t.frozen && !self.all_frozen {
+                if !t.frozen {
                     t.elapsed += dt;
                 }
             }
         }
-        if self.all_frozen {
-            return;
-        }
         for g in 0..self.groups.len() {
-            let frozen = self.groups[g].members.iter().any(|id| matches!(self.actors.get(id), Some(Actor { kind: Kind::TrafficLight(t), .. }) if t.frozen));
-            if frozen || self.groups[g].members.is_empty() {
+            let light = |w: &World, id: &ActorId| match &w.actors[id].kind {
+                Kind::TrafficLight(t) => Some(t.clone()),
+                _ => None,
+            };
+            let grp = &self.groups[g];
+            if grp.phases.is_empty()
+                || grp
+                    .members
+                    .iter()
+                    .any(|id| light(self, id).is_some_and(|t| t.frozen))
+            {
                 continue;
             }
-            self.groups[g].phase_time += dt;
-            let cur = self.groups[g].phases[self.groups[g].current][0];
-            let (green, yellow, red) = self.light_times(cur);
-            let limit = match self.groups[g].phase {
-                0 => green,
-                1 => yellow,
-                _ => red,
+            let Some(t) = light(self, &grp.phases[grp.current][0]) else {
+                continue;
             };
+            let (current, phase) = (grp.current, grp.phase);
+            let limit = match phase {
+                0 => t.green,
+                1 => t.yellow,
+                _ => t.red,
+            };
+            self.groups[g].phase_time += dt;
             if self.groups[g].phase_time >= limit {
-                let (c, p) = (self.groups[g].current, self.groups[g].phase);
-                if p < 2 {
-                    self.start_group_phase(g, c, p + 1);
+                if phase < 2 {
+                    self.start_group_phase(g, current, phase + 1);
                 } else {
-                    self.start_group_phase(g, c + 1, 0);
+                    self.start_group_phase(g, current + 1, 0);
                 }
             }
         }
@@ -886,291 +1119,128 @@ impl World {
         }
     }
 
-    /// Advances the world one frame and publishes its snapshot and sensor data.
+    /// How often the asynchronous main loop ticks.
+    pub fn period(&self) -> f64 {
+        self.settings
+            .fixed_delta_seconds
+            .unwrap_or(0.05)
+            .clamp(0.001, 1.0)
+    }
+
+    /// Advances the world one frame; its snapshot and sensor data go to the outbox.
     pub fn tick(&mut self) -> u64 {
         let dt = self.delta_seconds();
+        self.last_dt = dt;
         self.last_tick = Instant::now();
         self.frame += 1;
         self.elapsed += dt;
         let dtf = dt as f32;
         self.update_lights(dtf);
-        let ids: Vec<ActorId> = self.actors.keys().copied().collect();
-        for id in &ids {
-            let mut a = self.actors.remove(id).unwrap();
-            if a.parent == 0 {
-                match &a.kind {
-                    Kind::Vehicle(_) => self.step_vehicle(&mut a, dtf),
-                    Kind::Walker(_) => self.step_walker(&mut a, dtf),
+        {
+            let World {
+                actors,
+                map,
+                rng,
+                sidewalk_points,
+                ..
+            } = self;
+            for a in actors.values_mut().filter(|a| a.parent == 0) {
+                match a.kind {
+                    Kind::Vehicle(_) => step_vehicle(map, a, dtf),
+                    Kind::Walker(_) => step_walker(map, rng, sidewalk_points, a, dtf),
                     _ => {}
                 }
             }
-            self.actors.insert(*id, a);
         }
-        // Attached actors follow their parents.
-        for id in &ids {
-            let parent = self.actors[id].parent;
-            if parent == 0 {
-                continue;
-            }
-            if let Some(p) = self.actors.get(&parent).cloned() {
-                let a = self.actors.get_mut(id).unwrap();
-                a.tf = p.tf.compose(&a.relative);
-                a.vel = p.vel;
-                a.ang_vel = p.ang_vel;
-                a.acc = p.acc;
-            }
-        }
+        self.follow_parents();
         self.update_vehicle_context();
         self.collisions();
         self.run_sensors(dtf);
         let snapshot = self.snapshot(dt);
-        self.streams.publish(EPISODE_STREAM, snapshot, true);
+        self.outbox.push((EPISODE_STREAM, snapshot));
         self.map_changed = false;
         self.frame
     }
 
-    fn step_vehicle(&self, a: &mut Actor, dt: f32) {
-        let Kind::Vehicle(v) = &mut a.kind else {
-            return;
-        };
-        if !a.physics {
-            v.speed = 0.0;
-            a.vel = Vec3::ZERO;
-            a.acc = Vec3::ZERO;
-            a.ang_vel = Vec3::ZERO;
-            return;
-        }
-        let max_steer = v.max_steer_deg.to_radians();
-        let kmh = v.speed.abs() * 3.6;
-        // Like CARLA's default steering curve, less authority at speed.
-        let authority = 1.0 / (1.0 + kmh / 60.0);
-        let (target_steer, mut accel_cmd);
-        let g_slope = GRAVITY * a.tf.rotation.pitch.to_radians().sin();
-        if let Some(ack) = v.ackermann {
-            target_steer = -ack.steer.clamp(-max_steer, max_steer); // Ackermann steer: positive left
-            let max_acc = if ack.acceleration > 0.0 {
-                ack.acceleration
-            } else {
-                3.0
+    /// Attached actors move with their parents.
+    fn follow_parents(&mut self) {
+        let attached: Vec<(ActorId, ActorId)> = self
+            .actors
+            .values()
+            .filter(|a| a.parent != 0)
+            .map(|a| (a.id, a.parent))
+            .collect();
+        for (id, parent) in attached {
+            let Some(p) = self.actors.get(&parent) else {
+                continue;
             };
-            let kp = v.ackermann_settings[0].max(0.05) * 10.0;
-            accel_cmd = (kp * (ack.speed - v.speed)).clamp(-8.0, max_acc) + g_slope;
-        } else {
-            let c = v.control;
-            target_steer = c.steer * max_steer * authority;
-            let dir = if c.reverse { -1.0 } else { 1.0 };
-            let vmax = if c.reverse { 8.0 } else { 55.0 };
-            let throttle_acc = c.throttle * 4.0 * (1.0 - (v.speed.abs() / vmax).powi(2)).max(0.0);
-            let brake = if c.hand_brake {
-                1.0f32.max(c.brake)
-            } else {
-                c.brake
-            };
-            let resist = 0.15 + 0.0004 * v.speed * v.speed;
-            let retard = brake * 8.0 + resist;
-            accel_cmd = dir * throttle_acc;
-            // Braking and resistance oppose the motion; at rest they hold.
-            if v.speed.abs() > 0.05 {
-                accel_cmd -= v.speed.signum() * retard;
-            } else if accel_cmd.abs() <= retard + g_slope.abs() && c.throttle * 4.0 <= retard {
-                accel_cmd = 0.0;
-                v.speed = 0.0;
-            }
-            if v.speed.abs() > 0.05 || accel_cmd != 0.0 {
-                accel_cmd -= g_slope;
-            }
+            let (tf, vel, ang_vel, acc) = (p.tf, p.vel, p.ang_vel, p.acc);
+            let a = self.actors.get_mut(&id).unwrap();
+            a.tf = tf.compose(&a.relative);
+            a.vel = vel;
+            a.ang_vel = ang_vel;
+            a.acc = acc;
         }
-        // First-order actuator lags (cf. simple_planning_simulator).
-        let k_acc = (dt / 0.15).min(1.0);
-        v.accel += (accel_cmd - v.accel) * k_acc;
-        let steer_rate = 1.2 * dt; // rad/s
-        let ds = ((target_steer - v.steer) * (dt / 0.08).min(1.0)).clamp(-steer_rate, steer_rate);
-        v.steer += ds;
-        let prev = v.speed;
-        let mut speed = v.speed + v.accel * dt;
-        let driving_dir = if v.ackermann.is_none() && v.control.reverse {
-            -1.0
-        } else {
-            1.0
-        };
-        if prev != 0.0 && speed.signum() != prev.signum() && driving_dir * prev >= 0.0 {
-            // Braking stops, it does not reverse.
-            speed = 0.0;
-            v.accel = 0.0;
-        }
-        if let Some(cv) = a.const_vel {
-            speed = cv.x;
-        }
-        v.speed = speed;
-        let yaw_rate = v.speed * v.steer.tan() / v.wheelbase;
-        v.yaw_rate = yaw_rate;
-        let yaw = a.tf.rotation.yaw.to_radians() + yaw_rate * dt * 0.5;
-        a.tf.location.x += v.speed * yaw.cos() * dt;
-        a.tf.location.y += v.speed * yaw.sin() * dt;
-        a.tf.rotation.yaw =
-            normalize_deg((a.tf.rotation.yaw.to_radians() + yaw_rate * dt).to_degrees() as f64)
-                as f32;
-        let old_z = a.tf.location.z;
-        self.snap_to_ground(a);
-        let Kind::Vehicle(v) = &a.kind else { return };
-        let fwd = a.tf.rotation.forward();
-        let right = Rotation {
-            pitch: 0.0,
-            yaw: a.tf.rotation.yaw + 90.0,
-            roll: 0.0,
-        }
-        .forward();
-        a.vel = fwd.scale(v.speed);
-        a.vel.z = if dt > 0.0 {
-            (a.tf.location.z - old_z) / dt
-        } else {
-            0.0
-        };
-        a.acc = fwd.scale(v.accel).add(&right.scale(v.speed * yaw_rate));
-        a.ang_vel = Vec3::new(0.0, 0.0, yaw_rate.to_degrees());
-    }
-
-    fn step_walker(&mut self, a: &mut Actor, dt: f32) {
-        if !a.physics {
-            a.vel = Vec3::ZERO;
-            return;
-        }
-        let default_speed = a.desc.attr_f32("speed").unwrap_or(1.3);
-        let mut need_target = false;
-        let (dir, speed) = {
-            let Kind::Walker(w) = &mut a.kind else { return };
-            if let Some(nav) = &mut w.nav {
-                match nav.target {
-                    Some(t) => {
-                        let d = Vec3::new(t.x - a.tf.location.x, t.y - a.tf.location.y, 0.0);
-                        let dist = d.len2d();
-                        if dist < 0.5 {
-                            need_target = true;
-                            (Vec3::new(1.0, 0.0, 0.0), 0.0)
-                        } else {
-                            let sp = if nav.max_speed > 0.0 {
-                                nav.max_speed
-                            } else {
-                                default_speed
-                            };
-                            (d.scale(1.0 / dist), sp.min(dist / dt.max(1e-3)))
-                        }
-                    }
-                    None => {
-                        need_target = true;
-                        (Vec3::new(1.0, 0.0, 0.0), 0.0)
-                    }
-                }
-            } else {
-                let c = w.control;
-                let len = c.direction.len2d();
-                let dir = if len > 1e-6 {
-                    Vec3::new(c.direction.x / len, c.direction.y / len, 0.0)
-                } else {
-                    Vec3::new(1.0, 0.0, 0.0)
-                };
-                (dir, c.speed.max(0.0))
-            }
-        };
-        if need_target {
-            let t = self.random_sidewalk_point();
-            if let Kind::Walker(w) = &mut a.kind {
-                if let Some(nav) = &mut w.nav {
-                    nav.target = t;
-                }
-            }
-        }
-        let speed = a.const_vel.map(|v| v.len2d()).unwrap_or(speed);
-        a.tf.location.x += dir.x * speed * dt;
-        a.tf.location.y += dir.y * speed * dt;
-        if speed > 0.01 {
-            a.tf.rotation.yaw = yaw_of(&dir);
-        }
-        self.snap_to_ground(a);
-        a.vel = dir.scale(speed);
-        a.acc = Vec3::ZERO;
-        a.ang_vel = Vec3::ZERO;
     }
 
     pub fn random_sidewalk_point(&mut self) -> Option<Vec3> {
-        if self.sidewalk_points.is_empty() {
-            if self.spawn_points.is_empty() {
-                return None;
-            }
-            let k =
-                (self.random() * self.spawn_points.len() as f32) as usize % self.spawn_points.len();
-            return Some(self.spawn_points[k].location);
-        }
-        let k = (self.random() * self.sidewalk_points.len() as f32) as usize
-            % self.sidewalk_points.len();
-        Some(self.sidewalk_points[k])
+        pick(&mut self.rng, &self.sidewalk_points)
     }
 
-    /// Speed limit and traffic light of each vehicle.
+    /// Speed limit and traffic light of each vehicle, from the lane
+    /// `snap_to_ground` found it on.
     fn update_vehicle_context(&mut self) {
-        let mut lights: Vec<(ActorId, u8, usize)> = Vec::new();
-        for a in self.actors.values() {
-            if let Kind::TrafficLight(t) = &a.kind {
-                lights.push((a.id, t.state, t.signal));
-            }
-        }
         let mut updates = Vec::new();
         for a in self.actors.values() {
-            let Kind::Vehicle(_) = &a.kind else { continue };
-            let l = a.tf.location;
-            let pos = self.map.locate(l.x as f64, l.y as f64, l.z as f64);
-            let mut limit = None;
-            let mut tl = None;
-            if let Some(p) = pos.as_ref().filter(|p| p.dist < 1.0) {
-                limit = p.speed_limit_kmh;
-                let front = a.bbox.extent.x as f64;
-                for (id, state, signal) in &lights {
-                    if let Some(d) = self.map.distance_to_signal(p, &self.map.signals[*signal]) {
-                        if (-1.0..=5.0).contains(&(d - front)) {
-                            tl = Some((*id, *state));
-                            break;
-                        }
-                    }
-                }
-            }
-            updates.push((a.id, limit, tl));
+            let Kind::Vehicle(v) = &a.kind else { continue };
+            let Some(p) = v.road.as_ref().filter(|p| p.dist < 1.0) else {
+                updates.push((a.id, None, None));
+                continue;
+            };
+            let front = a.bbox.extent.x as f64;
+            let light = self
+                .lights_by_lane
+                .get(&p.lane)
+                .into_iter()
+                .flatten()
+                .find_map(|(light, signal)| {
+                    let d = self.map.distance_to_signal(p, &self.map.signals[*signal])?;
+                    let Kind::TrafficLight(t) = &self.actors.get(light)?.kind else {
+                        return None;
+                    };
+                    (-1.0..=5.0)
+                        .contains(&(d - front))
+                        .then_some((*light, t.state))
+                });
+            updates.push((a.id, p.speed_limit_kmh, light));
         }
-        for (id, limit, tl) in updates {
-            if let Some(Actor {
-                kind: Kind::Vehicle(v),
-                ..
-            }) = self.actors.get_mut(&id)
-            {
+        for (id, limit, light) in updates {
+            if let Ok(v) = self.vehicle_mut(id) {
                 if let Some(l) = limit {
                     v.speed_limit = l as f32;
                 }
-                match tl {
-                    Some((tid, st)) => {
-                        v.has_tl = true;
-                        v.tl_id = tid;
-                        v.tl_state = st;
-                    }
-                    None => {
-                        v.has_tl = false;
-                        v.tl_id = 0;
-                        v.tl_state = TL_GREEN;
-                    }
-                }
+                v.traffic_light = light;
             }
         }
     }
 
+    /// New contacts between bodies (sweep and prune on x, then oriented boxes).
     fn collisions(&mut self) {
-        let bodies: Vec<&Actor> = self
+        let mut bodies: Vec<Footprint> = self
             .actors
             .values()
             .filter(|a| a.is_body() && a.collisions)
+            .map(Footprint::of)
             .collect();
+        bodies.sort_by(|a, b| (a.c[0] - a.r).total_cmp(&(b.c[0] - b.r)));
         let mut now = HashSet::new();
-        for i in 0..bodies.len() {
-            for j in (i + 1)..bodies.len() {
-                if obb_overlap(bodies[i], bodies[j]) {
-                    now.insert((bodies[i].id, bodies[j].id));
+        for (i, a) in bodies.iter().enumerate() {
+            for b in &bodies[i + 1..] {
+                if b.c[0] - b.r > a.c[0] + a.r {
+                    break;
+                }
+                if a.overlaps(b) {
+                    now.insert((a.id.min(b.id), a.id.max(b.id)));
                 }
             }
         }
@@ -1180,15 +1250,11 @@ impl World {
             // A crash stops the vehicles involved.
             let rel = self.actors[&x].vel.sub(&self.actors[&y].vel);
             for id in [x, y] {
-                if let Some(Actor {
-                    kind: Kind::Vehicle(v),
-                    vel,
-                    ..
-                }) = self.actors.get_mut(&id)
-                {
+                let a = self.actors.get_mut(&id).unwrap();
+                if let Kind::Vehicle(v) = &mut a.kind {
                     v.speed = 0.0;
                     v.accel = 0.0;
-                    *vel = Vec3::ZERO;
+                    a.vel = Vec3::ZERO;
                 }
             }
             self.collision_event(x, y, rel);
@@ -1197,11 +1263,12 @@ impl World {
     }
 
     fn collision_event(&mut self, self_id: ActorId, other: ActorId, rel_vel: Vec3) {
-        let mass = |a: &Actor| match &a.kind {
+        let me = &self.actors[&self_id];
+        let mass = match &me.kind {
             Kind::Vehicle(v) => v.mass,
             _ => 80.0,
         };
-        let impulse = rel_vel.scale(-mass(&self.actors[&self_id]));
+        let impulse = rel_vel.scale(-mass);
         let sensors: Vec<ActorId> = self
             .actors
             .values()
@@ -1212,138 +1279,125 @@ impl World {
             .map(|s| s.id)
             .collect();
         for sid in sensors {
-            let sensor = &self.actors[&sid];
             let data = Value::Array(vec![
                 self.actor_value(&self.actors[&self_id]),
                 self.actor_value(&self.actors[&other]),
                 impulse.to_value(),
             ]);
-            self.publish_sensor(sensor, SENSOR_COLLISION, &data);
+            self.publish_sensor(sid, &data);
         }
     }
 
-    fn publish_sensor(&self, sensor: &Actor, sensor_type: u64, data: &Value) {
-        let Some(stream) = sensor.stream else { return };
-        // Measurements are kept for a late subscriber; events only go out live.
-        let replay = matches!(sensor_type, SENSOR_GNSS | SENSOR_IMU);
-        if !replay && !self.streams.has_subscribers(stream) {
+    /// Queues a sensor message, if anyone can receive it.
+    fn publish_sensor(&mut self, sensor: ActorId, data: &Value) {
+        let a = &self.actors[&sensor];
+        let (Some(stream), Kind::Sensor(m)) = (a.stream, &a.kind) else {
+            return;
+        };
+        let Some(sensor_type) = m.kind.sensor_type() else {
+            return;
+        };
+        if !self.streams.wanted(stream) {
             return;
         }
-        let mut buf = sensor_header(sensor_type, self.frame, self.elapsed, &sensor.tf);
+        let mut buf = sensor_header(sensor_type, self.frame, self.elapsed, &a.tf, 256);
         rmpv::encode::write_value(&mut buf, data).ok();
-        self.streams.publish(stream, buf, replay);
+        self.outbox.push((stream, buf));
     }
 
     fn run_sensors(&mut self, dt: f32) {
-        let ids: Vec<ActorId> = self
-            .actors
-            .values()
-            .filter(|a| matches!(a.kind, Kind::Sensor(_)))
-            .map(|a| a.id)
-            .collect();
-        for id in ids {
-            let due = {
-                let a = self.actors.get_mut(&id).unwrap();
-                let Kind::Sensor(m) = &mut a.kind else {
-                    continue;
-                };
-                m.since_last += dt;
-                if m.kind == BpKind::Collision || m.kind == BpKind::LaneInvasion {
-                    false
-                } else if m.since_last + 1e-6 >= m.tick {
-                    m.since_last = 0.0;
-                    true
-                } else {
-                    false
-                }
-            };
-            if !due {
+        let mut due = Vec::new();
+        for a in self.actors.values_mut() {
+            let Kind::Sensor(m) = &mut a.kind else {
                 continue;
+            };
+            m.since_last += dt;
+            if m.kind.ticks() && m.since_last + 1e-6 >= m.tick {
+                m.since_last = 0.0;
+                due.push(a.id);
             }
+        }
+        for id in due {
             let a = &self.actors[&id];
             let Kind::Sensor(m) = &a.kind else { continue };
-            match m.kind {
+            let data = match m.kind {
                 BpKind::Gnss => {
                     let l = a.tf.location;
                     let (lat, lon, alt) = self.map.geolocation(l.x as f64, l.y as f64, l.z as f64);
-                    self.publish_sensor(
-                        a,
-                        SENSOR_GNSS,
-                        &Value::Array(vec![d(lat), d(lon), d(alt)]),
-                    );
+                    Value::Array(vec![d(lat), d(lon), d(alt)])
                 }
                 BpKind::Imu => {
                     let world_acc = a.acc.add(&Vec3::new(0.0, 0.0, self.imu_gravity));
                     let acc = a.tf.rotation.unrotate(&world_acc);
                     let gyro = a.tf.rotation.unrotate(&a.ang_vel.scale(PI / 180.0));
                     let compass = (a.tf.rotation.yaw.to_radians() + PI / 2.0).rem_euclid(2.0 * PI);
-                    self.publish_sensor(
-                        a,
-                        SENSOR_IMU,
-                        &Value::Array(vec![acc.to_value(), gyro.to_value(), f(compass)]),
-                    );
+                    Value::Array(vec![acc.to_value(), gyro.to_value(), f(compass)])
                 }
                 BpKind::Obstacle => {
                     let origin = a.tf.location;
                     let dir = a.tf.rotation.forward();
+                    let reach = m.distance + m.hit_radius;
                     let mut best: Option<(f32, ActorId)> = None;
                     for o in self.actors.values() {
-                        if o.id == a.parent || o.id == a.id {
+                        if o.id == a.parent
+                            || o.id == a.id
+                            || !(o.is_body() || (o.is_static() && !m.only_dynamics))
+                        {
                             continue;
                         }
-                        let dynamic = o.is_body();
-                        if !dynamic && (m.only_dynamics || !o.is_static()) {
+                        // Cheap reject before the ray-box test.
+                        let to = o.tf.location.sub(&origin);
+                        if to.len() > reach + o.bbox.extent.len() + o.bbox.location.len() {
                             continue;
                         }
                         if let Some(t) = ray_box(&origin, &dir, o, m.hit_radius) {
-                            if t <= m.distance && best.map(|b| t < b.0).unwrap_or(true) {
+                            if t <= m.distance && best.is_none_or(|b| t < b.0) {
                                 best = Some((t, o.id));
                             }
                         }
                     }
-                    if let Some((dist, other)) = best {
-                        let self_actor = if a.parent != 0 { a.parent } else { a.id };
-                        let data = Value::Array(vec![
-                            self.actor_value(&self.actors[&self_actor]),
-                            self.actor_value(&self.actors[&other]),
-                            f(dist),
-                        ]);
-                        self.publish_sensor(a, SENSOR_OBSTACLE, &data);
-                    }
+                    let Some((dist, other)) = best else { continue };
+                    let self_actor = if a.parent != 0 { a.parent } else { a.id };
+                    Value::Array(vec![
+                        self.actor_value(&self.actors[&self_actor]),
+                        self.actor_value(&self.actors[&other]),
+                        f(dist),
+                    ])
                 }
-                _ => {}
-            }
+                _ => continue,
+            };
+            self.publish_sensor(id, &data);
         }
     }
 
     // --- world snapshot -----------------------------------------------------
 
     /// A whole (non-delta) episode state, as EpisodeStateSerializer lays it out.
-    pub fn snapshot(&self, dt: f64) -> Vec<u8> {
+    pub fn snapshot(&self, dt: f64) -> Message {
+        let lights: Vec<(&Actor, &TrafficLightModel)> = self
+            .actors
+            .values()
+            .filter_map(|a| match &a.kind {
+                Kind::TrafficLight(t) => Some((a, t)),
+                _ => None,
+            })
+            .collect();
+        let dynamic = self.actors.len() - self.actors.values().filter(|a| a.is_static()).count();
         let mut buf = sensor_header(
             SENSOR_WORLD_OBSERVER,
             self.frame,
             self.elapsed,
             &Transform::default(),
+            40 + 10 * lights.len() + 119 * dynamic,
         );
         buf.extend_from_slice(&self.episode_id.to_le_bytes());
         buf.extend_from_slice(&self.start.elapsed().as_secs_f64().to_le_bytes());
         put_f32(&mut buf, dt as f32);
-        for _ in 0..3 {
-            buf.extend_from_slice(&0i32.to_le_bytes());
-        }
+        buf.extend_from_slice(&[0u8; 12]); // map origin (3 x i32)
         let flags: u32 = if self.map_changed { 1 } else { 0 };
         buf.extend_from_slice(&(flags | (self.static_version << 8)).to_le_bytes());
-        let lights: Vec<&Actor> = self
-            .actors
-            .values()
-            .filter(|a| matches!(a.kind, Kind::TrafficLight(_)))
-            .collect();
         buf.extend_from_slice(&(lights.len() as u32).to_le_bytes());
-        for a in &lights {
-            let Kind::TrafficLight(t) = &a.kind else {
-                continue;
-            };
+        for (a, t) in &lights {
             buf.extend_from_slice(&a.id.to_le_bytes());
             put_f32(&mut buf, t.elapsed);
             buf.push((t.frozen || self.all_frozen) as u8);
@@ -1352,7 +1406,7 @@ impl World {
         for a in self.actors.values().filter(|a| !a.is_static()) {
             let start = buf.len();
             buf.extend_from_slice(&a.id.to_le_bytes());
-            buf.push(a.state);
+            buf.push(1); // rpc::ActorState::Active
             put_tf(&mut buf, &a.tf);
             put_vec(&mut buf, &a.vel);
             put_vec(&mut buf, &a.ang_vel);
@@ -1377,9 +1431,10 @@ impl World {
                     };
                     buf.extend_from_slice(&gear.to_le_bytes());
                     put_f32(&mut buf, v.speed_limit);
-                    buf.push(v.tl_state);
-                    buf.push(v.has_tl as u8);
-                    buf.extend_from_slice(&v.tl_id.to_le_bytes());
+                    let (light, state) = v.traffic_light.unwrap_or((0, TL_GREEN));
+                    buf.push(state);
+                    buf.push(v.traffic_light.is_some() as u8);
+                    buf.extend_from_slice(&light.to_le_bytes());
                     buf.push(v.open_doors);
                     buf.push(if v.wheels == 4 { 4 } else { 0 });
                 }
@@ -1428,7 +1483,7 @@ mod tests {
             .filter(|a| matches!(a.kind, Kind::TrafficLight(_)))
             .count();
         let dynamic = w.actors.values().filter(|a| !a.is_static()).count();
-        assert_eq!(snap.len(), 48 + 40 + lights * 10 + dynamic * 119);
+        assert_eq!(snap.len(), 4 + 48 + 40 + lights * 10 + dynamic * 119);
         assert!(w.actors.contains_key(&id));
         assert!(lights > 0);
     }
@@ -1524,8 +1579,8 @@ mod tests {
         let Kind::Vehicle(v) = &w.actors[&id].kind else {
             panic!()
         };
-        assert!(v.has_tl, "no traffic light");
-        assert!(matches!(w.actors[&v.tl_id].kind, Kind::TrafficLight(_)));
+        let (light, _) = v.traffic_light.expect("no traffic light");
+        assert!(matches!(w.actors[&light].kind, Kind::TrafficLight(_)));
     }
 
     #[test]
@@ -1639,11 +1694,16 @@ mod bench {
             }
             for _ in 0..20 {
                 w.tick();
+                w.take_outbox();
             }
             let n = 400;
             let t0 = Instant::now();
             for _ in 0..n {
                 w.tick();
+                // What the server sends after each tick (nobody listens here).
+                for (id, msg) in w.take_outbox() {
+                    w.streams.publish(id, msg);
+                }
             }
             let per = t0.elapsed().as_secs_f64() / n as f64;
             println!("{spawned} vehicles, {walkers} walkers: {:.3} ms/tick -> {:.0} ticks/s, {:.0}x real time at 0.05 s steps", per * 1e3, 1.0 / per, 0.05 / per);

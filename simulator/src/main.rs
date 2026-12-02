@@ -137,6 +137,7 @@ fn main() {
         stream_port
     );
     w.tick();
+    rpc::publish(&streams, w.take_outbox());
     let world: rpc::Shared = Arc::new(Mutex::new(w));
     {
         let streams = streams.clone();
@@ -150,16 +151,16 @@ fn main() {
     // Asynchronous mode: tick in (simulated) real time.
     let mut next = Instant::now();
     loop {
-        let period = {
+        let (period, outbox) = {
             let mut w = world.lock().unwrap();
             if w.settings.synchronous_mode {
-                None
+                (None, vec![])
             } else {
-                let step = w.settings.fixed_delta_seconds.unwrap_or(0.05);
                 w.tick();
-                Some(Duration::from_secs_f64(step.clamp(0.001, 1.0)))
+                (Some(Duration::from_secs_f64(w.period())), w.take_outbox())
             }
         };
+        rpc::publish(&streams, outbox);
         match period {
             Some(p) => {
                 next += p;

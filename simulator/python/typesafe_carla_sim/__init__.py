@@ -24,7 +24,7 @@ import sysconfig
 import tempfile
 import time
 from pathlib import Path
-from typing import IO, Iterable, Optional, Sequence, Union
+from typing import IO, Optional, Sequence, Union
 
 __version__ = "0.1.0"
 __all__ = ["Simulator", "SimulatorError", "find_binary", "build", "launch", "__version__"]
@@ -273,7 +273,3 @@ def dump_default_map(path: PathLike) -> Path:
     subprocess.run([str(_binary(True)), "--dump-map", str(path)], check=True)
     return Path(path)
 
-
-def available_args() -> Iterable[str]:
-    out = subprocess.run([str(_binary(True)), "--help"], capture_output=True, text=True)
-    return out.stdout.splitlines()

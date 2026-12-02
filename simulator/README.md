@@ -99,3 +99,17 @@ With the Traffic Manager driving 24 vehicles on GridTown for 60 s
 (synchronous, 20 Hz), vehicles stay within 5 cm of the lane center on
 average (0.7 m at most, in turns), stop at red lights and never enter a
 junction on red.
+
+## Speed
+
+Synchronous mode, 0.05 s steps, on a 4-core cloud VM:
+
+| | ms per tick | × real time |
+|---|---|---|
+| server alone, 36 vehicles + 25 walkers | 0.34 | ~150 |
+| server alone, 300 vehicles + 200 walkers | 1.8 | ~28 |
+| typesafe_carla client, 36 vehicles, own control | 0.67 | ~75 |
+| typesafe_carla client, 36 vehicles under the Traffic Manager + 25 walkers | 2.2 | ~23 |
+
+With the Traffic Manager, most of a tick is the TM itself (in the client).
+`cargo test --release bench_tick -- --ignored --nocapture` measures the server.

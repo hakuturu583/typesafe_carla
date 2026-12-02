@@ -27,7 +27,10 @@ impl Vec3 {
         Vec3 { x, y, z }
     }
     pub fn len(&self) -> f32 {
-        (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
+        self.dot(self).sqrt()
+    }
+    pub fn dot(&self, o: &Vec3) -> f32 {
+        self.x * o.x + self.y * o.y + self.z * o.z
     }
     pub fn len2d(&self) -> f32 {
         (self.x * self.x + self.y * self.y).sqrt()
@@ -71,9 +74,10 @@ impl Rotation {
         })
     }
     pub fn forward(&self) -> Vec3 {
-        let (cp, sp) = (self.pitch.to_radians().cos(), self.pitch.to_radians().sin());
-        let (cy, sy) = (self.yaw.to_radians().cos(), self.yaw.to_radians().sin());
-        Vec3::new(cp * cy, cp * sy, sp)
+        self.rotate(&Vec3::new(1.0, 0.0, 0.0))
+    }
+    pub fn right(&self) -> Vec3 {
+        self.rotate(&Vec3::new(0.0, 1.0, 0.0))
     }
     /// Same as carla::geom::Rotation::RotateVector (UE's rotation matrix).
     pub fn rotate(&self, v: &Vec3) -> Vec3 {
@@ -107,6 +111,16 @@ pub struct Transform {
 }
 
 impl Transform {
+    pub fn at(location: Vec3, yaw: f32) -> Self {
+        Transform {
+            location,
+            rotation: Rotation {
+                pitch: 0.0,
+                yaw,
+                roll: 0.0,
+            },
+        }
+    }
     pub fn to_value(&self) -> Value {
         Value::Array(vec![self.location.to_value(), self.rotation.to_value()])
     }
@@ -280,6 +294,14 @@ pub struct ActorDescription {
 }
 
 impl ActorDescription {
+    /// A description with no attributes (map actors, tests).
+    pub fn named(id: &str) -> Self {
+        ActorDescription {
+            uid: 0,
+            id: id.to_string(),
+            attributes: vec![],
+        }
+    }
     pub fn to_value(&self) -> Value {
         Value::Array(vec![
             u(self.uid as u64),

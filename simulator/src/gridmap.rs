@@ -294,7 +294,7 @@ mod tests {
         // Heights come from the elevation profile: road 1 ramps 0 -> 2 m.
         let p = od.locate(50.0, 1.75, 1.0).unwrap();
         assert!((p.z - 1.0).abs() < 0.01, "{}", p.z);
-        assert!(p.dist < 1e-3 && !p.in_junction);
+        assert!(p.dist < 1e-3);
         assert!((p.slope - 2.0 / 76.0).abs() < 1e-3);
         // Junction connecting lanes are continuous with the arms: a vehicle
         // driving through the center junction always finds its lane.

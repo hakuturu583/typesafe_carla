@@ -17,6 +17,10 @@ fn to_odr(x: f64, y: f64, z: f64) -> Point {
     Point::new(x as f32, -y as f32, z as f32)
 }
 
+fn from_odr(p: Point) -> (f64, f64, f64) {
+    (p.x as f64, -p.y as f64, p.z as f64)
+}
+
 /// CARLA yaw (degrees) of an OpenDRIVE-frame direction.
 fn carla_yaw(dx: f32, dy: f32) -> f64 {
     -(dy as f64).atan2(dx as f64).to_degrees()
@@ -37,8 +41,6 @@ pub struct RoadPos {
     pub lane_yaw: f64,
     /// Distance from the point to the lane (0 inside it).
     pub dist: f64,
-    #[allow(dead_code)]
-    pub in_junction: bool,
     pub speed_limit_kmh: Option<f64>,
 }
 
@@ -123,11 +125,7 @@ impl OpenDrive {
                     .get(&sig.id.0)
                     .cloned()
                     .unwrap_or_else(|| sig.id.0.to_string()),
-                position: (
-                    sig.position.x as f64,
-                    -sig.position.y as f64,
-                    sig.position.z as f64,
-                ),
+                position: from_odr(sig.position),
                 yaw: -(sig.heading as f64).to_degrees(),
                 dynamic: sig.dynamic,
                 signal_type: sig.kind.clone(),
@@ -211,11 +209,16 @@ impl OpenDrive {
         Some(RoadPos {
             lane: id.0,
             lane_s: proj.s,
-            z: self.height(x, y, z).unwrap_or(sample.point.z as f64),
+            // Inside the lane, its banked surface through the centerline;
+            // elsewhere the full road-surface query (several times dearer).
+            z: if lateral == 0.0 {
+                (sample.point.z + proj.offset * sample.bank.tan()) as f64
+            } else {
+                self.surface_z(p).unwrap_or(sample.point.z as f64)
+            },
             slope: self.lane_slope(lane, proj.s),
             lane_yaw: Self::travel_yaw(lane, sample.heading),
             dist: (lateral.max(along)) as f64,
-            in_junction: self.junction_of_lane(id.0).is_some(),
             speed_limit_kmh: speed,
         })
     }
@@ -224,13 +227,16 @@ impl OpenDrive {
     /// point; `None` off the roads.
     pub fn height(&self, x: f64, y: f64, z: f64) -> Option<f64> {
         let p = to_odr(x, y, z);
+        // Beyond the outermost lane: the nearest driving surface.
+        self.surface_z(p)
+            .or_else(|| self.net.sample_near(p).map(|s| s.point.z as f64))
+    }
+
+    /// Height of the road surface (any lane) under `p`, if `p` is over a road.
+    fn surface_z(&self, p: Point) -> Option<f64> {
         let at: RoadPosition = self.net.road_position(p)?;
         let q = self.net.road_point(at)?;
-        if ((q.x - p.x).powi(2) + (q.y - p.y).powi(2)).sqrt() > 1.0 {
-            // Beyond the outermost lane: the nearest driving surface.
-            return self.net.sample_near(p).map(|s| s.point.z as f64);
-        }
-        Some(q.z as f64)
+        (((q.x - p.x).powi(2) + (q.y - p.y).powi(2)).sqrt() <= 1.0).then_some(q.z as f64)
     }
 
     /// Recommended spawn points: (x, y, z, yaw) in CARLA's frame, on the
@@ -245,12 +251,8 @@ impl OpenDrive {
             let mut s = 6.0;
             while s < len - 6.0 {
                 let smp = lane.sample_at(s);
-                out.push((
-                    smp.point.x as f64,
-                    -smp.point.y as f64,
-                    smp.point.z as f64 + 0.3,
-                    Self::travel_yaw(lane, smp.heading),
-                ));
+                let (x, y, z) = from_odr(smp.point);
+                out.push((x, y, z + 0.3, Self::travel_yaw(lane, smp.heading)));
                 s += 30.0;
             }
         }
@@ -268,8 +270,7 @@ impl OpenDrive {
             let len = lane.center.length();
             let mut s = 2.0;
             while s < len - 2.0 {
-                let p = lane.center.point_at(s);
-                out.push((p.x as f64, -p.y as f64, p.z as f64));
+                out.push(from_odr(lane.center.point_at(s)));
                 s += 5.0;
             }
         }
@@ -377,6 +378,18 @@ mod tests {
         // On the reference line: between the two lanes.
         let p = od.locate(x, -y, 9.0).unwrap();
         assert!((p.z - 9.0).abs() < 0.05, "{}", p.z);
+    }
+
+    #[test]
+    fn banked_lane_height_matches_surface() {
+        // A road banked 5% (raised to the left), both lanes driven.
+        let xodr = XODR.replace("<lanes>", "<lateralProfile><superelevation s=\"0\" a=\"0.05\" b=\"0\" c=\"0\" d=\"0\"/></lateralProfile><lanes>");
+        let od = OpenDrive::parse(&xodr).unwrap();
+        for y in [0.5, 1.75, 3.0, -0.5, -1.75, -3.0] {
+            let fast = od.locate(20.0, y, 3.0).unwrap().z;
+            let full = od.surface_z(to_odr(20.0, y, 3.0)).unwrap();
+            assert!((fast - full).abs() < 0.01, "y={y}: {fast} vs {full}");
+        }
     }
 
     #[test]
