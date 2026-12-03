@@ -177,7 +177,11 @@ GitHub release name every ref and SHA.
    deployment branch/tag rules, they must allow both `main` (the auto-release
    run is a push to `main`) and, for hand-cut tags, the release tags
    (`[0-9]*.[0-9]*.[0-9]*-*`).
-4. Create the labels `release:major`, `release:minor` and `release:patch`.
+4. Create the labels `release:major`, `release:minor`, `release:patch` and
+   `release:none`, and make the `release label` check
+   (`.github/workflows/release-label.yml`) required in the branch protection
+   of `main`: every PR must then carry exactly one of them before it can be
+   merged.
 5. The `release` job pushes the version bump to `main` and the tag with
    `GITHUB_TOKEN`: if `main` is protected, allow GitHub Actions to push to it
    (or the release job fails before tagging).
@@ -444,10 +448,13 @@ cut it.
 
 ### Everyday: merge a PR labelled `release:patch`
 
-Give the PR exactly one of `release:major`, `release:minor` or
-`release:patch` and merge it. On the push to `main`, the `release` job:
+Every PR carries exactly one release label, which the `release label` check
+(`.github/workflows/release-label.yml`) enforces: `release:major`,
+`release:minor` or `release:patch` to release on merge, `release:none` to
+release nothing. Give the PR one of the first three and merge it. On the push
+to `main`, the `release` job:
 
-1. reads the merged PR's labels (none: nothing happens; more than one: error);
+1. reads the merged PR's labels (`release:none` or none: nothing happens; more than one level: error);
 2. bumps `__version__` in `python/typesafe_carla/__init__.py` **and**
    `codon/typesafe_carla/__init__.codon` with `tools/bump_version.py <level>`;
 3. resolves the latest commit of every ref of `tools/release_carla_refs.txt`
