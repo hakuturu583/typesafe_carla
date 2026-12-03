@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import IO, Optional, Sequence, Union
 
-__version__ = "0.8.15"
+__version__ = "0.9.0"
 __all__ = ["Simulator", "SimulatorError", "find_binary", "build", "launch", "__version__"]
 
 BINARY = "typesafe-carla-sim"
