@@ -673,11 +673,18 @@ jobs:
           args: --out dist
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: The wheel installs, runs and has the release's version
+      - name: The wheel installs, runs and has typesafe-carla's version
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
         run: |
           set -euo pipefail
+          # A manual run (dry run, TestPyPI) resolves no version: the
+          # checkout's typesafe-carla version is the one mini-carla must have.
+          if [ -z "$VERSION" ]; then
+            VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' python/typesafe_carla/__init__.py)
+          fi
+          test -n "$VERSION"
+          export VERSION
           python -m venv /tmp/mc
           /tmp/mc/bin/pip install simulator/dist/*.whl
           /tmp/mc/bin/mini-carla --help
