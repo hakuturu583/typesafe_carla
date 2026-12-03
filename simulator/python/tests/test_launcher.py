@@ -5,8 +5,8 @@ import struct
 
 import pytest
 
-import typesafe_carla_sim as sim_mod
-from typesafe_carla_sim import Simulator, SimulatorError
+import mini_carla as sim_mod
+from mini_carla import Simulator, SimulatorError
 
 
 def _rpc(port, method, *args):
@@ -45,7 +45,7 @@ def test_rpc_roundtrip():
     with Simulator(port=0, sync=True) as sim:
         kind, _, err, result = _rpc(sim.port, "version")
         assert kind == 1 and err is None
-        assert result == [[1, "1.0.0-typesafe-carla-sim"]]
+        assert result == [[1, "1.0.0-mini-carla"]]
         _, _, _, frame = _rpc(sim.port, "tick_cue")
         assert frame[0][0] == 1 and frame[0][1] >= 1
 

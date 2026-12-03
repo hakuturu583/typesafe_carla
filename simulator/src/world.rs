@@ -891,7 +891,7 @@ impl World {
         let kind = match bp.kind {
             BpKind::Rendering => {
                 return Err(format!(
-                    "'{}' needs a rendering pipeline, which typesafe_carla_sim does not have \
+                    "'{}' needs a rendering pipeline, which mini-carla does not have \
                      (supported sensors: collision, obstacle, gnss, imu, lane_invasion)",
                     desc.id
                 ))

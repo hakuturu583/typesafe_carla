@@ -260,7 +260,7 @@ orientation=\"none\" length=\"3\" width=\"{w}\" height=\"0\"><outline>\
     }
     format!(
         "<?xml version=\"1.0\" standalone=\"yes\"?>\n<OpenDRIVE>\n<header revMajor=\"1\" revMinor=\"4\" name=\"GridTown\" version=\"1\" \
-north=\"{n}\" south=\"{s}\" east=\"{e}\" west=\"{w}\" vendor=\"typesafe_carla_sim\">\
+north=\"{n}\" south=\"{s}\" east=\"{e}\" west=\"{w}\" vendor=\"mini-carla\">\
 <geoReference><![CDATA[+proj=tmerc +lat_0=49.0 +lon_0=8.0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs]]></geoReference></header>\n{roads}{controllers}{junctions}</OpenDRIVE>\n",
         n = (spec.ny - 1) as f64 * l + 20.0,
         s = -20.0,

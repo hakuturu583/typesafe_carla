@@ -1,11 +1,11 @@
-"""``python -m typesafe_carla_sim``: runs the simulator in the foreground.
+"""``python -m mini_carla``: runs the simulator in the foreground.
 
-    python -m typesafe_carla_sim --port 2000 --sync --fixed-delta 0.05
-    python -m typesafe_carla_sim --map path/to/Town.xodr
-    python -m typesafe_carla_sim --build          # (re)build from source first
+    python -m mini_carla --port 2000 --sync --fixed-delta 0.05
+    python -m mini_carla --map path/to/Town.xodr
+    python -m mini_carla --build          # (re)build from source first
 
 Every option but --build, --host and --port goes to the simulator unchanged
-(`typesafe-carla-sim --help` lists them).
+(`mini-carla --help` lists them).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from . import Simulator, SimulatorError, build
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m typesafe_carla_sim", description=__doc__,
+    p = argparse.ArgumentParser(prog="python -m mini_carla", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=2000, help="RPC port; streaming uses port + 1 (0: pick a free pair)")
@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     except SimulatorError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    print(f"typesafe-carla-sim running: RPC {args.host}:{sim.port}, streaming {sim.streaming_port} (Ctrl-C to stop)",
+    print(f"mini-carla running: RPC {args.host}:{sim.port}, streaming {sim.streaming_port} (Ctrl-C to stop)",
           file=sys.stderr)
 
     def _stop(*_):

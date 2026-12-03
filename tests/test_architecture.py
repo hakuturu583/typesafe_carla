@@ -63,7 +63,7 @@ def test_versions_agree():
                                                   "__init__.codon").read_text(),
                       re.MULTILINE).group(1)
     assert py == codon
-    # typesafe-carla-sim is released with the same version (tools/bump_version.py).
+    # mini-carla is released with the same version (tools/bump_version.py).
     from tools import bump_version
     assert bump_version.current_version(ROOT) == py
 

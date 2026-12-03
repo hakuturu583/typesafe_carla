@@ -250,7 +250,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add python/typesafe_carla/__init__.py codon/typesafe_carla/__init__.codon \
-            simulator/Cargo.toml simulator/Cargo.lock simulator/python/typesafe_carla_sim/__init__.py
+            simulator/Cargo.toml simulator/Cargo.lock simulator/python/mini_carla/__init__.py
           git commit -m "chore(release): ${TAG}"
           git tag -a "${TAG}" -m "Release ${TAG}" -m "${NOTES//\`/}"
           git push origin "HEAD:main"
@@ -641,6 +641,62 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "dist-toolchain-${{ matrix.arch.name }}", path: dist/* }
 
+  mini-carla:
+    # The CARLA-compatible simulator (simulator/): a maturin wheel per
+    # architecture, holding the Rust executable and the Python launcher, with
+    # the release's version (tools/bump_version.py keeps simulator/Cargo.toml
+    # equal to it); the sdist once.
+    name: mini-carla (${{ matrix.arch.name }})
+    needs: [resolve, verify]
+    if: always() && needs.verify.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - { name: x86_64, runner: ubuntu-24.04 }
+          - { name: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.arch.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.ref }}
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: simulator
+          manylinux: "2_28"
+          args: --release --out dist
+      - if: matrix.arch.name == 'x86_64'
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: simulator
+          command: sdist
+          args: --out dist
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: The wheel installs, runs and has typesafe-carla's version
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          # A manual run (dry run, TestPyPI) resolves no version: the
+          # checkout's typesafe-carla version is the one mini-carla must have.
+          if [ -z "$VERSION" ]; then
+            VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' python/typesafe_carla/__init__.py)
+          fi
+          test -n "$VERSION"
+          export VERSION
+          python -m venv /tmp/mc
+          /tmp/mc/bin/pip install simulator/dist/*.whl
+          /tmp/mc/bin/mini-carla --help
+          /tmp/mc/bin/python - <<'PY'
+          import os, mini_carla
+          assert mini_carla.__version__ == os.environ["VERSION"], (mini_carla.__version__, os.environ["VERSION"])
+          with mini_carla.Simulator(port=0, sync=True, fixed_delta=0.05) as sim:
+              print(sim, sim.read_log().strip())
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: "dist-mini-carla-${{ matrix.arch.name }}", path: simulator/dist/* }
+
   # The two packages are published from separate jobs with separate
   # environments (<index>-toolchain and <index>) on purpose. PyPI's trusted
   # publishers match on (repository, workflow, environment): with identical
@@ -711,6 +767,28 @@ jobs:
           repository-url: ${{ needs.resolve.outputs.upload_url }}
           # An existing file is an error, so a version is never "released"
           # without uploading anything; only a re-run may finish a partial upload.
+          skip-existing: ${{ github.run_attempt > 1 }}
+
+  publish-mini-carla:
+    name: publish mini-carla to ${{ needs.resolve.outputs.index }}
+    # After typesafe-carla, so a release whose main package failed publishes
+    # nothing else. Its own environment, for the same reason as the toolchain's.
+    needs: [resolve, publish, mini-carla]
+    if: >-
+      always() && needs.resolve.outputs.publish == 'true' &&
+      needs.publish.result == 'success' && needs.mini-carla.result == 'success'
+    runs-on: ubuntu-24.04
+    environment: ${{ needs.resolve.outputs.index }}-mini-carla
+    permissions:
+      id-token: write  # Trusted Publishing; no token in secrets.
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: dist-mini-carla-*, merge-multiple: true, path: dist }
+      - run: ls -l dist
+      - run: pipx run twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: ${{ needs.resolve.outputs.upload_url }}
           skip-existing: ${{ github.run_attempt > 1 }}
 
   # What `pip install typesafe-carla` gets, on each architecture: the version

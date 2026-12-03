@@ -87,9 +87,9 @@ cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue5-dev && cmake --build build-car
   (`tools/carla_patches.py` = `tsc_carla_patch_id`) keys the fetch stamp, the
   LibCarla prebuilt's manifest and name, and `BUILD_INFO.json`.
 - Versions: `python/typesafe_carla/__init__.py`,
-  `codon/typesafe_carla/__init__.codon` and typesafe-carla-sim's
+  `codon/typesafe_carla/__init__.codon` and mini-carla's
   (`simulator/Cargo.toml`, its `Cargo.lock` entry,
-  `simulator/python/typesafe_carla_sim/__init__.py`) must agree; change them
+  `simulator/python/mini_carla/__init__.py`) must agree; change them
   with `tools/bump_version.py`.
 
 ## Codon 0.19 gotchas

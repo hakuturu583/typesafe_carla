@@ -11,7 +11,7 @@ use std::io::{BufReader, BufWriter, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 
-pub const SERVER_VERSION: &str = "1.0.0-typesafe-carla-sim";
+pub const SERVER_VERSION: &str = "1.0.0-mini-carla";
 
 pub type Shared = Arc<Mutex<World>>;
 
@@ -925,7 +925,7 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
         "enable_sensor_for_ros" | "disable_sensor_for_ros" | "send" => void(),
         "is_sensor_enabled_for_ros" => ok(false),
         "get_gbuffer_token" => {
-            fail("G-buffers need a renderer, which typesafe_carla_sim does not have")
+            fail("G-buffers need a renderer, which mini-carla does not have")
         }
         // -- queries -----------------------------------------------------------
         "get_ego_spawn_points" => ok(transforms(&w.spawn_points)),
@@ -1003,23 +1003,23 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
         | "apply_texture_to_actor_float"
         | "apply_color_texture_to_objects"
         | "apply_float_color_texture_to_objects" => void_of(Err(
-            "textures and meshes need a renderer, which typesafe_carla_sim does not have".into(),
+            "textures and meshes need a renderer, which mini-carla does not have".into(),
         )),
-        "mount_content_pack" => fail("content packs are not supported by typesafe_carla_sim"),
+        "mount_content_pack" => fail("content packs are not supported by mini-carla"),
         "unmount_content_pack" => ok(false),
         // -- recorder ------------------------------------------------------------
         "start_recorder"
         | "show_recorder_file_info"
         | "show_recorder_collisions"
         | "show_recorder_actors_blocked"
-        | "replay_file" => fail("the recorder is not supported by typesafe_carla_sim"),
+        | "replay_file" => fail("the recorder is not supported by mini-carla"),
         "stop_recorder"
         | "stop_replayer"
         | "set_replayer_time_factor"
         | "set_replayer_ignore_hero"
         | "set_replayer_ignore_spectator" => void(),
         _ => Err(format!(
-            "rpc::rpc_error: function '{method}' is not supported by typesafe_carla_sim"
+            "rpc::rpc_error: function '{method}' is not supported by mini-carla"
         )),
     }
 }

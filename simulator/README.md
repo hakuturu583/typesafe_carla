@@ -1,4 +1,4 @@
-# typesafe-carla-sim
+# mini-carla
 
 A CARLA-compatible traffic simulator without a renderer, written in Rust.
 It speaks LibCarla's **ue58-dev** RPC and streaming protocols, so
@@ -35,15 +35,16 @@ RPC listens on `--port`, the sensor/world streams on `--port + 1`.
 
 ## Python launcher
 
+```sh
+pip install mini-carla         # Linux x86_64 / aarch64 wheels, with the executable
+pip install ./simulator        # from a checkout: builds the wheel with maturin (needs cargo)
+```
+
 Its version is typesafe-carla's: both are released together
 (`tools/bump_version.py` sets them all).
 
-```sh
-pip install ./simulator        # builds the wheel with maturin (needs cargo)
-```
-
 ```python
-from typesafe_carla_sim import Simulator
+from mini_carla import Simulator
 
 with Simulator(port=2000, sync=True, fixed_delta=0.05) as sim:
     ...   # run your typesafe_carla program against localhost:2000
@@ -51,11 +52,11 @@ with Simulator(port=2000, sync=True, fixed_delta=0.05) as sim:
 
 `Simulator(port=0)` picks a free port pair. From a source checkout without
 installing, `PYTHONPATH=simulator/python` works too: the launcher finds
-`target/release/typesafe-carla-sim`, or builds it with cargo. There is also a
+`target/release/mini-carla`, or builds it with cargo. There is also a
 command line:
 
 ```sh
-python -m typesafe_carla_sim --port 2000 --sync --fixed-delta 0.05
+python -m mini_carla --port 2000 --sync --fixed-delta 0.05
 ```
 
 ## With typesafe_carla
