@@ -1,6 +1,6 @@
 [package]
 name = "typesafe-carla-sim"
-version = "0.1.0"
+version = "0.8.15"
 edition = "2021"
 description = "A lightweight CARLA-compatible traffic simulator (no rendering) for typesafe_carla"
 license = "MIT"

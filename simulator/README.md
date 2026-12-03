@@ -35,6 +35,9 @@ RPC listens on `--port`, the sensor/world streams on `--port + 1`.
 
 ## Python launcher
 
+Its version is typesafe-carla's: both are released together
+(`tools/bump_version.py` sets them all).
+
 ```sh
 pip install ./simulator        # builds the wheel with maturin (needs cargo)
 ```

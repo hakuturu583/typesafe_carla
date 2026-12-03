@@ -8,7 +8,8 @@
 # passes on, merged into one include/, and imported targets that refer to them
 # relative to the prefix. Two include directories that hold the same header
 # with different contents fail the assembly (merging would change which one
-# the compiler finds).
+# the compiler finds), except a dependency's generated header that its source
+# tree also holds, where the build tree's wins.
 cmake_minimum_required(VERSION 3.27.2)
 
 if(NOT PB_DESC)
@@ -104,8 +105,20 @@ foreach(_root IN LISTS PB_INCLUDE_DIRECTORIES)
       file(SHA256 "${_to}" _a)
       file(SHA256 "${_root}/${_f}" _b)
       if(NOT _a STREQUAL _b)
-        message(FATAL_ERROR "LibCarla prebuilt: include/${_f} differs between include "
-                            "directories (${_root} and ${_from_${_f}}); cannot merge them")
+        # A dependency's build tree may generate a header its source tree also
+        # has (zlib >= 1.3.2 keeps zconf.h in the source and writes a configured
+        # one in the build tree): the build tree's is the one the dependency
+        # installs, so it is the one shipped. Any other clash fails.
+        string(REGEX REPLACE "-(src|build)$" "" _p_new "${_root}")
+        string(REGEX REPLACE "-(src|build)$" "" _p_old "${_from_${_f}}")
+        if(_p_new STREQUAL _p_old AND _root MATCHES "-build$" AND _from_${_f} MATCHES "-src$")
+          file(COPY_FILE "${_root}/${_f}" "${_to}")
+          set(_from_${_f} "${_root}")
+        elseif(NOT (_p_new STREQUAL _p_old AND _root MATCHES "-src$" AND _from_${_f} MATCHES "-build$"))
+          message(FATAL_ERROR "LibCarla prebuilt: include/${_f} differs between include "
+                              "directories (${_root} and ${_from_${_f}}); cannot merge them")
+        endif()
+        message(STATUS "LibCarla prebuilt: include/${_f}: the build tree's (generated) copy")
       endif()
       continue()
     endif()

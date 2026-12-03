@@ -7,6 +7,14 @@ typesafe_carla publishes two distributions:
 | `typesafe-carla` | Codon sources, `libtypesafe_carla_ffi.so` (LibCarla linked in statically) for each CARLA ref of `tools/release_carla_refs.txt`, the `typesafe-codon` launcher, the prebuilt `typesafe_carla.carla` CPython package (`typesafe_carla/carla/_prebuilt`) | `python/typesafe_carla/__init__.py` | scikit-build-core (+ cibuildwheel, manylinux_2_28), once per CARLA ref; `tools/merge_native_wheels.py` (release job `wheel-merge`); then `tools/add_pycarla_to_wheel.py` (release job `wheel-pycarla`) |
 | `typesafe-carla-toolchain` | The pinned Codon compiler | `toolchain/pyproject.toml` (= Codon version, `.postN` for repackaging) | hatchling + `toolchain/hatch_build.py` |
 
+`typesafe-carla-sim` (`simulator/`, the CARLA-compatible simulator and its
+Python launcher, a maturin wheel per platform) is released separately, with
+the same version as `typesafe-carla`: `tools/bump_version.py` sets
+`simulator/Cargo.toml` (which the wheel's version comes from), its
+`Cargo.lock` entry and the launcher's `__version__` together with the two
+files above, the release job commits them with the bump, and the tag check
+covers `simulator/Cargo.toml`.
+
 Both are built for Linux x86_64 and aarch64, each natively on its own runner
 (`ubuntu-24.04` / `ubuntu-24.04-arm`; the `wheel`, `wheel-pycarla` and
 `toolchain` jobs are a matrix over the two, their artifacts suffixed
@@ -169,7 +177,11 @@ GitHub release name every ref and SHA.
    deployment branch/tag rules, they must allow both `main` (the auto-release
    run is a push to `main`) and, for hand-cut tags, the release tags
    (`[0-9]*.[0-9]*.[0-9]*-*`).
-4. Create the labels `release:major`, `release:minor` and `release:patch`.
+4. Create the labels `release:major`, `release:minor`, `release:patch` and
+   `release:none`, and make the `release label` check
+   (`.github/workflows/release-label.yml`) required in the branch protection
+   of `main`: every PR must then carry exactly one of them before it can be
+   merged.
 5. The `release` job pushes the version bump to `main` and the tag with
    `GITHUB_TOKEN`: if `main` is protected, allow GitHub Actions to push to it
    (or the release job fails before tagging).
@@ -436,10 +448,13 @@ cut it.
 
 ### Everyday: merge a PR labelled `release:patch`
 
-Give the PR exactly one of `release:major`, `release:minor` or
-`release:patch` and merge it. On the push to `main`, the `release` job:
+Every PR carries exactly one release label, which the `release label` check
+(`.github/workflows/release-label.yml`) enforces: `release:major`,
+`release:minor` or `release:patch` to release on merge, `release:none` to
+release nothing. Give the PR one of the first three and merge it. On the push
+to `main`, the `release` job:
 
-1. reads the merged PR's labels (none: nothing happens; more than one: error);
+1. reads the merged PR's labels (`release:none` or none: nothing happens; more than one level: error);
 2. bumps `__version__` in `python/typesafe_carla/__init__.py` **and**
    `codon/typesafe_carla/__init__.codon` with `tools/bump_version.py <level>`;
 3. resolves the latest commit of every ref of `tools/release_carla_refs.txt`
