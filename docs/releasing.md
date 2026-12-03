@@ -7,6 +7,14 @@ typesafe_carla publishes two distributions:
 | `typesafe-carla` | Codon sources, `libtypesafe_carla_ffi.so` (LibCarla linked in statically) for each CARLA ref of `tools/release_carla_refs.txt`, the `typesafe-codon` launcher, the prebuilt `typesafe_carla.carla` CPython package (`typesafe_carla/carla/_prebuilt`) | `python/typesafe_carla/__init__.py` | scikit-build-core (+ cibuildwheel, manylinux_2_28), once per CARLA ref; `tools/merge_native_wheels.py` (release job `wheel-merge`); then `tools/add_pycarla_to_wheel.py` (release job `wheel-pycarla`) |
 | `typesafe-carla-toolchain` | The pinned Codon compiler | `toolchain/pyproject.toml` (= Codon version, `.postN` for repackaging) | hatchling + `toolchain/hatch_build.py` |
 
+`typesafe-carla-sim` (`simulator/`, the CARLA-compatible simulator and its
+Python launcher, a maturin wheel per platform) is released separately, with
+the same version as `typesafe-carla`: `tools/bump_version.py` sets
+`simulator/Cargo.toml` (which the wheel's version comes from), its
+`Cargo.lock` entry and the launcher's `__version__` together with the two
+files above, the release job commits them with the bump, and the tag check
+covers `simulator/Cargo.toml`.
+
 Both are built for Linux x86_64 and aarch64, each natively on its own runner
 (`ubuntu-24.04` / `ubuntu-24.04-arm`; the `wheel`, `wheel-pycarla` and
 `toolchain` jobs are a matrix over the two, their artifacts suffixed

@@ -249,7 +249,8 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add python/typesafe_carla/__init__.py codon/typesafe_carla/__init__.codon
+          git add python/typesafe_carla/__init__.py codon/typesafe_carla/__init__.codon \
+            simulator/Cargo.toml simulator/Cargo.lock simulator/python/typesafe_carla_sim/__init__.py
           git commit -m "chore(release): ${TAG}"
           git tag -a "${TAG}" -m "Release ${TAG}" -m "${NOTES//\`/}"
           git push origin "HEAD:main"
@@ -389,8 +390,9 @@ jobs:
         run: |
           PY=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' python/typesafe_carla/__init__.py)
           CODON=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' codon/typesafe_carla/__init__.codon)
-          echo "tag=$TAG_VERSION python=$PY codon=$CODON"
-          test "$TAG_VERSION" = "$PY" && test "$TAG_VERSION" = "$CODON"
+          SIM=$(sed -n '0,/^version = /s/^version = "\(.*\)"/\1/p' simulator/Cargo.toml)
+          echo "tag=$TAG_VERSION python=$PY codon=$CODON simulator=$SIM"
+          test "$TAG_VERSION" = "$PY" && test "$TAG_VERSION" = "$CODON" && test "$TAG_VERSION" = "$SIM"
 
       # The mock suite of ci.yml's `test` job, on one Python version.
       - name: C++ build (mock backend)

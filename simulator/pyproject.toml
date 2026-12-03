@@ -4,7 +4,9 @@ build-backend = "maturin"
 
 [project]
 name = "typesafe-carla-sim"
-version = "0.1.0"
+# The version is Cargo.toml's, which tools/bump_version.py keeps equal to
+# typesafe-carla's: both are released together.
+dynamic = ["version"]
 description = "A CARLA-compatible (LibCarla ue58-dev protocol) traffic simulator without rendering, for typesafe_carla"
 readme = "README.md"
 license = "MIT"

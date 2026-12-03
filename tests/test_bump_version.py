@@ -52,10 +52,10 @@ def test_main_bumps_every_file_and_prints_only_the_version(root, capsys):
     bump_version.main(["minor"], root)
     new = f"{major}.{minor + 1}.0"
     assert capsys.readouterr().out == f"{new}\n"
-    # Only the version line changes.
-    for rel in bump_version.VERSION_FILES:
-        assert (root / rel).read_text() == (ROOT / rel).read_text().replace(
-            f'__version__ = "{before}"', f'__version__ = "{new}"')
+    # Only the version changes, in the one place of each file that holds it.
+    for rel, pattern in bump_version.VERSIONS:
+        original = (ROOT / rel).read_text()
+        assert (root / rel).read_text() == pattern.sub(lambda m: f'{m.group(1)}"{new}"', original, count=1)
 
 
 def test_main_refuses_disagreeing_files(root):
