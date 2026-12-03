@@ -1,13 +1,13 @@
-"""Python launcher for typesafe-carla-sim, a CARLA-compatible traffic
+"""Python launcher for mini-carla, a CARLA-compatible traffic
 simulator without rendering (LibCarla ue58-dev protocol).
 
-    from typesafe_carla_sim import Simulator
+    from mini_carla import Simulator
 
     with Simulator(port=2000, sync=True, fixed_delta=0.05) as sim:
         ...  # connect typesafe_carla (or any ue58-dev LibCarla client) to sim.port
 
 The simulator itself is a Rust executable. It is found, in this order, at
-``$TYPESAFE_CARLA_SIM_BIN``, next to this interpreter's scripts (where the
+``$MINI_CARLA_BIN``, next to this interpreter's scripts (where the
 wheel installs it), on ``PATH``, or in this source checkout's
 ``target/release`` (``build()`` runs ``cargo build --release`` there).
 """
@@ -29,9 +29,9 @@ from typing import IO, Optional, Sequence, Union
 __version__ = "0.9.0"
 __all__ = ["Simulator", "SimulatorError", "find_binary", "build", "launch", "__version__"]
 
-BINARY = "typesafe-carla-sim"
-ENV_BIN = "TYPESAFE_CARLA_SIM_BIN"
-# simulator/python/typesafe_carla_sim/__init__.py -> simulator/
+BINARY = "mini-carla"
+ENV_BIN = "MINI_CARLA_BIN"
+# simulator/python/mini_carla/__init__.py -> simulator/
 _SOURCE_ROOT = Path(__file__).resolve().parents[2]
 
 PathLike = Union[str, os.PathLike]
@@ -70,10 +70,10 @@ def find_binary() -> Optional[Path]:
 def build(release: bool = True, quiet: bool = False) -> Path:
     """Builds the simulator from this source checkout with cargo."""
     if not _is_crate(_SOURCE_ROOT):
-        raise SimulatorError("not a source checkout: install the typesafe-carla-sim wheel, or set " + ENV_BIN)
+        raise SimulatorError("not a source checkout: install the mini-carla wheel, or set " + ENV_BIN)
     cargo = shutil.which("cargo")
     if cargo is None:
-        raise SimulatorError("cargo is needed to build typesafe-carla-sim (https://rustup.rs)")
+        raise SimulatorError("cargo is needed to build mini-carla (https://rustup.rs)")
     cmd = [cargo, "build", "--bin", BINARY] + (["--release"] if release else [])
     result = subprocess.run(cmd, cwd=_SOURCE_ROOT, stdout=subprocess.DEVNULL if quiet else None, stderr=subprocess.PIPE if quiet else None, text=True)
     if result.returncode != 0:
@@ -87,7 +87,7 @@ def _binary(auto_build: bool) -> Path:
         return found
     if auto_build:
         return build(quiet=True)
-    raise SimulatorError(f"{BINARY} not found: install the wheel, set {ENV_BIN}, or call typesafe_carla_sim.build()")
+    raise SimulatorError(f"{BINARY} not found: install the wheel, set {ENV_BIN}, or call mini_carla.build()")
 
 
 def _port_open(host: str, port: int) -> bool:
@@ -117,7 +117,7 @@ def free_port(host: str = "127.0.0.1") -> int:
 
 
 class Simulator:
-    """A typesafe-carla-sim process.
+    """A mini-carla process.
 
     Args:
         port: RPC port (CARLA's ``-carla-rpc-port``); the streaming port is
@@ -200,7 +200,7 @@ class Simulator:
             raise SimulatorError(f"port {self.port} is already in use (another simulator or CARLA server?)")
         cmd = self.command()
         if self._log_arg is None:
-            fd, name = tempfile.mkstemp(prefix="typesafe-carla-sim-", suffix=".log")
+            fd, name = tempfile.mkstemp(prefix="mini-carla-", suffix=".log")
             self._log_file = os.fdopen(fd, "w")
             self.log_path = Path(name)
         elif isinstance(self._log_arg, (str, os.PathLike)):
@@ -212,12 +212,12 @@ class Simulator:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
-                raise SimulatorError(f"typesafe-carla-sim exited with {self.process.returncode}:\n{self.read_log()}")
+                raise SimulatorError(f"mini-carla exited with {self.process.returncode}:\n{self.read_log()}")
             if _port_open(connect_host, self.port) and _port_open(connect_host, self.streaming_port):
                 return self
             time.sleep(0.05)
         self.stop()
-        raise SimulatorError(f"typesafe-carla-sim did not open port {self.port} within {timeout} s:\n{self.read_log()}")
+        raise SimulatorError(f"mini-carla did not open port {self.port} within {timeout} s:\n{self.read_log()}")
 
     def read_log(self) -> str:
         if self._log_file is not None:

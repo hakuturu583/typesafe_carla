@@ -1,8 +1,8 @@
-# typesafe_carla against typesafe-carla-sim: a vehicle climbs GridTown's
+# typesafe_carla against mini-carla: a vehicle climbs GridTown's
 # hills under the Traffic Manager while bounding-box sensors report, and a
 # camera (which needs rendering) is refused.
 #
-#   python -m typesafe_carla_sim --port 2000 &
+#   python -m mini_carla --port 2000 &
 #   TYPESAFE_CARLA_CARLA_REF=ue58-dev uv run typesafe-codon run simulator/examples/hills_and_sensors.py
 import typesafe_carla as carla
 

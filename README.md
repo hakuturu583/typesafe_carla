@@ -413,7 +413,7 @@ TSC_CARLA_HOST=127.0.0.1 TSC_CARLA_PORT=2000 TYPESAFE_CARLA_BUILD_DIR=build-carl
   uv run python -m tools.upstream_tests --mode all --suite smoke --suite API --suite top -j1 -v
 ```
 
-### Without a CARLA server: typesafe-carla-sim
+### Without a CARLA server: mini-carla
 
 [`simulator/`](simulator/README.md) is a CARLA-compatible traffic simulator
 written in Rust, without rendering (in the spirit of Autoware's
@@ -425,7 +425,7 @@ work; cameras, LiDAR and radar are refused at spawn time.
 
 ```sh
 cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue58-dev && cmake --build build-carla -j
-(cd simulator && cargo run --release -- --port 2000) &   # or: python -m typesafe_carla_sim
+pip install mini-carla && mini-carla --port 2000 &       # or, from the checkout: (cd simulator && cargo run --release -- --port 2000) &
 TYPESAFE_CARLA_LIB=$PWD/build-carla/libtypesafe_carla_ffi.so TYPESAFE_CARLA_CHECK_REF=ue58-dev \
   uv run typesafe-codon run examples/traffic.py
 ```
@@ -518,7 +518,7 @@ tools/pycarla.py           the checkout's `carla` build for them (typesafe_carla
 python/typesafe_carla/pycarla/  typesafe_carla as a CPython package (codon --pyext): generator, runtime, pruned-overload cache
 python/typesafe_carla/carla/    `import typesafe_carla.carla as carla` (built on first use, carla_build.py)
 examples/                  example programs
-simulator/                 typesafe-carla-sim: CARLA-compatible (ue58-dev) traffic simulator in Rust, no rendering
+simulator/                 mini-carla: CARLA-compatible (ue58-dev) traffic simulator in Rust, no rendering
 ```
 
 ## Writing new scenarios: use the statically checked style

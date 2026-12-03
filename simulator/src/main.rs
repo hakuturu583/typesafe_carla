@@ -1,4 +1,4 @@
-//! typesafe-carla-sim: a CARLA-compatible traffic simulator without a
+//! mini-carla: a CARLA-compatible traffic simulator without a
 //! renderer. It speaks LibCarla's (ue58-dev) RPC and streaming protocols, so
 //! typesafe_carla (and other LibCarla clients of that branch) connect to it
 //! as to a CARLA server. Actors move kinematically on the OpenDRIVE map's
@@ -31,7 +31,7 @@ struct Args {
 }
 
 const USAGE: &str =
-    "usage: typesafe-carla-sim [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
+    "usage: mini-carla [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
                           [--maps-dir DIR] [--sync] [--fixed-delta SECONDS] [--seed N]
                           [--verbose] [--dump-map FILE.xodr] [--server-version STRING]
 
@@ -126,7 +126,7 @@ fn main() {
     w.settings.synchronous_mode = args.sync;
     w.settings.fixed_delta_seconds = args.fixed_delta;
     eprintln!(
-        "typesafe-carla-sim {}: map {} ({} roads, {} traffic lights, {} spawn points); RPC {}:{}, streaming {}",
+        "mini-carla {}: map {} ({} roads, {} traffic lights, {} spawn points); RPC {}:{}, streaming {}",
         env!("CARGO_PKG_VERSION"),
         w.map_name,
         w.map.road_count(),

@@ -1,21 +1,21 @@
 # Releasing to PyPI
 
-typesafe_carla publishes two distributions:
+typesafe_carla publishes three distributions:
 
 | Distribution | Contents | Version | Built by |
 |---|---|---|---|
 | `typesafe-carla` | Codon sources, `libtypesafe_carla_ffi.so` (LibCarla linked in statically) for each CARLA ref of `tools/release_carla_refs.txt`, the `typesafe-codon` launcher, the prebuilt `typesafe_carla.carla` CPython package (`typesafe_carla/carla/_prebuilt`) | `python/typesafe_carla/__init__.py` | scikit-build-core (+ cibuildwheel, manylinux_2_28), once per CARLA ref; `tools/merge_native_wheels.py` (release job `wheel-merge`); then `tools/add_pycarla_to_wheel.py` (release job `wheel-pycarla`) |
 | `typesafe-carla-toolchain` | The pinned Codon compiler | `toolchain/pyproject.toml` (= Codon version, `.postN` for repackaging) | hatchling + `toolchain/hatch_build.py` |
+| `mini-carla` | The CARLA-compatible simulator (`simulator/`): the `mini-carla` Rust executable and the `mini_carla` Python launcher | `typesafe-carla`'s (`simulator/Cargo.toml`) | maturin (release job `mini-carla`, manylinux_2_28), published by `publish-mini-carla` after `typesafe-carla` |
 
-`typesafe-carla-sim` (`simulator/`, the CARLA-compatible simulator and its
-Python launcher, a maturin wheel per platform) is released separately, with
-the same version as `typesafe-carla`: `tools/bump_version.py` sets
-`simulator/Cargo.toml` (which the wheel's version comes from), its
+`mini-carla` has the same version as `typesafe-carla`: `tools/bump_version.py`
+sets `simulator/Cargo.toml` (which the wheel's version comes from), its
 `Cargo.lock` entry and the launcher's `__version__` together with the two
-files above, the release job commits them with the bump, and the tag check
-covers `simulator/Cargo.toml`.
+files above, the release job commits them with the bump, the tag check covers
+`simulator/Cargo.toml`, and the `mini-carla` job checks the built wheel's
+version, runs the executable and starts a simulator from the launcher.
 
-Both are built for Linux x86_64 and aarch64, each natively on its own runner
+All are built for Linux x86_64 and aarch64, each natively on its own runner
 (`ubuntu-24.04` / `ubuntu-24.04-arm`; the `wheel`, `wheel-pycarla` and
 `toolchain` jobs are a matrix over the two, their artifacts suffixed
 `-x86_64` / `-aarch64`). `typesafe-carla` is tagged
@@ -142,8 +142,9 @@ GitHub release name every ref and SHA.
 
 ## One-time setup
 
-1. Create the `typesafe-carla` and `typesafe-carla-toolchain` projects on
-   PyPI and TestPyPI (a first manual upload, or a "pending publisher").
+1. Create the `typesafe-carla`, `typesafe-carla-toolchain` and `mini-carla`
+   projects on PyPI and TestPyPI (a first manual upload, or a "pending
+   publisher").
 2. For each project on both indexes, add a **Trusted Publisher**:
    - owner/repository: `hakuturu583/typesafe_carla`
    - workflow: `release.yml`
@@ -153,8 +154,9 @@ GitHub release name every ref and SHA.
      |---|---|---|
      | `typesafe-carla` | `pypi` | `testpypi` |
      | `typesafe-carla-toolchain` | `pypi-toolchain` | `testpypi-toolchain` |
+     | `mini-carla` | `pypi-mini-carla` | `testpypi-mini-carla` |
 
-   The two projects need different environments, and every publisher must
+   The projects need different environments, and every publisher must
    name one: a publisher with no environment matches both jobs. Trusted
    publishers match on (repository, workflow, environment). With identical
    claims, which project's pending publisher a token exchange reifies is
@@ -169,8 +171,8 @@ GitHub release name every ref and SHA.
    first, so a stale one would match `publish`'s token exchange and fail it.
    A `typesafe-carla` publisher with `pypi` / `testpypi` is already correct.
 3. In the GitHub repository settings, create the environments `pypi`,
-   `pypi-toolchain`, `testpypi` and `testpypi-toolchain` **before the first
-   release**: GitHub creates a missing environment on first use, without any
+   `pypi-toolchain`, `pypi-mini-carla`, `testpypi`, `testpypi-toolchain` and
+   `testpypi-mini-carla` **before the first release**: GitHub creates a missing environment on first use, without any
    protection. Protecting `pypi` and `pypi-toolchain` with required reviewers
    is recommended; a release then needs two approvals in sequence (the
    toolchain job, then `typesafe-carla`). If they have

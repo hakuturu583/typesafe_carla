@@ -5,7 +5,7 @@ The package version lives in several files, and a test
 (tests/test_architecture.py) and the release workflow refuse to go on unless
 they match: `python/typesafe_carla/__init__.py` (what PyPI sees, read by
 scikit-build-core), `codon/typesafe_carla/__init__.codon` (what Codon programs
-see), and typesafe-carla-sim's, which is released with the same version:
+see), and mini-carla's, which is released with the same version:
 `simulator/Cargo.toml` (the crate, and through maturin the wheel), its entry
 in `simulator/Cargo.lock`, and its Python launcher's `__version__`. The
 toolchain's version (`toolchain/pyproject.toml`) follows Codon instead and is
@@ -34,10 +34,10 @@ _DUNDER = re.compile(r'(?m)^(__version__ = )"([^"]+)"')
 VERSIONS = (
     (Path("python/typesafe_carla/__init__.py"), _DUNDER),
     (Path("codon/typesafe_carla/__init__.codon"), _DUNDER),
-    (Path("simulator/python/typesafe_carla_sim/__init__.py"), _DUNDER),
+    (Path("simulator/python/mini_carla/__init__.py"), _DUNDER),
     # The first `version` of Cargo.toml is [package]'s.
     (Path("simulator/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
-    (Path("simulator/Cargo.lock"), re.compile(r'(name = "typesafe-carla-sim"\nversion = )"([^"]+)"')),
+    (Path("simulator/Cargo.lock"), re.compile(r'(name = "mini-carla"\nversion = )"([^"]+)"')),
 )
 VERSION_FILES = tuple(rel for rel, _ in VERSIONS)
 
