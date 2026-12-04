@@ -339,3 +339,61 @@ jobs:
           .venv/bin/typesafe-codon run connect.py
           .venv/bin/typesafe-codon build -release -o connect connect.py
           env -u TYPESAFE_CARLA_LIB ./connect
+
+  scheduled-failure:
+    # Nobody is watching a scheduled run. Upstream CARLA left the static actors
+    # out of the world snapshot on 2026-11-24 and seven daily runs failed before
+    # anyone looked, so a failed scheduled run opens an issue (or comments on
+    # the open one) naming the jobs that failed, and the next passing scheduled
+    # run closes it again.
+    name: report a failed scheduled run
+    if: always() && github.event_name == 'schedule'
+    needs: [test, libcarla, wheel]
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Scheduled CI is failing
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+    steps:
+      - name: Open, update or close the report
+        run: |
+          set -euo pipefail
+          # The open report, if there is one (the search is fuzzy: match the title).
+          open=$(gh issue list --state open --search "$TITLE in:title" --json number,title \
+                   --jq '.[] | "\(.number)\t\(.title)"' \
+                 | awk -F'\t' -v t="$TITLE" '$2 == t { print $1; exit }')
+          if [ "$FAILED" != "true" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "A scheduled run passed again: $RUN_URL"
+              echo "closed #$open"
+            else
+              echo "the scheduled run passed and no report is open"
+            fi
+            exit 0
+          fi
+          {
+            echo "The scheduled run of $(date -u +%Y-%m-%d) failed:"
+            echo
+            gh run view "$GITHUB_RUN_ID" --json jobs \
+              --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name'
+            echo
+            echo "Run: $RUN_URL"
+          } > body.md
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+            echo "commented on #$open"
+          else
+            cat >> body.md <<'EOF'
+
+          A scheduled run builds LibCarla from every CARLA ref a release ships
+          (`tools/release_carla_refs.txt`) and from `0.10.0`, so a failure here is
+          usually upstream CARLA changing something the shim uses. Each failing
+          scheduled run comments here; the next passing one closes this issue.
+          EOF
+            gh issue create --title "$TITLE" --body-file body.md
+          fi
