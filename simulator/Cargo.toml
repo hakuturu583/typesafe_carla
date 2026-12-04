@@ -12,6 +12,11 @@ path = "src/main.rs"
 [dependencies]
 rmpv = "1"
 xodr = "0.8"
+# Downloads CARLA's town OpenDRIVE (src/content.rs): rustls with the system's
+# certificates, through $HTTPS_PROXY when set.
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs", "proxy-from-env"] }
+sha2 = "0.10"
+serde_json = "1"
 
 [profile.release]
 opt-level = 3

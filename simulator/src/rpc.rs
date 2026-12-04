@@ -924,9 +924,7 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
         }
         "enable_sensor_for_ros" | "disable_sensor_for_ros" | "send" => void(),
         "is_sensor_enabled_for_ros" => ok(false),
-        "get_gbuffer_token" => {
-            fail("G-buffers need a renderer, which mini-carla does not have")
-        }
+        "get_gbuffer_token" => fail("G-buffers need a renderer, which mini-carla does not have"),
         // -- queries -----------------------------------------------------------
         "get_ego_spawn_points" => ok(transforms(&w.spawn_points)),
         "get_all_level_BBs" => {
@@ -953,7 +951,8 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
                     .collect(),
             ))
         }
-        "query_lights_state" | "get_content_packs" => ok(Value::Array(vec![])),
+        "query_lights_state" => ok(Value::Array(vec![])),
+        "get_content_packs" => ok(Value::Array(w.packs.iter().map(|p| p.to_value()).collect())),
         "enable_environment_objects"
         | "update_lights_state"
         | "update_day_night_cycle"
@@ -1005,8 +1004,20 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
         | "apply_float_color_texture_to_objects" => void_of(Err(
             "textures and meshes need a renderer, which mini-carla does not have".into(),
         )),
-        "mount_content_pack" => fail("content packs are not supported by mini-carla"),
-        "unmount_content_pack" => ok(false),
+        "mount_content_pack" => {
+            let path = as_str(arg(args, 0)?)?;
+            match w.mount_pack(&path) {
+                Ok(p) => ok(p.to_value()),
+                Err(e) => fail(&e),
+            }
+        }
+        "unmount_content_pack" => {
+            let name = as_str(arg(args, 0)?)?;
+            match w.unmount_pack(&name) {
+                Ok(()) => ok(true),
+                Err(e) => fail(&e),
+            }
+        }
         // -- recorder ------------------------------------------------------------
         "start_recorder"
         | "show_recorder_file_info"
