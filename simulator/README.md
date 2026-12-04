@@ -14,10 +14,11 @@ is no physics engine and no rendering.
 |---|---|
 | Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), CARLA's towns (`Town01_Opt` … `Town15`, downloaded once), content packs' maps, any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` ([Maps](#maps)) |
 | Height | Every vehicle and walker is draped on the road surface (elevation, superelevation, lane heights); vehicles pitch with the grade, and gravity acts along it |
-| Vehicles | Kinematic bicycle model with first-order throttle/brake and steering lags; `VehicleControl` and Ackermann control; lights, doors, physics control (max steer angle, mass) |
+| Vehicles | Kinematic bicycle model with first-order throttle/brake and steering lags; `VehicleControl` and Ackermann control; lights, doors, physics control (max steer angle, mass; wheel `location`s in world centimetres, as CARLA UE5 reports them). The blueprint library has CARLA UE5's vehicles and pedestrians (`vehicle.mini.cooper`, `walker.pedestrian.0015` … `0052`) beside the 0.9.x names |
 | Traffic Manager | Works unchanged (it runs in the client): lane following, traffic lights, collision avoidance |
 | Walkers | `WalkerControl`, and server-side navigation for `controller.ai.walker` (start/go_to_location/set_max_speed/stop, random sidewalk destinations) |
-| Traffic lights | From the map's signals (`1000001`), grouped per junction, cycling green → yellow → all-red; set state/times, freeze, reset, group queries; vehicles see the light they are stopped at (`is_at_traffic_light`) |
+| Traffic lights | From the map's signals (`1000001`), grouped per junction, cycling green → yellow → all-red; set state/times, freeze, reset, group queries; a vehicle reports the light whose trigger box its body overlaps (`is_at_traffic_light`): CARLA's box, 4.5 m to 1.5 m before the end of the lane into the junction |
+| Stop signs | From the map's signals (`206`), with CARLA's box: a vehicle that enters it reads a red light (not at a traffic light) for 2 s, then green, so the Traffic Manager stops and goes on |
 | Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle`, `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side) |
 | Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures — is refused at spawn time with an error. Also the recorder/replayer |
 
