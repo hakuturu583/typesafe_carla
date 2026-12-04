@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Bumps the release version in every place that has to agree on it.
 
-The package version lives in two files, and a test (tests/test_architecture.py)
-and the release workflow refuse to go on unless they match:
-`python/typesafe_carla/__init__.py` (what PyPI sees, read by scikit-build-core)
-and `codon/typesafe_carla/__init__.codon` (what Codon programs see). The
+The package version lives in several files, and a test
+(tests/test_architecture.py) and the release workflow refuse to go on unless
+they match: `python/typesafe_carla/__init__.py` (what PyPI sees, read by
+scikit-build-core), `codon/typesafe_carla/__init__.codon` (what Codon programs
+see), and mini-carla's, which is released with the same version:
+`simulator/Cargo.toml` (the crate, and through maturin the wheel), its entry
+in `simulator/Cargo.lock`, and its Python launcher's `__version__`. The
 toolchain's version (`toolchain/pyproject.toml`) follows Codon instead and is
 never touched here. The auto-release job calls this rather than editing by hand.
 
@@ -25,19 +28,26 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION_FILES = (
-    Path("python/typesafe_carla/__init__.py"),
-    Path("codon/typesafe_carla/__init__.codon"),
+_DUNDER = re.compile(r'(?m)^(__version__ = )"([^"]+)"')
+# Each file and the one place in it that holds the version: group 1 is what
+# precedes the quoted version, group 2 the version.
+VERSIONS = (
+    (Path("python/typesafe_carla/__init__.py"), _DUNDER),
+    (Path("codon/typesafe_carla/__init__.codon"), _DUNDER),
+    (Path("simulator/python/mini_carla/__init__.py"), _DUNDER),
+    # The first `version` of Cargo.toml is [package]'s.
+    (Path("simulator/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
+    (Path("simulator/Cargo.lock"), re.compile(r'(name = "mini-carla"\nversion = )"([^"]+)"')),
 )
-_LINE = re.compile(r'(?m)^(__version__ = )"([^"]+)"')
+VERSION_FILES = tuple(rel for rel, _ in VERSIONS)
 
 
 def current_version(root: Path = ROOT) -> str:
     versions = {}
-    for rel in VERSION_FILES:
-        match = _LINE.search((root / rel).read_text())
+    for rel, pattern in VERSIONS:
+        match = pattern.search((root / rel).read_text())
         if match is None:
-            raise SystemExit(f"could not find __version__ in {rel}")
+            raise SystemExit(f"could not find the version in {rel}")
         versions[str(rel)] = match.group(2)
     if len(set(versions.values())) != 1:
         raise SystemExit(f"the package versions disagree: {versions}")
@@ -60,11 +70,11 @@ def next_version(current: str, spec: str) -> str:
 
 
 def set_version(version: str, root: Path = ROOT) -> None:
-    for rel in VERSION_FILES:
+    for rel, pattern in VERSIONS:
         path = root / rel
-        text, count = _LINE.subn(rf'\g<1>"{version}"', path.read_text(), count=1)
+        text, count = pattern.subn(rf'\g<1>"{version}"', path.read_text(), count=1)
         if count != 1:
-            raise SystemExit(f"failed to rewrite __version__ in {rel}")
+            raise SystemExit(f"failed to rewrite the version in {rel}")
         path.write_text(text)
 
 

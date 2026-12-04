@@ -1,0 +1,17 @@
+[package]
+name = "mini-carla"
+version = "0.9.1"
+edition = "2021"
+description = "A lightweight CARLA-compatible traffic simulator (no rendering) for typesafe_carla"
+license = "MIT"
+
+[[bin]]
+name = "mini-carla"
+path = "src/main.rs"
+
+[dependencies]
+rmpv = "1"
+xodr = "0.8"
+
+[profile.release]
+opt-level = 3

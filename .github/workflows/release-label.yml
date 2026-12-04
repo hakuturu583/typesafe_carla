@@ -1,0 +1,35 @@
+name: Release label
+
+# Every PR must say what merging it releases: exactly one of release:major,
+# release:minor, release:patch (the release job in release.yml bumps that
+# level on merge) or release:none (nothing is released). Make the
+# `release label` check required in the branch protection of main to block
+# merging without one.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  release-label:
+    name: release label
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Exactly one release label
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          found=$(echo "$LABELS" | jq -r '.[] | select(test("^release:(major|minor|patch|none)$"))')
+          count=$(printf '%s' "$found" | grep -c . || true)
+          if [ "$count" -eq 1 ]; then
+            echo "Release label: $found"
+          elif [ "$count" -eq 0 ]; then
+            echo "::error::Add one release label: release:major, release:minor or release:patch to release on merge, release:none to release nothing"
+            exit 1
+          else
+            echo "::error::More than one release label ($(echo $found)): keep exactly one"
+            exit 1
+          fi
