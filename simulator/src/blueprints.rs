@@ -250,6 +250,191 @@ const VEHICLES: &[(&str, f32, f32, f32, u32, &str, &str)] = &[
     ),
 ];
 
+/// The CARLA UE5 library's own vehicles (ue58-dev, CARLA 1.0; its
+/// `Docs/bp_library.md`), beside the 0.9.x names above, which UE5 clients
+/// still ask for: id, extent x, y, z (borrowed from the 0.9.x model of each),
+/// wheels, base_type, special_type, generation.
+const UE5_VEHICLES: &[(&str, f32, f32, f32, u32, &str, &str, &str)] = &[
+    (
+        "vehicle.ambulance.ford",
+        3.18,
+        1.19,
+        1.20,
+        4,
+        "truck",
+        "emergency",
+        "3",
+    ),
+    (
+        "vehicle.carlacola.actors",
+        2.60,
+        1.30,
+        1.28,
+        4,
+        "truck",
+        "",
+        "3",
+    ),
+    ("vehicle.dodge.charger", 2.50, 1.05, 0.77, 4, "car", "", "3"),
+    (
+        "vehicle.dodgecop.charger",
+        2.50,
+        1.05,
+        0.80,
+        4,
+        "car",
+        "emergency",
+        "3",
+    ),
+    (
+        "vehicle.firetruck.actors",
+        4.23,
+        1.40,
+        1.95,
+        4,
+        "truck",
+        "emergency",
+        "3",
+    ),
+    (
+        "vehicle.fuso.mitsubishi",
+        5.14,
+        1.46,
+        1.85,
+        4,
+        "bus",
+        "",
+        "3",
+    ),
+    (
+        "vehicle.gazelle.omafiets",
+        0.92,
+        0.16,
+        0.54,
+        2,
+        "bicycle",
+        "",
+        "1",
+    ),
+    (
+        "vehicle.kawasaki.ninja",
+        1.02,
+        0.40,
+        0.63,
+        2,
+        "motorcycle",
+        "",
+        "1",
+    ),
+    ("vehicle.kia.niro", 2.25, 1.00, 0.80, 4, "car", "", "3"),
+    ("vehicle.mini.cooper", 2.27, 1.03, 0.92, 4, "car", "", "3"),
+    ("vehicle.nissan.patrol", 2.78, 1.07, 1.04, 4, "car", "", "3"),
+    (
+        "vehicle.sprinter.mercedes",
+        2.96,
+        1.00,
+        1.28,
+        4,
+        "van",
+        "",
+        "3",
+    ),
+    ("vehicle.taxi.ford", 2.68, 0.94, 0.79, 4, "car", "taxi", "3"),
+    ("vehicle.ue4.audi.tt", 2.09, 1.00, 0.69, 4, "car", "", "2"),
+    (
+        "vehicle.ue4.chevrolet.impala",
+        2.68,
+        1.01,
+        0.70,
+        4,
+        "car",
+        "",
+        "2",
+    ),
+    (
+        "vehicle.ue4.ford.crown",
+        2.68,
+        0.90,
+        0.80,
+        4,
+        "car",
+        "",
+        "2",
+    ),
+    (
+        "vehicle.ue4.ford.mustang",
+        2.36,
+        0.95,
+        0.65,
+        4,
+        "car",
+        "",
+        "2",
+    ),
+    (
+        "vehicle.ue4.mercedes.ccc",
+        2.51,
+        1.08,
+        0.83,
+        4,
+        "car",
+        "",
+        "2",
+    ),
+    (
+        "vehicle.vespa.zx125",
+        0.90,
+        0.43,
+        0.62,
+        2,
+        "motorcycle",
+        "",
+        "1",
+    ),
+];
+
+/// The CARLA UE5 library's pedestrians (0015-0052, no 0044): number, gender,
+/// age, can_use_wheelchair.
+const UE5_WALKERS: &[(u32, &str, &str, bool)] = &[
+    (15, "female", "adult", true),
+    (16, "female", "adult", true),
+    (17, "female", "adult", false),
+    (18, "female", "adult", false),
+    (19, "female", "adult", false),
+    (20, "female", "adult", false),
+    (21, "female", "adult", false),
+    (22, "female", "adult", false),
+    (23, "female", "adult", false),
+    (24, "female", "adult", false),
+    (25, "male", "adult", true),
+    (26, "male", "adult", true),
+    (27, "male", "adult", false),
+    (28, "male", "adult", true),
+    (29, "male", "adult", true),
+    (30, "male", "adult", false),
+    (31, "male", "adult", false),
+    (32, "female", "adult", false),
+    (33, "female", "adult", false),
+    (34, "male", "adult", false),
+    (35, "male", "adult", false),
+    (36, "male", "adult", false),
+    (37, "male", "adult", false),
+    (38, "male", "adult", false),
+    (39, "female", "adult", false),
+    (40, "female", "adult", false),
+    (41, "female", "adult", false),
+    (42, "female", "adult", false),
+    (43, "female", "adult", false),
+    (45, "male", "adult", false),
+    (46, "male", "adult", false),
+    (47, "male", "adult", false),
+    (48, "male", "adult", false),
+    (49, "female", "child", false),
+    (50, "male", "child", false),
+    (51, "female", "child", false),
+    (52, "male", "child", false),
+];
+
 pub fn library() -> Vec<Blueprint> {
     let mut out = Vec::new();
     let colors = [
@@ -259,12 +444,19 @@ pub fn library() -> Vec<Blueprint> {
         "30,30,200",
         "120,120,120",
     ];
-    for &(id, ex, ey, ez, wheels, base, special) in VEHICLES {
-        let generation = if id.contains("2020") || id.contains("2021") {
-            "2"
-        } else {
-            "1"
-        };
+    let old = VEHICLES
+        .iter()
+        .map(|&(id, ex, ey, ez, wheels, base, special)| {
+            let generation = if id.contains("2020") || id.contains("2021") {
+                "2"
+            } else {
+                "1"
+            };
+            (id, ex, ey, ez, wheels, base, special, generation)
+        });
+    for (id, ex, ey, ez, wheels, base, special, generation) in
+        old.chain(UE5_VEHICLES.iter().copied())
+    {
         out.push(Blueprint {
             id: id.to_string(),
             tags: id.replace("vehicle.", "").replace('.', ","),
@@ -291,9 +483,20 @@ pub fn library() -> Vec<Blueprint> {
             ],
         });
     }
-    for k in 1..=14 {
+    let old = (1..=14u32).map(|k| {
+        let gender = if k % 2 == 0 { "female" } else { "male" };
+        (k, gender, if k >= 13 { "child" } else { "adult" }, false)
+    });
+    for (k, gender, age, wheelchair) in old.chain(UE5_WALKERS.iter().copied()) {
         let id = format!("walker.pedestrian.{k:04}");
-        let child = k >= 13;
+        let child = age == "child";
+        let speeds: &[&str] = if k <= 14 {
+            &["1.3", "2.6"]
+        } else if child {
+            &["0.0", "1.1", "2.0"]
+        } else {
+            &["0.0", "1.7", "4.0"]
+        };
         let (r, h) = if child {
             (0.17, 0.62)
         } else {
@@ -309,22 +512,25 @@ pub fn library() -> Vec<Blueprint> {
             attrs: vec![
                 rec("role_name", at::STRING, &["pedestrian"]),
                 rec("is_invincible", at::BOOL, &["true", "false"]),
-                rec("speed", at::FLOAT, &["1.3", "2.6"]),
+                rec("speed", at::FLOAT, speeds),
                 a("generation", at::INT, "2", false),
+                a("gender", at::STRING, gender, false),
+                a("age", at::STRING, age, false),
                 a(
-                    "gender",
-                    at::STRING,
-                    if k % 2 == 0 { "female" } else { "male" },
+                    "can_use_wheelchair",
+                    at::BOOL,
+                    if wheelchair { "true" } else { "false" },
                     false,
                 ),
-                a(
-                    "age",
-                    at::STRING,
-                    if child { "child" } else { "adult" },
-                    false,
+                rec(
+                    "use_wheelchair",
+                    at::BOOL,
+                    if wheelchair {
+                        &["false", "true"]
+                    } else {
+                        &["false"]
+                    },
                 ),
-                a("can_use_wheelchair", at::BOOL, "false", false),
-                rec("use_wheelchair", at::BOOL, &["false"]),
             ],
         });
     }
@@ -435,4 +641,31 @@ pub fn library() -> Vec<Blueprint> {
         ));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn library_has_the_ue5_blueprints_beside_the_0_9_ones() {
+        let lib = library();
+        let find = |id: &str| lib.iter().find(|b| b.id == id);
+        for id in [
+            "vehicle.mini.cooper",
+            "vehicle.mini.cooper_s",
+            "vehicle.taxi.ford",
+            "walker.pedestrian.0001",
+            "walker.pedestrian.0015",
+            "walker.pedestrian.0052",
+        ] {
+            assert!(find(id).is_some(), "{id}");
+        }
+        assert!(find("walker.pedestrian.0044").is_none());
+        let mut ids: Vec<&str> = lib.iter().map(|b| b.id.as_str()).collect();
+        ids.sort();
+        let n = ids.len();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "duplicate blueprint ids");
+    }
 }

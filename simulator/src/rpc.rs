@@ -419,24 +419,68 @@ fn v2(x: f32, y: f32) -> Value {
     Value::Array(vec![f(x), f(y)])
 }
 
-fn physics_control_value(v: &VehicleModel, extent: Vec3) -> Value {
-    if let Some(pc) = &v.physics_control {
-        return pc.clone();
+/// Where a vehicle's wheels are (front left, front right, rear left, rear
+/// right; front and rear of a two-wheeler), in the vehicle's own frame, m.
+fn wheel_offsets(v: &VehicleModel, extent: Vec3) -> Vec<Vec3> {
+    let at = |front: bool, left: bool| {
+        Vec3::new(
+            if front { 0.5 } else { -0.5 } * v.wheelbase,
+            if left { -0.85 } else { 0.85 } * extent.y,
+            0.3,
+        )
+    };
+    if v.wheels == 2 {
+        vec![at(true, true), at(false, true)]
+    } else {
+        vec![
+            at(true, true),
+            at(true, false),
+            at(false, true),
+            at(false, false),
+        ]
     }
-    let wheel = |front: bool, left: bool| {
-        let loc = Vec3::new(
-            if front {
-                v.wheelbase * 50.0
-            } else {
-                -v.wheelbase * 50.0
-            },
-            if left {
-                -extent.y * 85.0
-            } else {
-                extent.y * 85.0
-            },
-            30.0,
-        );
+}
+
+/// A wheel's `location`, `old_location` and `velocity`, as CARLA UE5 reports
+/// them: the wheel centre in world coordinates, cm (UE units), the body's
+/// velocity, cm/s, and where the centre was one step before.
+fn wheel_motion(tf: &Transform, vel: Vec3, offset: &Vec3, dt: f32) -> [Value; 3] {
+    let location = tf.apply(offset).scale(100.0);
+    let velocity = vel.scale(100.0);
+    let old = location.sub(&velocity.scale(dt));
+    [location.to_value(), old.to_value(), velocity.to_value()]
+}
+
+fn physics_control_value(
+    v: &VehicleModel,
+    extent: Vec3,
+    tf: &Transform,
+    vel: Vec3,
+    dt: f32,
+) -> Value {
+    let offsets = wheel_offsets(v, extent);
+    if let Some(pc) = &v.physics_control {
+        // What was applied, with the wheels where they are now.
+        let mut pc = pc.clone();
+        if let Value::Array(f) = &mut pc {
+            if let Some(Value::Array(wheels)) = f.get_mut(28) {
+                for (wheel, offset) in wheels.iter_mut().zip(&offsets) {
+                    if let Value::Array(x) = wheel {
+                        if x.len() >= 38 {
+                            let [l, o, s] = wheel_motion(tf, vel, offset, dt);
+                            x[35] = l;
+                            x[36] = o;
+                            x[37] = s;
+                        }
+                    }
+                }
+            }
+        }
+        return pc;
+    }
+    let wheel = |index: usize| {
+        let front = index == 0 || (v.wheels != 2 && index == 1);
+        let [location, old_location, velocity] = wheel_motion(tf, vel, &offsets[index], dt);
         Value::Array(vec![
             u(if front { 0 } else { 1 }),
             Vec3::ZERO.to_value(),
@@ -472,22 +516,13 @@ fn physics_control_value(v: &VehicleModel, extent: Vec3) -> Value {
             u(0),
             f(1500.0),
             f(3000.0),
-            i(-1),
-            loc.to_value(),
-            loc.to_value(),
-            Vec3::ZERO.to_value(),
+            i(index as i64),
+            location,
+            old_location,
+            velocity,
         ])
     };
-    let wheels = if v.wheels == 2 {
-        vec![wheel(true, true), wheel(false, true)]
-    } else {
-        vec![
-            wheel(true, true),
-            wheel(true, false),
-            wheel(false, true),
-            wheel(false, false),
-        ]
-    };
+    let wheels = (0..offsets.len()).map(wheel).collect();
     Value::Array(vec![
         Value::Array(vec![v2(0.0, 500.0), v2(5000.0, 500.0)]),
         f(300.0),
@@ -756,10 +791,11 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
             )
         }
         "get_physics_control" => {
+            let dt = w.delta_seconds() as f32;
             let a = w.actor_mut(arg_id(args, 0)?)?;
             let extent = a.bbox.extent;
             match &a.kind {
-                Kind::Vehicle(v) => ok(physics_control_value(v, extent)),
+                Kind::Vehicle(v) => ok(physics_control_value(v, extent, &a.tf, a.vel, dt)),
                 _ => Err(format!("actor {} is not a vehicle", a.id)),
             }
         }
@@ -1058,6 +1094,42 @@ mod tests {
         let mut w = World::new(Arc::new(Streams::default()), 2001, None, 3);
         w.load_map("GridTown", true).unwrap();
         w
+    }
+
+    fn desc_of(id: &str) -> ActorDescription {
+        ActorDescription {
+            uid: 0,
+            id: id.into(),
+            attributes: vec![],
+        }
+    }
+
+    #[test]
+    fn wheel_locations_are_world_centimetres() {
+        let mut w = world();
+        let tf = Transform {
+            location: Vec3::new(10.0, 20.0, 1.0),
+            rotation: Rotation {
+                pitch: 0.0,
+                yaw: 90.0,
+                roll: 0.0,
+            },
+        };
+        let id = w.spawn(desc_of("vehicle.lincoln.mkz"), tf, 0).unwrap();
+        let a = &w.actors[&id];
+        let Kind::Vehicle(v) = &a.kind else { panic!() };
+        let pc = physics_control_value(v, a.bbox.extent, &a.tf, Vec3::ZERO, 0.05);
+        let wheels = match &arr(&pc, 30).unwrap()[28] {
+            Value::Array(x) => x.clone(),
+            _ => panic!(),
+        };
+        assert_eq!(wheels.len(), 4);
+        let at = |k: usize| Vec3::from_value(&arr(&wheels[k], 38).unwrap()[35]).unwrap();
+        // The rear axle's midpoint, back in metres: behind the centre along
+        // the heading (+y at yaw 90), by half the wheelbase.
+        let rear = at(2).add(&at(3)).scale(0.005).sub(&a.tf.location);
+        assert!((rear.y + v.wheelbase / 2.0).abs() < 0.01, "{rear:?}");
+        assert!(rear.x.abs() < 0.01, "{rear:?}");
     }
 
     #[test]

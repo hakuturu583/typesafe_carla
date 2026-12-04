@@ -22,6 +22,15 @@ const DEFAULT_LIGHT_TIMES: (f32, f32, f32) = (10.0, 3.0, 2.0);
 const RESNAP_DISTANCE: f32 = 0.01;
 
 // rpc::TrafficLightState
+/// A signal's trigger box, as CARLA places it: from this far before where
+/// the signal takes effect...
+const SIGNAL_BOX_FAR: f64 = 4.5;
+/// ...to this far before it (a 3 m box 1.5 m short of it).
+const SIGNAL_BOX_NEAR: f64 = 1.5;
+/// How long a vehicle that entered a stop sign's box reads a red light
+/// (CARLA's `UStopSignComponent` gives way after 2 s).
+const STOP_SIGN_HOLD: f64 = 2.0;
+
 pub const TL_RED: u8 = 0;
 pub const TL_YELLOW: u8 = 1;
 pub const TL_GREEN: u8 = 2;
@@ -42,8 +51,12 @@ pub struct VehicleModel {
     pub light_state: u32,
     pub open_doors: u8,
     pub speed_limit: f32,
-    /// The traffic light the vehicle is stopped at or approaching, and its state.
+    /// The traffic light whose trigger box the vehicle is in, and its state.
     pub traffic_light: Option<(ActorId, u8)>,
+    /// The stop sign (signal index) whose box the vehicle last entered, and
+    /// when (elapsed seconds): its traffic light state reads red for
+    /// `STOP_SIGN_HOLD` seconds after, as CARLA's stop signs set it.
+    pub stop_sign: Option<(usize, f64)>,
     pub physics_control: Option<Value>,
     pub wheels: u32,
     /// Where the vehicle was last put on the road (by `snap_to_ground`).
@@ -183,6 +196,8 @@ pub struct World {
     pub groups: Vec<TlGroup>,
     /// Traffic lights by the xodr lane they control: (light, map signal).
     lights_by_lane: HashMap<usize, Vec<(ActorId, usize)>>,
+    /// Stop signs (signal indices) by the lanes they take effect on.
+    stops_by_lane: HashMap<usize, Vec<usize>>,
     pub all_frozen: bool,
     pub static_version: u32,
     pub map_changed: bool,
@@ -556,6 +571,7 @@ impl World {
             next_id: 1,
             groups: vec![],
             lights_by_lane: HashMap::new(),
+            stops_by_lane: HashMap::new(),
             all_frozen: false,
             static_version: 0,
             map_changed: false,
@@ -744,6 +760,7 @@ impl World {
         self.actors.clear();
         self.groups.clear();
         self.lights_by_lane.clear();
+        self.stops_by_lane.clear();
         self.contacts.clear();
         self.traffic_managers.clear();
         self.map = map;
@@ -824,11 +841,11 @@ impl World {
                     rotation: Rotation::default(),
                 };
                 actor.tags = vec![7];
-                for lane in &sig.lanes {
-                    self.lights_by_lane
-                        .entry(*lane)
-                        .or_default()
-                        .push((actor.id, index));
+                for a in &sig.approaches {
+                    let lights = self.lights_by_lane.entry(a.lane).or_default();
+                    if !lights.contains(&(actor.id, index)) {
+                        lights.push((actor.id, index));
+                    }
                 }
                 let grp = &mut self.groups[group];
                 grp.members.push(actor.id);
@@ -844,6 +861,14 @@ impl World {
                 }
                 self.actors.insert(actor.id, actor);
             } else {
+                if sig.signal_type == "206" {
+                    for a in &sig.approaches {
+                        let stops = self.stops_by_lane.entry(a.lane).or_default();
+                        if !stops.contains(&index) {
+                            stops.push(index);
+                        }
+                    }
+                }
                 let id = match (sig.signal_type.as_str(), sig.value) {
                     ("206", _) => "traffic.stop".to_string(),
                     ("205", _) => "traffic.yield".to_string(),
@@ -1012,6 +1037,7 @@ impl World {
                 open_doors: 0,
                 speed_limit: 30.0,
                 traffic_light: None,
+                stop_sign: None,
                 physics_control: None,
                 wheels: bp.wheels,
                 road: None,
@@ -1284,17 +1310,25 @@ impl World {
         pick(&mut self.rng, &self.sidewalk_points)
     }
 
-    /// Speed limit and traffic light of each vehicle, from the lane
-    /// `snap_to_ground` found it on.
+    /// Speed limit, traffic light and stop sign of each vehicle, from the
+    /// lane `snap_to_ground` found it on.
+    ///
+    /// As on CARLA, a signal acts through a box 3 m long that ends 1.5 m
+    /// before where it takes effect (`OpenDrive::approaches`): a vehicle whose
+    /// bounding box overlaps a traffic light's box is at that light; one that
+    /// enters a stop sign's box reads a red light for `STOP_SIGN_HOLD`
+    /// seconds, which the Traffic Manager treats as a stop before the junction.
     fn update_vehicle_context(&mut self) {
+        let now = self.elapsed;
         let mut updates = Vec::new();
         for a in self.actors.values() {
             let Kind::Vehicle(v) = &a.kind else { continue };
             let Some(p) = v.road.as_ref().filter(|p| p.dist < 1.0) else {
-                updates.push((a.id, None, None));
+                updates.push((a.id, None, None, v.stop_sign));
                 continue;
             };
             let front = a.bbox.extent.x as f64;
+            let in_box = |d: f64| d - front <= SIGNAL_BOX_FAR && d + front >= SIGNAL_BOX_NEAR;
             let light = self
                 .lights_by_lane
                 .get(&p.lane)
@@ -1305,18 +1339,35 @@ impl World {
                     let Kind::TrafficLight(t) = &self.actors.get(light)?.kind else {
                         return None;
                     };
-                    (-1.0..=5.0)
-                        .contains(&(d - front))
-                        .then_some((*light, t.state))
+                    in_box(d).then_some((*light, t.state))
                 });
-            updates.push((a.id, p.speed_limit_kmh, light));
+            let stop = self
+                .stops_by_lane
+                .get(&p.lane)
+                .into_iter()
+                .flatten()
+                .find(|k| {
+                    self.map
+                        .distance_to_signal(p, &self.map.signals[**k])
+                        .is_some_and(in_box)
+                });
+            let stop_sign = match (stop, v.stop_sign) {
+                // Still in the box it entered: the hold runs from the entry.
+                (Some(k), Some((held, at))) if *k == held => Some((held, at)),
+                (Some(k), _) => Some((*k, now)),
+                // Out of it: forgotten once the hold is over.
+                (None, Some((_, at))) if now - at >= STOP_SIGN_HOLD => None,
+                (None, held) => held,
+            };
+            updates.push((a.id, p.speed_limit_kmh, light, stop_sign));
         }
-        for (id, limit, light) in updates {
+        for (id, limit, light, stop_sign) in updates {
             if let Ok(v) = self.vehicle_mut(id) {
                 if let Some(l) = limit {
                     v.speed_limit = l as f32;
                 }
                 v.traffic_light = light;
+                v.stop_sign = stop_sign;
             }
         }
     }
@@ -1528,7 +1579,7 @@ impl World {
                     };
                     buf.extend_from_slice(&gear.to_le_bytes());
                     put_f32(&mut buf, v.speed_limit);
-                    let (light, state) = v.traffic_light.unwrap_or((0, TL_GREEN));
+                    let (light, state) = v.reported_light(self.elapsed);
                     buf.push(state);
                     buf.push(v.traffic_light.is_some() as u8);
                     buf.extend_from_slice(&light.to_le_bytes());
@@ -1545,6 +1596,20 @@ impl World {
             buf.resize(start + 119, 0);
         }
         buf
+    }
+}
+
+impl VehicleModel {
+    /// The traffic light a vehicle reports and its state: the light whose
+    /// box it is in, else none, red for `STOP_SIGN_HOLD` seconds after it
+    /// entered a stop sign's box and green otherwise (a CARLA vehicle's
+    /// default).
+    pub fn reported_light(&self, elapsed: f64) -> (ActorId, u8) {
+        let stopping = self
+            .stop_sign
+            .is_some_and(|(_, at)| elapsed - at < STOP_SIGN_HOLD);
+        self.traffic_light
+            .unwrap_or((0, if stopping { TL_RED } else { TL_GREEN }))
     }
 }
 
@@ -1724,6 +1789,62 @@ mod tests {
             w.tick();
         }
         assert!(w.actors[&wid].tf.location.x > x0 + 1.0);
+    }
+
+    /// An Audi A2 (front 1.86 m ahead of its centre) heading east towards
+    /// the centre junction, whose west edge is at x = 88, centre at `x`.
+    fn approach(w: &mut World, x: f32) -> ActorId {
+        let tf = Transform {
+            location: Vec3::new(x, -100.0 + 1.75, 0.0),
+            rotation: Rotation::default(),
+        };
+        let id = w.spawn(desc("vehicle.audi.a2"), tf, 0).unwrap();
+        w.tick();
+        id
+    }
+
+    fn vehicle(w: &World, id: ActorId) -> &VehicleModel {
+        match &w.actors[&id].kind {
+            Kind::Vehicle(v) => v,
+            _ => panic!("not a vehicle"),
+        }
+    }
+
+    #[test]
+    fn traffic_light_box_lies_before_the_junction() {
+        // CARLA's box: 4.5 m to 1.5 m before the lane's end at the junction
+        // (x = 88), which the car's body (x +- 1.86) overlaps from x = 81.64.
+        for (x, inside) in [(70.0, false), (81.0, false), (82.0, true), (86.0, true)] {
+            let mut w = world();
+            let id = approach(&mut w, x);
+            assert_eq!(vehicle(&w, id).traffic_light.is_some(), inside, "x = {x}");
+        }
+    }
+
+    #[test]
+    fn stop_sign_reads_red_for_two_seconds() {
+        let dir = std::env::temp_dir().join(format!("mini-carla-test-stop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let xodr = dir.join("StopTown.xodr");
+        // GridTown with every traffic light a stop sign.
+        let xml = crate::gridmap::generate(&Default::default())
+            .replace("type=\"1000001\"", "type=\"206\"")
+            .replace("dynamic=\"yes\"", "dynamic=\"no\"");
+        std::fs::write(&xodr, xml).unwrap();
+        let mut w = World::new(Arc::new(Streams::default()), 2001, None, 7);
+        w.load_map(xodr.to_str().unwrap(), true).unwrap();
+        w.settings.fixed_delta_seconds = Some(0.05);
+        let far = approach(&mut w, 60.0);
+        assert_eq!(vehicle(&w, far).reported_light(w.elapsed), (0, TL_GREEN));
+        let id = approach(&mut w, 83.0);
+        let v = vehicle(&w, id);
+        assert!(v.traffic_light.is_none() && v.stop_sign.is_some());
+        assert_eq!(v.reported_light(w.elapsed), (0, TL_RED));
+        for _ in 0..(STOP_SIGN_HOLD / 0.05) as usize + 1 {
+            w.tick();
+        }
+        assert_eq!(vehicle(&w, id).reported_light(w.elapsed), (0, TL_GREEN));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

@@ -54,14 +54,22 @@ pub struct Signal {
     pub dynamic: bool,
     pub signal_type: String,
     pub value: Option<f64>,
-    /// xodr lanes it applies to.
-    pub lanes: Vec<usize>,
-    /// Points (OpenDRIVE frame) where it takes effect.
-    stop_points: Vec<Point>,
+    /// Where vehicles meet it: a lane and the point on it (`approaches`).
+    pub approaches: Vec<Approach>,
     /// Signals with the same key are one group (a junction)...
     pub group_key: String,
     /// ...and, within it, those of one controller turn green together.
     pub controller: Option<usize>,
+}
+
+/// Where a signal takes effect on one lane: CARLA places its trigger box
+/// just before `stop_s` (see `OpenDrive::approaches`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Approach {
+    /// xodr lane index.
+    pub lane: usize,
+    /// Arc length along the lane's (stored) centerline.
+    pub stop_s: f32,
 }
 
 impl Signal {
@@ -120,6 +128,7 @@ impl OpenDrive {
         for sig in od.net.signals() {
             let lanes: Vec<usize> = sig.lanes.iter().map(|l| l.0).collect();
             let group_key = od.group_key(&lanes, &ids.get(&sig.id.0).cloned().unwrap_or_default());
+            let approaches = od.approaches(&lanes, &sig.applies_at);
             signals.push(Signal {
                 id: ids
                     .get(&sig.id.0)
@@ -130,8 +139,7 @@ impl OpenDrive {
                 dynamic: sig.dynamic,
                 signal_type: sig.kind.clone(),
                 value: sig.value,
-                lanes,
-                stop_points: sig.applies_at.clone(),
+                approaches,
                 group_key,
                 controller: sig.controllers.first().map(|c| c.0),
             });
@@ -164,6 +172,55 @@ impl OpenDrive {
             }
         }
         format!("s{fallback}")
+    }
+
+    /// Where a signal on `lanes`, applying at `points`, takes effect, as CARLA
+    /// places its trigger boxes (`UTrafficLightComponent::InitializeSign`,
+    /// `UStopSignComponent::InitializeSign`): on each lane at the signal's
+    /// point, except that a signal inside a junction takes effect at the end
+    /// of the one lane leading into it, so that vehicles meet it before the
+    /// junction rather than in it.
+    fn approaches(&self, lanes: &[usize], points: &[Point]) -> Vec<Approach> {
+        let mut out: Vec<Approach> = Vec::new();
+        for &l in lanes {
+            let Some(lane) = self.net.lane(xodr::LaneId(l)) else {
+                continue;
+            };
+            let Some(at) = points
+                .iter()
+                .map(|p| lane.center.project(*p))
+                .filter(|pr| pr.offset.abs() < 8.0)
+                .min_by(|a, b| a.offset.abs().total_cmp(&b.offset.abs()))
+            else {
+                continue;
+            };
+            let mut a = Approach {
+                lane: l,
+                stop_s: at.s,
+            };
+            if self.junction_of_lane(l).is_some() && lane.predecessors.len() == 1 {
+                let p = lane.predecessors[0].0;
+                if self.junction_of_lane(p).is_none() {
+                    if let Some(pl) = self.net.lane(xodr::LaneId(p)) {
+                        let end = match pl.direction {
+                            xodr::Direction::Backward => 0.0,
+                            _ => pl.center.length(),
+                        };
+                        a = Approach {
+                            lane: p,
+                            stop_s: end,
+                        };
+                    }
+                }
+            }
+            if !out
+                .iter()
+                .any(|o| o.lane == a.lane && (o.stop_s - a.stop_s).abs() < 0.5)
+            {
+                out.push(a);
+            }
+        }
+        out
     }
 
     fn lane_slope(&self, lane: &xodr::Lane, s: f32) -> f64 {
@@ -279,24 +336,22 @@ impl OpenDrive {
 
     /// How far ahead (m, along the lane's direction of travel) the vehicle at
     /// `pos` is from where `sig` takes effect on its lane, if it applies.
+    /// Distance along the lane of travel from `pos` to where `sig` takes
+    /// effect on that lane (`approaches`): positive ahead, negative behind.
     pub fn distance_to_signal(&self, pos: &RoadPos, sig: &Signal) -> Option<f64> {
-        if !sig.lanes.contains(&pos.lane) {
-            return None;
-        }
         let lane = self.net.lane(xodr::LaneId(pos.lane))?;
-        sig.stop_points
+        sig.approaches
             .iter()
-            .map(|p| lane.center.project(*p))
-            .filter(|pr| pr.offset.abs() < 8.0)
-            .map(|pr| {
-                let d = (pr.s - pos.lane_s) as f64;
+            .filter(|a| a.lane == pos.lane)
+            .map(|a| {
+                let d = (a.stop_s - pos.lane_s) as f64;
                 if lane.direction == xodr::Direction::Backward {
                     -d
                 } else {
                     d
                 }
             })
-            .min_by(|a, b| a.abs().partial_cmp(&b.abs()).unwrap())
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
     }
 
     /// Geolocation of a CARLA point (spherical transverse Mercator around the

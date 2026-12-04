@@ -284,9 +284,9 @@ mod tests {
         // controlling one lane, grouped by junction.
         let lights: Vec<_> = od.signals.iter().filter(|s| s.is_traffic_light()).collect();
         assert_eq!(lights.len(), 16);
-        assert!(lights
-            .iter()
-            .all(|s| s.lanes.len() == 1 && s.group_key.starts_with('j') && s.controller.is_some()));
+        assert!(lights.iter().all(|s| s.approaches.len() == 1
+            && s.group_key.starts_with('j')
+            && s.controller.is_some()));
         let mut keys: Vec<_> = lights.iter().map(|s| s.group_key.clone()).collect();
         keys.sort();
         keys.dedup();
