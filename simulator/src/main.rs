@@ -5,6 +5,7 @@
 //! surface; sensors that need rendering are refused at spawn time.
 
 mod blueprints;
+mod content;
 mod gridmap;
 mod msg;
 mod odr;
@@ -22,6 +23,8 @@ struct Args {
     port: u16,
     map: String,
     maps_dir: Option<PathBuf>,
+    packs_dirs: Vec<PathBuf>,
+    fetch_carla_maps: Option<Vec<String>>,
     sync: bool,
     fixed_delta: Option<f64>,
     seed: u64,
@@ -30,13 +33,22 @@ struct Args {
     server_version: Option<String>,
 }
 
-const USAGE: &str =
-    "usage: mini-carla [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
-                          [--maps-dir DIR] [--sync] [--fixed-delta SECONDS] [--seed N]
-                          [--verbose] [--dump-map FILE.xodr] [--server-version STRING]
+const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
+                          [--maps-dir DIR] [--packs-dir DIR[;DIR...]] [--sync]
+                          [--fixed-delta SECONDS] [--seed N] [--verbose]
+                          [--dump-map FILE.xodr] [--server-version STRING]
+       mini-carla --fetch-carla-maps [TOWN...]
 
 A CARLA (LibCarla ue58-dev protocol) compatible traffic simulator without
-rendering. RPC on --port, sensor/world streams on --port + 1.";
+rendering. RPC on --port, sensor/world streams on --port + 1.
+
+Maps: GridTown (built in), a .xodr file, DIR/NAME.xodr of --maps-dir, the
+maps of mounted content packs (the pack folders inside --packs-dir and
+$CARLA_PACKS, or client.mount_content_pack(folder)), and CARLA's towns
+(Town01_Opt ... Town15), whose OpenDRIVE is downloaded from carla-content once
+and cached ($MINI_CARLA_CACHE_DIR, default ~/.cache/mini-carla;
+MINI_CARLA_OFFLINE=1 forbids downloading). --fetch-carla-maps downloads the
+given towns (all without names) and exits.";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
@@ -44,6 +56,8 @@ fn parse_args() -> Result<Args, String> {
         port: 2000,
         map: "GridTown".into(),
         maps_dir: None,
+        packs_dirs: vec![],
+        fetch_carla_maps: None,
         sync: false,
         fixed_delta: None,
         seed: 1,
@@ -61,6 +75,12 @@ fn parse_args() -> Result<Args, String> {
             }
             "--map" => a.map = val("--map")?,
             "--maps-dir" => a.maps_dir = Some(PathBuf::from(val("--maps-dir")?)),
+            "--packs-dir" => a
+                .packs_dirs
+                .extend(content::split_dirs(&val("--packs-dir")?)),
+            "--fetch-carla-maps" => {
+                a.fetch_carla_maps = Some(it.by_ref().collect());
+            }
             "--sync" => a.sync = true,
             "--fixed-delta" => {
                 a.fixed_delta = Some(
@@ -83,6 +103,37 @@ fn parse_args() -> Result<Args, String> {
     Ok(a)
 }
 
+/// `--fetch-carla-maps`: downloads the towns (all of them without names).
+fn fetch_carla_maps(names: &[String]) -> i32 {
+    let towns: Vec<&content::Town> = if names.is_empty() {
+        content::TOWNS.iter().collect()
+    } else {
+        let mut v = vec![];
+        for n in names {
+            match content::town(n) {
+                Some(t) => v.push(t),
+                None => {
+                    let all: Vec<&str> = content::TOWNS.iter().map(|t| t.name).collect();
+                    eprintln!("unknown CARLA town '{n}' (known: {})", all.join(", "));
+                    return 2;
+                }
+            }
+        }
+        v
+    };
+    let mut status = 0;
+    for t in towns {
+        match t.fetch() {
+            Ok(p) => println!("{} {}", t.name, p.display()),
+            Err(e) => {
+                eprintln!("{e}");
+                status = 1;
+            }
+        }
+    }
+    status
+}
+
 fn main() {
     let args = match parse_args() {
         Ok(a) => a,
@@ -91,6 +142,9 @@ fn main() {
             std::process::exit(2);
         }
     };
+    if let Some(names) = &args.fetch_carla_maps {
+        std::process::exit(fetch_carla_maps(names));
+    }
     if let Some(path) = &args.dump_map {
         let xml = gridmap::generate(&Default::default());
         if let Err(e) = std::fs::write(path, xml) {
@@ -116,6 +170,25 @@ fn main() {
         args.maps_dir.clone(),
         args.seed,
     );
+    let mut packs_dirs = args.packs_dirs.clone();
+    packs_dirs.extend(content::split_dirs(
+        &std::env::var(content::PACKS_ENV).unwrap_or_default(),
+    ));
+    w.packs = content::scan(&packs_dirs);
+    for p in &mut w.packs {
+        p.mounted = true;
+        eprintln!(
+            "mini-carla: content pack {} {} mounted from {} (maps: {})",
+            p.name,
+            p.version,
+            p.path.display(),
+            p.maps
+                .iter()
+                .map(|m| m.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
     if let Err(e) = w.load_map(&args.map, true) {
         eprintln!("{e}");
         std::process::exit(1);

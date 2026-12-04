@@ -189,6 +189,8 @@ pub struct World {
     pub traffic_managers: HashMap<u16, (String, u16)>,
     pub custom_opendrive: Option<String>,
     pub maps_dir: Option<PathBuf>,
+    /// Content packs known to the server, mounted or not (`content.rs`).
+    pub packs: Vec<crate::content::Pack>,
     pub streams: Arc<Streams>,
     pub stream_port: u16,
     pub contacts: HashSet<(ActorId, ActorId)>,
@@ -560,6 +562,7 @@ impl World {
             traffic_managers: HashMap::new(),
             custom_opendrive: None,
             maps_dir,
+            packs: vec![],
             streams,
             stream_port,
             contacts: HashSet::new(),
@@ -597,7 +600,65 @@ impl World {
                 v.extend(names);
             }
         }
+        for p in self.packs.iter().filter(|p| p.mounted) {
+            v.extend(
+                p.maps
+                    .iter()
+                    .map(|m| m.package.trim_start_matches('/').to_string()),
+            );
+        }
+        v.extend(
+            crate::content::TOWNS
+                .iter()
+                .map(|t| format!("Carla/Maps/{}", t.name)),
+        );
+        v.dedup();
         v
+    }
+
+    /// Mounts the pack at `path` (its folder or its `carla-pack.json`), as
+    /// `client.mount_content_pack` does.
+    pub fn mount_pack(&mut self, path: &str) -> Result<&crate::content::Pack, String> {
+        let mut pack = crate::content::Pack::read(std::path::Path::new(path))?;
+        if let Some(k) = self.packs.iter().position(|p| p.name == pack.name) {
+            if self.packs[k].mounted {
+                return Err(format!(
+                    "a content pack named '{}' is already mounted (from {})",
+                    pack.name,
+                    self.packs[k].path.display()
+                ));
+            }
+            self.packs.remove(k);
+        }
+        pack.mounted = true;
+        self.packs.push(pack);
+        Ok(self.packs.last().unwrap())
+    }
+
+    /// Unmounts the pack `name`, as `client.unmount_content_pack` does: the
+    /// pack stays known (`get_content_packs`), unmounted.
+    pub fn unmount_pack(&mut self, name: &str) -> Result<(), String> {
+        let current = self.map_name.clone();
+        let pack = self
+            .packs
+            .iter_mut()
+            .find(|p| p.name == name)
+            .ok_or_else(|| format!("no content pack named '{name}'"))?;
+        if !pack.mounted {
+            return Err(format!("the content pack '{name}' is not mounted"));
+        }
+        if let Some(m) = pack
+            .maps
+            .iter()
+            .find(|m| m.package.trim_start_matches('/') == current)
+        {
+            return Err(format!(
+                "the content pack '{name}' is in use: its map '{}' is the current world; load another map first",
+                m.name
+            ));
+        }
+        pack.mounted = false;
+        Ok(())
     }
 
     /// Finds the OpenDRIVE of a map name ("Town01", "Carla/Maps/Town01", a path).
@@ -631,6 +692,36 @@ impl World {
                 let xml = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
                 return Ok((format!("Carla/Maps/{short}"), xml));
             }
+        }
+        // A mounted pack's map; with two of the same name, the pack mounted first.
+        let wanted = name.trim_start_matches('/');
+        let in_pack = self.packs.iter().filter(|p| p.mounted).find_map(|p| {
+            p.maps
+                .iter()
+                .find(|m| m.name == short || m.package.trim_start_matches('/') == wanted)
+                .map(|m| (p, m))
+        });
+        if let Some((pack, m)) = in_pack {
+            let xodr = m.xodr.as_ref().ok_or_else(|| {
+                format!(
+                    "the map '{}' of the content pack '{}' has no OpenDRIVE",
+                    m.name, pack.name
+                )
+            })?;
+            let xml = std::fs::read_to_string(xodr).map_err(|e| {
+                format!(
+                    "the OpenDRIVE of the content pack '{}' ({}): {e}",
+                    pack.name,
+                    xodr.display()
+                )
+            })?;
+            return Ok((m.package.trim_start_matches('/').to_string(), xml));
+        }
+        if let Some(town) = crate::content::town(&short) {
+            let path = town.fetch()?;
+            let xml =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            return Ok((format!("Carla/Maps/{short}"), xml));
         }
         Err(format!(
             "map '{name}' not found (available: {})",

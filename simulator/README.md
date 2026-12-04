@@ -12,7 +12,7 @@ is no physics engine and no rendering.
 
 | | |
 |---|---|
-| Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` |
+| Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), CARLA's towns (`Town01_Opt` … `Town15`, downloaded once), content packs' maps, any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` ([Maps](#maps)) |
 | Height | Every vehicle and walker is draped on the road surface (elevation, superelevation, lane heights); vehicles pitch with the grade, and gravity acts along it |
 | Vehicles | Kinematic bicycle model with first-order throttle/brake and steering lags; `VehicleControl` and Ackermann control; lights, doors, physics control (max steer angle, mass) |
 | Traffic Manager | Works unchanged (it runs in the client): lane following, traffic lights, collision avoidance |
@@ -29,9 +29,72 @@ cargo run --release -- --sync --fixed-delta 0.05     # the client ticks
 cargo run --release -- --map path/to/Town01.xodr
 cargo run --release -- --maps-dir ~/maps             # load_world("Town01") finds ~/maps/Town01.xodr
 cargo run --release -- --dump-map GridTown.xodr      # write the built-in map
+cargo run --release -- --map Town10HD_Opt            # a CARLA town (its OpenDRIVE is downloaded once)
+cargo run --release -- --packs-dir ~/carla-packs     # mount every content pack in ~/carla-packs
 ```
 
 RPC listens on `--port`, the sensor/world streams on `--port + 1`.
+
+## Maps
+
+mini-carla runs a map's OpenDRIVE; nothing else of a CARLA map (meshes,
+cooked content) is read. `client.load_world(name)` and `--map` find, in this
+order:
+
+1. `GridTown`, the built-in town, and `OpenDriveMap` (what
+   `client.generate_opendrive_world(xodr)` sent);
+2. a path to an `.xodr` file;
+3. `<name>.xodr` in `--maps-dir`;
+4. a map of a mounted **content pack**: the OpenDRIVE its `carla-pack.json`
+   names for it (`maps[].xodr`, relative to the pack's `Content/`), loaded as
+   the map's package (`/<Pack>/Maps/<Map>`);
+5. one of **CARLA's towns**: `Town01_Opt` … `Town07_Opt`, `Town10HD_Opt`,
+   `Town_C`, `Mine_01`, `Town11`, `Town12`, `Town13`, `Town15`.
+
+`client.get_available_maps()` lists them all.
+
+### CARLA's towns
+
+CARLA keeps its towns' OpenDRIVE in its content repository (Bitbucket
+[`carla-simulator/carla-content`](https://bitbucket.org/carla-simulator/carla-content),
+Git LFS), not in carla-simulator/carla. mini-carla pins one commit of it
+(`src/content.rs`, branch `ue58-dev-carla`) with each town's SHA-256, downloads
+a town the first time it is loaded, verifies it, and caches it in
+`$MINI_CARLA_CACHE_DIR` (default `$XDG_CACHE_HOME/mini-carla`, else
+`~/.cache/mini-carla`). Downloads honour `HTTPS_PROXY` and use the system's
+certificates (`SSL_CERT_FILE`). They range from 0.1 MB (`Mine_01`) to 89 MB
+(`Town13`), so the first `load_world` of a large town takes a while; fetch them
+ahead of time:
+
+```sh
+mini-carla --fetch-carla-maps Town10HD_Opt Town13   # or every town, without names
+MINI_CARLA_OFFLINE=1 mini-carla --map Town13        # never download: the cache must have it
+```
+
+(`mini_carla.fetch_carla_maps("Town10HD_Opt")` from Python.)
+`MINI_CARLA_CARLA_CONTENT_URL` replaces the base URL a town's path in that
+repository (`Maps/OpenDrive/Town01_Opt.xodr`) is appended to, for a mirror.
+
+### Content packs
+
+A [CARLA content pack](https://github.com/carla-simulator/carla/blob/ue58-dev/Docs/content_authoring_packs.md)
+is a folder holding `carla-pack.json`. mini-carla handles them as a CARLA
+server does, reading only the manifest and each map's OpenDRIVE:
+
+- at start it mounts every pack folder inside the directories of
+  `--packs-dir DIR[;DIR...]` (CARLA's `-carla-packs=`) and `$CARLA_PACKS`;
+- `client.mount_content_pack(path)` mounts the pack at `path` (the folder or
+  its `carla-pack.json`) and returns its `ContentPackInfo`; it raises
+  `RuntimeError` when there is no manifest, it is invalid, or a pack of the same
+  name is mounted;
+- `client.unmount_content_pack(name)` returns `True`, and raises when the pack
+  is unknown or not mounted, or one of its maps is the current world;
+- `client.get_content_packs()` lists every pack it knows, mounted or not.
+
+So a pack deployed with carla-pack-registry (`carla-pack install --server`)
+works unchanged. Base release, platform and the cooked containers are not
+checked: a pack built for any CARLA release mounts. A map without an `xodr`
+in the manifest cannot be loaded.
 
 ## Python launcher
 

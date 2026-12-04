@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import IO, Optional, Sequence, Union
 
 __version__ = "0.9.3"
-__all__ = ["Simulator", "SimulatorError", "find_binary", "build", "launch", "__version__"]
+__all__ = ["Simulator", "SimulatorError", "find_binary", "build", "launch", "fetch_carla_maps", "__version__"]
 
 BINARY = "mini-carla"
 ENV_BIN = "MINI_CARLA_BIN"
@@ -123,10 +123,16 @@ class Simulator:
         port: RPC port (CARLA's ``-carla-rpc-port``); the streaming port is
             ``port + 1``. ``0`` picks a free pair.
         host: address to listen on.
-        map: ``"GridTown"`` (built in), a map name found in ``maps_dir``, or
-            a path to an ``.xodr`` file.
+        map: ``"GridTown"`` (built in), a map name found in ``maps_dir``, a
+            content pack's map, a CARLA town (``"Town10HD_Opt"``: its
+            OpenDRIVE is downloaded once and cached, see
+            ``fetch_carla_maps``), or a path to an ``.xodr`` file.
         maps_dir: directory of ``<Name>.xodr`` files offered by
             ``client.get_available_maps()`` / ``load_world()``.
+        packs_dir: a directory, or several, whose content-pack folders
+            (each holding a ``carla-pack.json``) are mounted at start, as
+            CARLA's ``-carla-packs=``; ``$CARLA_PACKS`` is read too.
+            ``client.mount_content_pack(folder)`` mounts one later.
         sync: start in synchronous mode (the client ticks the world).
         fixed_delta: fixed simulation step in seconds (``None``: real time).
         seed: random seed (walker destinations, episode ids).
@@ -146,6 +152,7 @@ class Simulator:
         host: str = "127.0.0.1",
         map: Optional[PathLike] = None,
         maps_dir: Optional[PathLike] = None,
+        packs_dir: Union[None, PathLike, Sequence[PathLike]] = None,
         sync: bool = False,
         fixed_delta: Optional[float] = None,
         seed: int = 1,
@@ -159,6 +166,12 @@ class Simulator:
         self.port = port if port else free_port(host)
         self.map = None if map is None else str(map)
         self.maps_dir = None if maps_dir is None else str(maps_dir)
+        if packs_dir is None:
+            self.packs_dirs: list[str] = []
+        elif isinstance(packs_dir, (str, os.PathLike)):
+            self.packs_dirs = [os.fspath(packs_dir)]
+        else:
+            self.packs_dirs = [os.fspath(d) for d in packs_dir]
         self.sync = sync
         self.fixed_delta = fixed_delta
         self.seed = seed
@@ -181,6 +194,8 @@ class Simulator:
             cmd += ["--map", self.map]
         if self.maps_dir:
             cmd += ["--maps-dir", self.maps_dir]
+        if self.packs_dirs:
+            cmd += ["--packs-dir", ";".join(self.packs_dirs)]
         if self.sync:
             cmd.append("--sync")
         if self.fixed_delta is not None:
@@ -266,6 +281,22 @@ class Simulator:
 def launch(**kwargs) -> Simulator:
     """Starts a Simulator (see its arguments) and returns it, running."""
     return Simulator(**kwargs).start()
+
+
+def fetch_carla_maps(*names: str, auto_build: bool = True) -> dict[str, Path]:
+    """Downloads the OpenDRIVE of CARLA's towns (all of them without names)
+    into mini-carla's cache, so that a simulator loads them offline
+    (``MINI_CARLA_OFFLINE=1``); returns each town's cached file.
+
+    They come from CARLA's content repository (Bitbucket
+    ``carla-simulator/carla-content``) at the commit mini-carla pins, checked
+    against their SHA-256. ``$MINI_CARLA_CACHE_DIR`` overrides the cache
+    (default ``~/.cache/mini-carla``).
+    """
+    out = subprocess.run(
+        [str(_binary(auto_build)), "--fetch-carla-maps", *names], check=True, stdout=subprocess.PIPE, text=True
+    ).stdout
+    return {name: Path(path) for name, path in (line.split(" ", 1) for line in out.splitlines() if line)}
 
 
 def dump_default_map(path: PathLike) -> Path:
