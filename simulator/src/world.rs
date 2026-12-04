@@ -693,14 +693,20 @@ impl World {
                 return Ok((format!("Carla/Maps/{short}"), xml));
             }
         }
-        // A mounted pack's map; with two of the same name, the pack mounted first.
+        // A mounted pack's map: by its package first, so that a qualified name
+        // picks its own pack; else by short name, the pack mounted first.
         let wanted = name.trim_start_matches('/');
-        let in_pack = self.packs.iter().filter(|p| p.mounted).find_map(|p| {
-            p.maps
-                .iter()
-                .find(|m| m.name == short || m.package.trim_start_matches('/') == wanted)
-                .map(|m| (p, m))
-        });
+        let mounted = || self.packs.iter().filter(|p| p.mounted);
+        let in_pack = mounted()
+            .find_map(|p| {
+                p.maps
+                    .iter()
+                    .find(|m| m.package.trim_start_matches('/') == wanted)
+                    .map(|m| (p, m))
+            })
+            .or_else(|| {
+                mounted().find_map(|p| p.maps.iter().find(|m| m.name == short).map(|m| (p, m)))
+            });
         if let Some((pack, m)) = in_pack {
             let xodr = m.xodr.as_ref().ok_or_else(|| {
                 format!(
@@ -1718,6 +1724,49 @@ mod tests {
             w.tick();
         }
         assert!(w.actors[&wid].tf.location.x > x0 + 1.0);
+    }
+}
+
+#[cfg(test)]
+mod pack_tests {
+    use super::*;
+    use crate::content::{Pack, PackMap};
+
+    fn pack(name: &str, xodr: &std::path::Path) -> Pack {
+        Pack {
+            name: name.into(),
+            version: "1".into(),
+            base_release: String::new(),
+            path: PathBuf::from(format!("/packs/{name}")),
+            mounted: true,
+            maps: vec![PackMap {
+                name: "Town".into(),
+                package: format!("/{name}/Maps/Town"),
+                xodr: Some(xodr.to_path_buf()),
+            }],
+        }
+    }
+
+    #[test]
+    fn a_qualified_package_picks_its_pack() {
+        let dir =
+            std::env::temp_dir().join(format!("mini-carla-test-qualified-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let xodr = dir.join("Town.xodr");
+        std::fs::write(&xodr, crate::gridmap::generate(&Default::default())).unwrap();
+        let mut w = World::new(Arc::new(Streams::default()), 2001, None, 7);
+        w.packs = vec![pack("First", &xodr), pack("Second", &xodr)];
+        assert_eq!(
+            w.resolve_map("/Second/Maps/Town").unwrap().0,
+            "Second/Maps/Town"
+        );
+        assert_eq!(
+            w.resolve_map("Second/Maps/Town").unwrap().0,
+            "Second/Maps/Town"
+        );
+        // A short name: the pack mounted first.
+        assert_eq!(w.resolve_map("Town").unwrap().0, "First/Maps/Town");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

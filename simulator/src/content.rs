@@ -311,9 +311,11 @@ impl Pack {
 
 /// The packs in the subfolders of each directory, as CARLA scans
 /// `-carla-packs` and `$CARLA_PACKS` at start. A folder that is not a valid
-/// pack is reported and skipped, as on CARLA.
+/// pack is reported and skipped, as on CARLA, and so is a second pack of a
+/// name already found (pack names are unique on a server); the same folder
+/// reached twice (a directory listed twice) is skipped silently.
 pub fn scan(dirs: &[PathBuf]) -> Vec<Pack> {
-    let mut packs = vec![];
+    let mut packs: Vec<Pack> = vec![];
     for dir in dirs {
         let Ok(rd) = std::fs::read_dir(dir) else {
             eprintln!("mini-carla: content packs: cannot read '{}'", dir.display());
@@ -326,7 +328,17 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Pack> {
         subdirs.sort();
         for sub in subdirs {
             match Pack::read(&sub) {
-                Ok(p) => packs.push(p),
+                Ok(p) => match packs.iter().find(|q| q.name == p.name) {
+                    Some(q) if q.path == p.path => {}
+                    Some(q) => eprintln!(
+                        "mini-carla: content packs: '{}' not mounted: a content pack named '{}' \
+                         is already mounted (from {})",
+                        sub.display(),
+                        p.name,
+                        q.path.display()
+                    ),
+                    None => packs.push(p),
+                },
                 Err(e) => eprintln!(
                     "mini-carla: content packs: '{}' not mounted: {e}",
                     sub.display()
@@ -398,6 +410,17 @@ mod tests {
         assert!(Pack::read(&root)
             .unwrap_err()
             .contains("no carla-pack.json"));
+        // The same directory twice, and another pack of the same name: one pack.
+        let other = root.join("more");
+        std::fs::create_dir_all(other.join("NewPackCopy")).unwrap();
+        std::fs::write(
+            other.join("NewPackCopy").join(MANIFEST),
+            r#"{"name": "NewPack", "version": "2.0.0"}"#,
+        )
+        .unwrap();
+        let packs = scan(&[root.clone(), root.clone(), other]);
+        assert_eq!(packs.len(), 1);
+        assert_eq!(packs[0].version, "1.2.0");
         let _ = std::fs::remove_dir_all(&root);
     }
 
