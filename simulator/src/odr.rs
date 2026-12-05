@@ -10,6 +10,7 @@
 //! `xodr` works in the OpenDRIVE frame (right-handed, z up); CARLA's is
 //! left-handed: y and yaw are negated here, at the boundary.
 
+use crate::geo::{self, GeoReference};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use xodr::{LaneType, Point, RoadNetwork, RoadPosition, SpeedLimit};
@@ -89,7 +90,8 @@ const SIGNAL_BOX_BACK: f64 = SIGNAL_BOX_HALF_LENGTH + 1.5;
 static BOXES_BY_DIRECTION: AtomicBool = AtomicBool::new(false);
 
 /// The CARLA ref whose behaviour to follow where refs differ
-/// (`BOXES_BY_DIRECTION`). Applies to maps loaded afterwards.
+/// (`BOXES_BY_DIRECTION`, the geolocation: `geo::Mode`). Applies to maps
+/// loaded afterwards.
 pub fn set_carla_ref(carla_ref: &str) -> Result<(), String> {
     let by_direction = match carla_ref {
         "ue58-dev" => true,
@@ -101,6 +103,9 @@ pub fn set_carla_ref(carla_ref: &str) -> Result<(), String> {
         }
     };
     BOXES_BY_DIRECTION.store(by_direction, Ordering::Relaxed);
+    if let Some(mode) = geo::Mode::of(carla_ref) {
+        geo::set_mode(mode);
+    }
     Ok(())
 }
 
@@ -135,24 +140,12 @@ impl Signal {
     }
 }
 
+#[derive(Default)]
 pub struct OpenDrive {
     pub xml: String,
     net: RoadNetwork,
     pub signals: Vec<Signal>,
-    pub lat0: f64,
-    pub lon0: f64,
-}
-
-impl Default for OpenDrive {
-    fn default() -> Self {
-        OpenDrive {
-            xml: String::new(),
-            net: RoadNetwork::default(),
-            signals: vec![],
-            lat0: 0.0,
-            lon0: 0.0,
-        }
-    }
+    geo: GeoReference,
 }
 
 impl OpenDrive {
@@ -169,19 +162,13 @@ impl OpenDrive {
             xml: xml.to_string(),
             net,
             signals: vec![],
-            lat0: 0.0,
-            lon0: 0.0,
+            geo: GeoReference::default(),
         };
-        if let Some(proj) = &od.net.geo_reference().proj {
-            for tok in proj.split_whitespace() {
-                if let Some(v) = tok.strip_prefix("+lat_0=") {
-                    od.lat0 = v.parse().unwrap_or(0.0);
-                }
-                if let Some(v) = tok.strip_prefix("+lon_0=") {
-                    od.lon0 = v.parse().unwrap_or(0.0);
-                }
-            }
-        }
+        let georef = od.net.geo_reference();
+        let offset = georef
+            .offset
+            .map(|o| geo::Offset::new(o.x, o.y, o.z, o.hdg));
+        od.geo = GeoReference::parse(georef.proj.as_deref(), offset, geo::mode());
         let ids: HashMap<usize, String> = prov
             .signals
             .iter()
@@ -479,26 +466,10 @@ impl OpenDrive {
 
     /// How far ahead (m, along the lane's direction of travel) the vehicle at
     /// `pos` is from where `sig` takes effect on its lane, if it applies.
-    /// Geolocation of a CARLA point (spherical transverse Mercator around the
-    /// map's lat_0 / lon_0, as LibCarla's default GeoProjection).
+    /// Geolocation (latitude, longitude, altitude) of a CARLA point, as the
+    /// GNSS sensor of the CARLA ref followed reads it (`geo`).
     pub fn geolocation(&self, x: f64, y: f64, z: f64) -> (f64, f64, f64) {
-        let a = 6378137.0;
-        let lat0 = self.lat0.to_radians();
-        let lon0 = self.lon0.to_radians();
-        let (xe, yn) = (x, -y);
-        let phi1 = (a * lat0 + yn) / a;
-        let d = xe / a;
-        let t = phi1.tan().powi(2);
-        let lat = phi1
-            - phi1.tan()
-                * (d * d / 2.0 - (5.0 + 3.0 * t) * d.powi(4) / 24.0
-                    + (61.0 + 90.0 * t + 45.0 * t * t) * d.powi(6) / 720.0);
-        let mut lon = lon0
-            + (d - (1.0 + 2.0 * t) * d.powi(3) / 6.0
-                + (5.0 + 28.0 * t + 24.0 * t * t) * d.powi(5) / 120.0)
-                / phi1.cos();
-        lon = lon.sin().atan2(lon.cos());
-        (lat.to_degrees(), lon.to_degrees(), z)
+        self.geo.geolocation(x, y, z)
     }
 }
 
@@ -546,7 +517,6 @@ mod tests {
         assert!((q.slope + 0.1).abs() < 1e-3);
         // Sidewalk height.
         assert!((od.height(20.0, 4.5, 3.0).unwrap() - 3.0).abs() < 1e-3);
-        assert_eq!(od.lat0, 49.0);
     }
 
     #[test]
@@ -583,7 +553,11 @@ mod tests {
     fn geolocation_origin() {
         let od = OpenDrive::parse(XODR).unwrap();
         let (lat, lon, _) = od.geolocation(0.0, 0.0, 0.0);
-        assert!((lat - 49.0).abs() < 1e-9 && (lon - 8.0).abs() < 1e-9);
+        // Within LibCarla's series' own error (0.3 mm at the origin).
+        assert!(
+            (lat - 49.0).abs() < 1e-8 && (lon - 8.0).abs() < 1e-9,
+            "{lat} {lon}"
+        );
         let (lat2, _, _) = od.geolocation(0.0, -1000.0, 0.0); // north
         assert!(lat2 > lat);
     }
