@@ -11,6 +11,7 @@
 //! left-handed: y and yaw are negated here, at the boundary.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use xodr::{LaneType, Point, RoadNetwork, RoadPosition, SpeedLimit};
 
 fn to_odr(x: f64, y: f64, z: f64) -> Point {
@@ -29,10 +30,6 @@ fn carla_yaw(dx: f32, dy: f32) -> f64 {
 /// Where a point is on the drivable network.
 #[derive(Clone, Debug)]
 pub struct RoadPos {
-    /// xodr lane index.
-    pub lane: usize,
-    /// Arc length along the lane's (stored) centerline.
-    pub lane_s: f32,
     /// Road surface height under the point.
     pub z: f64,
     /// Height gradient along the lane's direction of travel.
@@ -62,14 +59,74 @@ pub struct Signal {
     pub controller: Option<usize>,
 }
 
-/// Where a signal takes effect on one lane: CARLA places its trigger box
-/// just before `stop_s` (see `OpenDrive::approaches`).
+/// A signal's trigger box on one lane, as CARLA places it
+/// (`UTrafficLightComponent::InitializeSign`, `UStopSignComponent::InitializeSign`):
+/// an oriented box on the lane, `half` its half extents (along the lane,
+/// across it, up).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Approach {
-    /// xodr lane index.
+    /// xodr lane index of the lane the box is on.
     pub lane: usize,
-    /// Arc length along the lane's (stored) centerline.
-    pub stop_s: f32,
+    /// The box's centre on the lane's centre line, in CARLA's frame.
+    pub centre: (f64, f64, f64),
+    /// CARLA yaw (degrees) of the lane at the centre.
+    pub yaw: f64,
+    pub half: (f64, f64, f64),
+}
+
+/// CARLA's trigger boxes: 1.5 m half length, a quarter of the lane's width
+/// across, 1 m half height...
+const SIGNAL_BOX_HALF_LENGTH: f64 = 1.5;
+const SIGNAL_BOX_HALF_HEIGHT: f64 = 1.0;
+/// ...centred this far (reference-line s) before the signal: 1.5 m short of
+/// it, so that the box does not reach into the junction.
+const SIGNAL_BOX_BACK: f64 = SIGNAL_BOX_HALF_LENGTH + 1.5;
+
+/// Whether a trigger box steps back against its lane's direction of travel
+/// (ue58-dev), rather than by the sign of the signal's `<validity>` lane, as
+/// if right-hand traffic (ue5-dev, CARLA 1.0): on a left-hand-traffic lane
+/// those put it `SIGNAL_BOX_BACK` past the signal, held within the lane.
+static BOXES_BY_DIRECTION: AtomicBool = AtomicBool::new(false);
+
+/// The CARLA ref whose behaviour to follow where refs differ
+/// (`BOXES_BY_DIRECTION`). Applies to maps loaded afterwards.
+pub fn set_carla_ref(carla_ref: &str) -> Result<(), String> {
+    let by_direction = match carla_ref {
+        "ue58-dev" => true,
+        "1.0" | "ue5-dev" | "0.10.0" => false,
+        other => {
+            return Err(format!(
+                "unknown CARLA ref '{other}' (known: 1.0, ue5-dev, ue58-dev, 0.10.0)"
+            ))
+        }
+    };
+    BOXES_BY_DIRECTION.store(by_direction, Ordering::Relaxed);
+    Ok(())
+}
+
+impl Approach {
+    /// Whether an oriented box (CARLA frame: centre, yaw in degrees, half
+    /// extents) overlaps this one: separating axes in plan, and their height
+    /// ranges.
+    pub fn overlaps(&self, centre: (f64, f64, f64), yaw: f64, half: (f64, f64, f64)) -> bool {
+        if (centre.2 - self.centre.2).abs() > half.2 + self.half.2 {
+            return false;
+        }
+        let axes = |yaw: f64| {
+            let (s, c) = yaw.to_radians().sin_cos();
+            [(c, s), (-s, c)]
+        };
+        let (a, b) = (axes(self.yaw), axes(yaw));
+        let d = (centre.0 - self.centre.0, centre.1 - self.centre.1);
+        let radius = |ax: &[(f64, f64); 2], h: (f64, f64), n: (f64, f64)| {
+            h.0 * (ax[0].0 * n.0 + ax[0].1 * n.1).abs()
+                + h.1 * (ax[1].0 * n.0 + ax[1].1 * n.1).abs()
+        };
+        a.iter().chain(b.iter()).all(|&n| {
+            (d.0 * n.0 + d.1 * n.1).abs()
+                <= radius(&a, (self.half.0, self.half.1), n) + radius(&b, (half.0, half.1), n)
+        })
+    }
 }
 
 impl Signal {
@@ -100,6 +157,12 @@ impl Default for OpenDrive {
 
 impl OpenDrive {
     pub fn parse(xml: &str) -> Result<OpenDrive, String> {
+        Self::parse_with(xml, BOXES_BY_DIRECTION.load(Ordering::Relaxed))
+    }
+
+    /// `parse`, with trigger boxes stepping back against the direction of
+    /// travel (ue58-dev) or by lane sign (`BOXES_BY_DIRECTION`).
+    fn parse_with(xml: &str, boxes_by_direction: bool) -> Result<OpenDrive, String> {
         let (net, prov) =
             xodr::load_str_with_provenance(xml).map_err(|e| format!("invalid OpenDRIVE: {e}"))?;
         let mut od = OpenDrive {
@@ -128,7 +191,7 @@ impl OpenDrive {
         for sig in od.net.signals() {
             let lanes: Vec<usize> = sig.lanes.iter().map(|l| l.0).collect();
             let group_key = od.group_key(&lanes, &ids.get(&sig.id.0).cloned().unwrap_or_default());
-            let approaches = od.approaches(&lanes, &sig.applies_at);
+            let approaches = od.approaches(&lanes, &sig.applies_at, boxes_by_direction);
             signals.push(Signal {
                 id: ids
                     .get(&sig.id.0)
@@ -174,53 +237,118 @@ impl OpenDrive {
         format!("s{fallback}")
     }
 
-    /// Where a signal on `lanes`, applying at `points`, takes effect, as CARLA
-    /// places its trigger boxes (`UTrafficLightComponent::InitializeSign`,
+    /// A signal's trigger boxes on `lanes`, as CARLA places them
+    /// (`UTrafficLightComponent::InitializeSign`,
     /// `UStopSignComponent::InitializeSign`): on each lane at the signal's
-    /// point, except that a signal inside a junction takes effect at the end
-    /// of the one lane leading into it, so that vehicles meet it before the
-    /// junction rather than in it.
-    fn approaches(&self, lanes: &[usize], points: &[Point]) -> Vec<Approach> {
+    /// road `s` -- or, for a signal in a junction, at the end of the one lane
+    /// leading into it, so that vehicles meet it before the junction --
+    /// moved `SIGNAL_BOX_BACK` along the reference line, back for
+    /// right-hand traffic (`BOXES_BY_DIRECTION`), within the lane's section.
+    fn approaches(&self, lanes: &[usize], points: &[Point], by_direction: bool) -> Vec<Approach> {
         let mut out: Vec<Approach> = Vec::new();
         for &l in lanes {
-            let Some(lane) = self.net.lane(xodr::LaneId(l)) else {
+            let (Some(lane), Some(rl)) = (
+                self.net.lane(xodr::LaneId(l)),
+                self.net.road_lane(xodr::LaneId(l)),
+            ) else {
                 continue;
             };
-            let Some(at) = points
+            // The signal's s on this lane's road (the point nearest the lane).
+            let Some(point) = points
                 .iter()
-                .map(|p| lane.center.project(*p))
-                .filter(|pr| pr.offset.abs() < 8.0)
-                .min_by(|a, b| a.offset.abs().total_cmp(&b.offset.abs()))
+                .map(|p| (p, lane.center.project(*p)))
+                .filter(|(_, pr)| pr.offset.abs() < 8.0)
+                .min_by(|a, b| a.1.offset.abs().total_cmp(&b.1.offset.abs()))
+                .map(|(p, _)| *p)
             else {
                 continue;
             };
-            let mut a = Approach {
-                lane: l,
-                stop_s: at.s,
+            let Some(at) = self.net.road_position_on(rl.road, point) else {
+                continue;
             };
+            let (mut box_lane, mut s) = (lane, at.s);
             if self.junction_of_lane(l).is_some() && lane.predecessors.len() == 1 {
                 let p = lane.predecessors[0].0;
                 if self.junction_of_lane(p).is_none() {
                     if let Some(pl) = self.net.lane(xodr::LaneId(p)) {
-                        let end = match pl.direction {
-                            xodr::Direction::Backward => 0.0,
-                            _ => pl.center.length(),
-                        };
-                        a = Approach {
-                            lane: p,
-                            stop_s: end,
-                        };
+                        if let Some((s0, s1)) = self.lane_road_range(pl) {
+                            box_lane = pl;
+                            // The predecessor's end where it meets the junction.
+                            s = match pl.direction {
+                                xodr::Direction::Backward => s0,
+                                _ => s1,
+                            };
+                        }
                     }
                 }
             }
-            if !out
-                .iter()
-                .any(|o| o.lane == a.lane && (o.stop_s - a.stop_s).abs() < 0.5)
-            {
+            if box_lane.kind != LaneType::Driving {
+                continue;
+            }
+            // Before the signal: s less SIGNAL_BOX_BACK, or more.
+            let step_down = if by_direction {
+                box_lane.direction != xodr::Direction::Backward
+            } else {
+                rl.od_id < 0
+            };
+            let Some(a) = self.signal_box(box_lane, s, step_down) else {
+                continue;
+            };
+            let near = |o: &Approach| {
+                o.lane == a.lane && (o.centre.0 - a.centre.0).hypot(o.centre.1 - a.centre.1) < 0.5
+            };
+            if !out.iter().any(near) {
                 out.push(a);
             }
         }
         out
+    }
+
+    /// The road `s` at a lane's two ends (its section's range).
+    fn lane_road_range(&self, lane: &xodr::Lane) -> Option<(f64, f64)> {
+        let road = self.net.road_lane(lane.id)?.road;
+        let len = lane.center.length();
+        let a = self
+            .net
+            .road_position_on(road, lane.center.point_at(0.0))?
+            .s;
+        let b = self
+            .net
+            .road_position_on(road, lane.center.point_at(len))?
+            .s;
+        Some((a.min(b), a.max(b)))
+    }
+
+    /// The trigger box on `lane` for a signal at road `s`: centred
+    /// `SIGNAL_BOX_BACK` from it along the reference line (to a smaller `s`
+    /// when `step_down`), held within the lane's section, as wide as a
+    /// quarter of the lane at `s`.
+    fn signal_box(&self, lane: &xodr::Lane, s: f64, step_down: bool) -> Option<Approach> {
+        const EPSILON: f64 = 0.00001;
+        let road = self.net.road_lane(lane.id)?.road;
+        let (s0, s1) = self.lane_road_range(lane)?;
+        let lane_s_at = |s: f64| -> Option<f32> {
+            let reference = self.net.road_point(RoadPosition { road, s, t: 0.0 })?;
+            Some(lane.center.project(reference).s)
+        };
+        let width = lane.width_at(lane_s_at(s.clamp(s0, s1))?) as f64;
+        let back = if step_down {
+            -SIGNAL_BOX_BACK
+        } else {
+            SIGNAL_BOX_BACK
+        };
+        let centre_s = (s + back).clamp(s0 + EPSILON, s1 - EPSILON);
+        let sample = lane.sample_at(lane_s_at(centre_s)?);
+        Some(Approach {
+            lane: lane.id.0,
+            centre: from_odr(sample.point),
+            yaw: carla_yaw(sample.heading.x, sample.heading.y),
+            half: (
+                SIGNAL_BOX_HALF_LENGTH,
+                (0.25 * width).max(0.01),
+                SIGNAL_BOX_HALF_HEIGHT,
+            ),
+        })
     }
 
     fn lane_slope(&self, lane: &xodr::Lane, s: f32) -> f64 {
@@ -264,8 +392,6 @@ impl OpenDrive {
             SpeedLimit::Unlimited => None,
         });
         Some(RoadPos {
-            lane: id.0,
-            lane_s: proj.s,
             // Inside the lane, its banked surface through the centerline;
             // elsewhere the full road-surface query (several times dearer).
             z: if lateral == 0.0 {
@@ -336,24 +462,6 @@ impl OpenDrive {
 
     /// How far ahead (m, along the lane's direction of travel) the vehicle at
     /// `pos` is from where `sig` takes effect on its lane, if it applies.
-    /// Distance along the lane of travel from `pos` to where `sig` takes
-    /// effect on that lane (`approaches`): positive ahead, negative behind.
-    pub fn distance_to_signal(&self, pos: &RoadPos, sig: &Signal) -> Option<f64> {
-        let lane = self.net.lane(xodr::LaneId(pos.lane))?;
-        sig.approaches
-            .iter()
-            .filter(|a| a.lane == pos.lane)
-            .map(|a| {
-                let d = (a.stop_s - pos.lane_s) as f64;
-                if lane.direction == xodr::Direction::Backward {
-                    -d
-                } else {
-                    d
-                }
-            })
-            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
-    }
-
     /// Geolocation of a CARLA point (spherical transverse Mercator around the
     /// map's lat_0 / lon_0, as LibCarla's default GeoProjection).
     pub fn geolocation(&self, x: f64, y: f64, z: f64) -> (f64, f64, f64) {
@@ -461,5 +569,112 @@ mod tests {
         assert!((lat - 49.0).abs() < 1e-9 && (lon - 8.0).abs() < 1e-9);
         let (lat2, _, _) = od.geolocation(0.0, -1000.0, 0.0); // north
         assert!(lat2 > lat);
+    }
+
+    /// `XODR` with a traffic light at `s` of road 1 for lane `lane`, its
+    /// lanes driven by `rule` traffic.
+    fn with_light(s: f64, lane: i32, rule: &str) -> String {
+        let t = if lane < 0 { -3.0 } else { 3.0 };
+        XODR.replace(
+            "junction=\"-1\">",
+            &format!("junction=\"-1\" rule=\"{rule}\">"),
+        )
+        .replace(
+            "</lanes>",
+            &format!(
+                "</lanes><signals><signal s=\"{s}\" t=\"{t}\" id=\"7\" name=\"\" \
+                 dynamic=\"yes\" orientation=\"{}\" zOffset=\"2\" country=\"OpenDRIVE\" \
+                 type=\"1000001\" subtype=\"-1\"><validity fromLane=\"{lane}\" \
+                 toLane=\"{lane}\"/></signal></signals>",
+                if lane < 0 { "+" } else { "-" }
+            ),
+        )
+    }
+
+    /// The point of lane `t` (left of the reference line) at reference `s`
+    /// of road 1, in CARLA's frame.
+    fn road1_at(s: f64, t: f64) -> (f64, f64) {
+        let (x, y, h) = if s <= 50.0 {
+            (s, 0.0, 0.0)
+        } else {
+            let k = 0.01;
+            let h = k * (s - 50.0);
+            (50.0 + h.sin() / k, (1.0 - h.cos()) / k, h)
+        };
+        (x - t * h.sin(), -(y + t * h.cos()))
+    }
+
+    fn light_box(od: &OpenDrive) -> Approach {
+        let lights: Vec<_> = od.signals.iter().filter(|s| s.is_traffic_light()).collect();
+        assert_eq!(lights.len(), 1);
+        assert_eq!(lights[0].approaches.len(), 1);
+        lights[0].approaches[0]
+    }
+
+    #[test]
+    fn a_trigger_box_steps_back_along_the_reference_line() {
+        // On the arc, the outer lane's centre is longer than the reference
+        // line: CARLA steps back 3 m of reference-line s, not of the lane.
+        let od = OpenDrive::parse_with(&with_light(90.0, -1, "RHT"), false).unwrap();
+        let b = light_box(&od);
+        let (x, y) = road1_at(87.0, -1.75);
+        assert!(
+            (b.centre.0 - x).hypot(b.centre.1 - y) < 0.02,
+            "{:?} vs {x} {y}",
+            b.centre
+        );
+        assert!((b.half.0 - 1.5).abs() < 1e-9 && (b.half.1 - 0.875).abs() < 1e-3);
+        assert!((b.half.2 - 1.0).abs() < 1e-9);
+        assert!((normalize_deg(b.yaw) - normalize_deg(-(0.37f64).to_degrees())).abs() < 0.5);
+        // A box overlaps a vehicle (4.6 m by 2 m) on it, not one past its
+        // end, nor one in the lane beside it.
+        let b = light_box(&OpenDrive::parse_with(&with_light(40.0, -1, "RHT"), false).unwrap());
+        let vehicle = (2.3, 1.0, 0.7);
+        let z = b.centre.2 + 0.7;
+        assert!(b.overlaps((37.0 + 1.5 + 2.3 - 0.05, 1.75, z), 0.0, vehicle));
+        assert!(!b.overlaps((37.0 + 1.5 + 2.3 + 0.05, 1.75, z), 0.0, vehicle));
+        assert!(b.overlaps((37.0, 1.75 - 0.875 - 1.0 + 0.05, z), 0.0, vehicle));
+        assert!(!b.overlaps((37.0, -1.75, z), 0.0, vehicle));
+        // Nor one on a road 3 m above it.
+        assert!(!b.overlaps((37.0, 1.75, z + 3.0), 0.0, vehicle));
+    }
+
+    #[test]
+    fn on_a_left_hand_traffic_lane_the_refs_differ() {
+        // Lane 1 of a left-hand-traffic road runs along +s. CARLA 1.0 and
+        // ue5-dev step back by the lane's sign, as if it ran against +s: 3 m
+        // past the signal. ue58-dev steps back against its travel.
+        let xodr = with_light(40.0, 1, "LHT");
+        let lane_sign = light_box(&OpenDrive::parse_with(&xodr, false).unwrap());
+        let (x, y) = road1_at(43.0, 1.75);
+        assert!((lane_sign.centre.0 - x).hypot(lane_sign.centre.1 - y) < 0.02);
+        let by_direction = light_box(&OpenDrive::parse_with(&xodr, true).unwrap());
+        let (x, y) = road1_at(37.0, 1.75);
+        assert!((by_direction.centre.0 - x).hypot(by_direction.centre.1 - y) < 0.02);
+        // Right-hand traffic: both step back against travel.
+        for by_direction in [false, true] {
+            let xodr = with_light(40.0, 1, "RHT");
+            let b = light_box(&OpenDrive::parse_with(&xodr, by_direction).unwrap());
+            let (x, y) = road1_at(43.0, 1.75);
+            assert!((b.centre.0 - x).hypot(b.centre.1 - y) < 0.02);
+        }
+    }
+
+    #[test]
+    fn a_trigger_box_stays_within_its_lane() {
+        // 1 m from the road's start: the box's centre is held at it.
+        let od = OpenDrive::parse_with(&with_light(1.0, -1, "RHT"), false).unwrap();
+        let b = light_box(&od);
+        let (x, y) = road1_at(0.0, -1.75);
+        assert!(
+            (b.centre.0 - x).hypot(b.centre.1 - y) < 0.02,
+            "{:?}",
+            b.centre
+        );
+    }
+
+    #[test]
+    fn an_unknown_carla_ref_is_refused() {
+        assert!(set_carla_ref("0.9.16").is_err());
     }
 }
