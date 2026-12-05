@@ -6,6 +6,7 @@
 
 mod blueprints;
 mod content;
+mod geo;
 mod gridmap;
 mod msg;
 mod odr;
@@ -38,7 +39,7 @@ const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTo
                           [--maps-dir DIR] [--packs-dir DIR[;DIR...]] [--sync]
                           [--fixed-delta SECONDS] [--seed N] [--verbose]
                           [--dump-map FILE.xodr] [--server-version STRING]
-                          [--carla-ref 1.0|ue5-dev|ue58-dev]
+                          [--carla-ref 1.0|ue5-dev|ue58-dev|0.10.0]
        mini-carla --fetch-carla-maps [TOWN...]
 
 A CARLA (LibCarla ue58-dev protocol) compatible traffic simulator without
@@ -54,7 +55,8 @@ given towns (all without names) and exits.
 
 --carla-ref (default $TYPESAFE_CARLA_CARLA_REF, else 1.0) picks the CARLA
 release whose behaviour is followed where they differ: where a signal's
-trigger box goes on a left-hand-traffic lane.";
+trigger box goes on a left-hand-traffic lane, and how the GNSS sensor
+projects a location (the handedness of y; 0.10.0's Mercator).";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
