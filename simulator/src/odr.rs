@@ -327,9 +327,26 @@ impl OpenDrive {
         const EPSILON: f64 = 0.00001;
         let road = self.net.road_lane(lane.id)?.road;
         let (s0, s1) = self.lane_road_range(lane)?;
+        // The lane `s` whose point stands at road `s`. Road `s` runs
+        // monotonically along a lane within its section, so bisect on it
+        // rather than project the reference point, which a varying lane
+        // offset or width would move along the lane.
+        let len = lane.center.length();
+        let road_s = |l: f32| -> Option<f64> {
+            Some(self.net.road_position_on(road, lane.center.point_at(l))?.s)
+        };
+        let (start, end) = (road_s(0.0)?, road_s(len)?);
         let lane_s_at = |s: f64| -> Option<f32> {
-            let reference = self.net.road_point(RoadPosition { road, s, t: 0.0 })?;
-            Some(lane.center.project(reference).s)
+            let (mut lo, mut hi) = (0.0f32, len);
+            for _ in 0..40 {
+                let mid = 0.5 * (lo + hi);
+                if (road_s(mid)? < s) == (start < end) {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            Some(0.5 * (lo + hi))
         };
         let width = lane.width_at(lane_s_at(s.clamp(s0, s1))?) as f64;
         let back = if step_down {
@@ -671,6 +688,26 @@ mod tests {
             "{:?}",
             b.centre
         );
+    }
+
+    #[test]
+    fn a_trigger_box_keeps_reference_s_under_a_varying_lane_offset() {
+        // The lanes drift left 0.2 m per metre: the box still stands at
+        // reference s 37 (and is as wide as the lane there).
+        let xodr = with_light(40.0, -1, "RHT")
+            .replace(" t=\"-3\"", " t=\"5\"")
+            .replace(
+                "<lanes>",
+                "<lanes><laneOffset s=\"0\" a=\"0\" b=\"0.2\" c=\"0\" d=\"0\"/>",
+            );
+        let b = light_box(&OpenDrive::parse_with(&xodr, false).unwrap());
+        let (x, y) = road1_at(37.0, 0.2 * 37.0 - 1.75);
+        assert!(
+            (b.centre.0 - x).hypot(b.centre.1 - y) < 0.05,
+            "{:?} vs {x} {y}",
+            b.centre
+        );
+        assert!((b.half.1 - 0.875).abs() < 1e-3, "{:?}", b.half);
     }
 
     #[test]

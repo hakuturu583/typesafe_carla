@@ -1333,9 +1333,10 @@ impl World {
                 a.bbox.extent.y as f64,
                 a.bbox.extent.z as f64,
             );
-            let reach = half.0.hypot(half.1) + 3.0;
+            let reach = half.0.hypot(half.1);
             let in_box = |b: &Approach| {
-                (b.centre.0 - centre.0).hypot(b.centre.1 - centre.1) <= reach
+                (b.centre.0 - centre.0).hypot(b.centre.1 - centre.1)
+                    <= reach + b.half.0.hypot(b.half.1)
                     && b.overlaps(centre, yaw, half)
             };
             let light = self.light_boxes.iter().find_map(|(light, _, b)| {
