@@ -35,6 +35,12 @@ fn legacy_snapshot() -> bool {
 /// `sizeof(ActorDynamicState)`, the same on every ref.
 const ACTOR_STATE_SIZE: usize = 119;
 const GRAVITY: f32 = 9.81;
+/// CARLA steps its physics in substeps of at most 10 ms (UE's
+/// `MaxSubstepDeltaTime`): five to a 50 ms tick.
+const PHYSICS_SUBSTEPS: f32 = 5.0;
+/// Where between a tick's start and end speed the speed that covers its
+/// distance lies, for semi-implicit substeps: (n + 1) / 2n.
+const SUBSTEP_WEIGHT: f32 = (PHYSICS_SUBSTEPS + 1.0) / (2.0 * PHYSICS_SUBSTEPS);
 /// A pedestrian's mass (kg) in a crash.
 const WALKER_MASS: f32 = 80.0;
 /// How deep (m) two vehicles' boxes overlap when they collide: a CARLA
@@ -99,8 +105,51 @@ pub struct VehicleModel {
     /// generic model.
     pub powertrain: Option<&'static Powertrain>,
     pub drive: DriveState,
+    /// The pedals and steering the vehicle's physics act on: the control
+    /// it was given, followed at Chaos's input rates (`InputRate`).
+    pub inputs: Inputs,
     /// Its blueprint's id.
     pub blueprint: Option<String>,
+}
+
+/// How fast (per second) Chaos lets an input rise towards the control given
+/// and fall back (`UChaosVehicleMovementComponent`'s `*InputRate` defaults,
+/// which CARLA's vehicles keep): a full brake takes 0.17 s to come on and
+/// 0.1 s to come off, which a CARLA client sees as a lag of two to four
+/// ticks.  CARLA makes the steering curve linear (`CarlaWheeledVehicle`).
+pub const THROTTLE_RATE: (f32, f32) = (6.0, 10.0);
+pub const BRAKE_RATE: (f32, f32) = (6.0, 10.0);
+pub const STEERING_RATE: (f32, f32) = (2.5, 5.0);
+pub const HANDBRAKE_RATE: (f32, f32) = (12.0, 12.0);
+
+/// The inputs a vehicle's physics act on (see [`THROTTLE_RATE`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Inputs {
+    pub throttle: f32,
+    pub brake: f32,
+    pub steer: f32,
+    pub hand_brake: f32,
+}
+
+/// `FVehicleInputRate::InterpInputValue`: `current` moved towards `target`
+/// by at most `rise` per second while its magnitude grows (or from 0), else
+/// `fall`.
+pub fn interp_input(current: f32, target: f32, (rise, fall): (f32, f32), dt: f32) -> f32 {
+    let delta = target - current;
+    let rising = ((delta > 0.0) == (current > 0.0)) || (delta != 0.0 && current == 0.0);
+    let max = dt * if rising { rise } else { fall };
+    current + delta.clamp(-max, max)
+}
+
+impl Inputs {
+    /// One step `dt` on towards `control`.
+    pub fn follow(&mut self, control: &VehicleControl, dt: f32) {
+        self.throttle = interp_input(self.throttle, control.throttle.clamp(0.0, 1.0), THROTTLE_RATE, dt);
+        self.brake = interp_input(self.brake, control.brake.clamp(0.0, 1.0), BRAKE_RATE, dt);
+        self.steer = interp_input(self.steer, control.steer.clamp(-1.0, 1.0), STEERING_RATE, dt);
+        let hand = if control.hand_brake { 1.0 } else { 0.0 };
+        self.hand_brake = interp_input(self.hand_brake, hand, HANDBRAKE_RATE, dt);
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -479,14 +528,16 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
         accel_cmd = (kp * (ack.speed - v.speed)).clamp(-8.0, max_acc) + g_slope;
     } else if let Some(p) = v.powertrain {
         let c = v.control;
-        target_steer = c.steer * max_steer * authority;
+        v.inputs.follow(&c, dt);
+        let i = v.inputs;
+        target_steer = i.steer * max_steer * authority;
         accel_cmd = p.step(
             &mut v.drive,
             v.mass,
             v.speed,
-            c.throttle,
-            c.brake,
-            c.hand_brake,
+            i.throttle,
+            i.brake,
+            i.hand_brake,
             c.reverse,
             g_slope,
             dt,
@@ -520,9 +571,14 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
     // First-order actuator lags (cf. simple_planning_simulator).
     let k_acc = if lagged { (dt / 0.15).min(1.0) } else { 1.0 };
     v.accel += (accel_cmd - v.accel) * k_acc;
-    let steer_rate = 1.2 * dt; // rad/s
-    let ds = ((target_steer - v.steer) * (dt / 0.08).min(1.0)).clamp(-steer_rate, steer_rate);
-    v.steer += ds;
+    if lagged {
+        let steer_rate = 1.2 * dt; // rad/s
+        let ds = ((target_steer - v.steer) * (dt / 0.08).min(1.0)).clamp(-steer_rate, steer_rate);
+        v.steer += ds;
+    } else {
+        // Chaos steers the wheels to the (rate-limited) input at once.
+        v.steer = target_steer;
+    }
     let prev = v.speed;
     let mut speed = v.speed + v.accel * dt;
     let driving_dir = if v.ackermann.is_none() && v.control.reverse {
@@ -540,15 +596,20 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
     }
     v.speed = speed;
     let (speed, accel) = (v.speed, v.accel);
+    // Moved as CARLA's physics moves it: a tick in PHYSICS_SUBSTEPS
+    // semi-implicit substeps covers the distance of a speed weighted
+    // SUBSTEP_WEIGHT towards the tick's end (0.6 for 5: v0 dt - 0.6 a dt^2).
+    let moving = prev + (speed - prev) * SUBSTEP_WEIGHT;
     // A kinematic bicycle about the origin, `rear_axle` ahead of the rear
     // axle: it moves at the slip angle `beta` off its heading.
     let beta = (v.rear_axle / v.wheelbase * v.steer.tan()).atan();
     let yaw_rate = speed * beta.cos() * v.steer.tan() / v.wheelbase;
-    let yaw = a.tf.rotation.yaw.to_radians() + yaw_rate * dt * 0.5 + beta;
-    a.tf.location.x += speed * yaw.cos() * dt;
-    a.tf.location.y += speed * yaw.sin() * dt;
+    let turn_rate = moving * beta.cos() * v.steer.tan() / v.wheelbase;
+    let yaw = a.tf.rotation.yaw.to_radians() + turn_rate * dt * 0.5 + beta;
+    a.tf.location.x += moving * yaw.cos() * dt;
+    a.tf.location.y += moving * yaw.sin() * dt;
     a.tf.rotation.yaw =
-        normalize_deg((a.tf.rotation.yaw.to_radians() + yaw_rate * dt).to_degrees() as f64) as f32;
+        normalize_deg((a.tf.rotation.yaw.to_radians() + turn_rate * dt).to_degrees() as f64) as f32;
     let old_z = a.tf.location.z;
     snap_to_ground(map, a);
     let fwd = a.tf.rotation.forward();
@@ -1695,6 +1756,9 @@ impl World {
                     buf.push(c.manual_gear_shift as u8);
                     let gear = if c.manual_gear_shift {
                         c.gear
+                    } else if v.powertrain.is_some() {
+                        // The automatic gearbox's (0 while it changes).
+                        v.drive.gear
                     } else if c.reverse {
                         -1
                     } else if v.speed.abs() > 0.01 {
@@ -1776,6 +1840,7 @@ impl VehicleModel {
             road: None,
             powertrain,
             drive: DriveState::default(),
+            inputs: Inputs::default(),
             blueprint: Some(bp.id.clone()),
         };
         if let Some(p) = powertrain {
@@ -1855,6 +1920,33 @@ mod tests {
         assert_eq!(snap.len(), 4 + 48 + 40 + lights * 10 + dynamic * 119);
         assert!(w.actors.contains_key(&id));
         assert!(lights > 0);
+    }
+
+    #[test]
+    fn inputs_follow_chaos_rates() {
+        // A full brake comes off in 0.1 s, the throttle comes on at 6/s, the
+        // steering at 2.5/s: CARLA's two- to four-tick lag.
+        let mut i = Inputs {
+            brake: 1.0,
+            ..Inputs::default()
+        };
+        let c = VehicleControl {
+            throttle: 1.0,
+            steer: 0.3,
+            ..VehicleControl::default()
+        };
+        i.follow(&c, 0.05);
+        assert!((i.brake - 0.5).abs() < 1e-6);
+        assert!((i.throttle - 0.3).abs() < 1e-6);
+        assert!((i.steer - 0.125).abs() < 1e-6);
+        i.follow(&c, 0.05);
+        i.follow(&c, 0.05);
+        assert_eq!(i.brake, 0.0);
+        assert!((i.throttle - 0.9).abs() < 1e-5);
+        assert!((i.steer - 0.3).abs() < 1e-6);
+        // Back to the centre at 5/s.
+        i.follow(&VehicleControl::default(), 0.05);
+        assert!((i.steer - 0.05).abs() < 1e-6);
     }
 
     #[test]
