@@ -1,7 +1,19 @@
 //! The blueprint library served by `get_actor_definitions`.
 
 use crate::msg::{attr_type as at, b, list, s, u, Vec3};
+use crate::powertrain::carla_blueprints;
 use rmpv::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether the library keeps the CARLA 0.9.x names beside CARLA UE5's own
+/// (`--legacy-blueprints`). Without them it is CARLA 1.0's: clients that
+/// pick a blueprint by its attributes (the first adult pedestrian, the
+/// vehicle nearest a size) pick what they would on CARLA.
+static LEGACY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_legacy(legacy: bool) {
+    LEGACY.store(legacy, Ordering::Relaxed);
+}
 
 #[derive(Clone, Debug)]
 pub struct AttrDef {
@@ -69,6 +81,8 @@ pub struct Blueprint {
     pub tags: String,
     pub kind: BpKind,
     pub extent: Vec3,
+    /// The box's centre relative to the actor (m).
+    pub centre: Vec3,
     pub wheels: u32,
     pub base_type: &'static str,
     pub attrs: Vec<AttrDef>,
@@ -436,6 +450,11 @@ const UE5_WALKERS: &[(u32, &str, &str, bool)] = &[
 ];
 
 pub fn library() -> Vec<Blueprint> {
+    library_with(LEGACY.load(Ordering::Relaxed))
+}
+
+/// The library, with the CARLA 0.9.x names or not.
+fn library_with(legacy: bool) -> Vec<Blueprint> {
     let mut out = Vec::new();
     let colors = [
         "255,255,255",
@@ -462,6 +481,7 @@ pub fn library() -> Vec<Blueprint> {
             tags: id.replace("vehicle.", "").replace('.', ","),
             kind: BpKind::Vehicle,
             extent: Vec3::new(ex, ey, ez),
+            centre: Vec3::new(0.0, 0.0, ez),
             wheels,
             base_type: base,
             attrs: vec![
@@ -507,6 +527,7 @@ pub fn library() -> Vec<Blueprint> {
             tags: format!("walker,pedestrian,{k:04}"),
             kind: BpKind::Walker,
             extent: Vec3::new(r, r, h),
+            centre: Vec3::ZERO,
             wheels: 0,
             base_type: "pedestrian",
             attrs: vec![
@@ -539,6 +560,7 @@ pub fn library() -> Vec<Blueprint> {
         tags: "controller,ai,walker".into(),
         kind: BpKind::WalkerController,
         extent: Vec3::ZERO,
+        centre: Vec3::ZERO,
         wheels: 0,
         base_type: "",
         attrs: vec![rec("role_name", at::STRING, &["walker_controller"])],
@@ -554,6 +576,7 @@ pub fn library() -> Vec<Blueprint> {
             tags: id.replace("sensor.", "").replace('.', ","),
             kind,
             extent: Vec3::ZERO,
+            centre: Vec3::ZERO,
             wheels: 0,
             base_type: "",
             attrs,
@@ -640,7 +663,45 @@ pub fn library() -> Vec<Blueprint> {
             ],
         ));
     }
+    carla_boxes(&mut out);
+    if !legacy {
+        out.retain(|bp| match bp.kind {
+            BpKind::Vehicle | BpKind::Walker => is_carla_ue5(&bp.id),
+            _ => true,
+        });
+    }
     out
+}
+
+/// Whether CARLA 1.0's library has a blueprint of this id.
+fn is_carla_ue5(id: &str) -> bool {
+    let data = carla_blueprints();
+    data["vehicles"].get(id).is_some() || data["walkers"].get(id).is_some()
+}
+
+/// Gives the vehicles and pedestrians CARLA 1.0 has the boxes it reports.
+fn carla_boxes(out: &mut [Blueprint]) {
+    let data = carla_blueprints();
+    let v3 = |j: &serde_json::Value| -> Option<Vec3> {
+        let a = j.as_array()?;
+        Some(Vec3::new(
+            a.first()?.as_f64()? as f32,
+            a.get(1)?.as_f64()? as f32,
+            a.get(2)?.as_f64()? as f32,
+        ))
+    };
+    for bp in out {
+        let entry = match bp.kind {
+            BpKind::Vehicle => data["vehicles"].get(&bp.id),
+            BpKind::Walker => data["walkers"].get(&bp.id),
+            _ => None,
+        };
+        let Some(entry) = entry else { continue };
+        if let (Some(extent), Some(centre)) = (v3(&entry["extent"]), v3(&entry["centre"])) {
+            bp.extent = extent;
+            bp.centre = centre;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -648,8 +709,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn library_has_the_ue5_blueprints_beside_the_0_9_ones() {
-        let lib = library();
+    fn library_is_carla_1_0s() {
+        let lib = library_with(false);
+        let find = |id: &str| lib.iter().find(|b| b.id == id);
+        let vehicles = lib.iter().filter(|b| b.kind == BpKind::Vehicle).count();
+        let walkers = lib.iter().filter(|b| b.kind == BpKind::Walker).count();
+        assert_eq!((vehicles, walkers), (25, 37));
+        assert!(find("vehicle.mini.cooper_s").is_none());
+        assert!(find("walker.pedestrian.0001").is_none());
+        // CARLA 1.0's box.
+        let bike = find("vehicle.gazelle.omafiets").unwrap();
+        assert_eq!((bike.extent.y, bike.centre.z), (0.33, 0.895));
+    }
+
+    #[test]
+    fn legacy_library_has_the_ue5_blueprints_beside_the_0_9_ones() {
+        let lib = library_with(true);
         let find = |id: &str| lib.iter().find(|b| b.id == id);
         for id in [
             "vehicle.mini.cooper",
