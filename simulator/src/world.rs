@@ -35,6 +35,12 @@ fn legacy_snapshot() -> bool {
 /// `sizeof(ActorDynamicState)`, the same on every ref.
 const ACTOR_STATE_SIZE: usize = 119;
 const GRAVITY: f32 = 9.81;
+/// CARLA steps its physics in substeps of at most 10 ms (UE's
+/// `MaxSubstepDeltaTime`): five to a 50 ms tick.
+const PHYSICS_SUBSTEPS: f32 = 5.0;
+/// Where between a tick's start and end speed the speed that covers its
+/// distance lies, for semi-implicit substeps: (n + 1) / 2n.
+const SUBSTEP_WEIGHT: f32 = (PHYSICS_SUBSTEPS + 1.0) / (2.0 * PHYSICS_SUBSTEPS);
 /// A pedestrian's mass (kg) in a crash.
 const WALKER_MASS: f32 = 80.0;
 /// How deep (m) two vehicles' boxes overlap when they collide: a CARLA
@@ -590,15 +596,20 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
     }
     v.speed = speed;
     let (speed, accel) = (v.speed, v.accel);
+    // Moved as CARLA's physics moves it: a tick in PHYSICS_SUBSTEPS
+    // semi-implicit substeps covers the distance of a speed weighted
+    // SUBSTEP_WEIGHT towards the tick's end (0.6 for 5: v0 dt - 0.6 a dt^2).
+    let moving = prev + (speed - prev) * SUBSTEP_WEIGHT;
     // A kinematic bicycle about the origin, `rear_axle` ahead of the rear
     // axle: it moves at the slip angle `beta` off its heading.
     let beta = (v.rear_axle / v.wheelbase * v.steer.tan()).atan();
     let yaw_rate = speed * beta.cos() * v.steer.tan() / v.wheelbase;
-    let yaw = a.tf.rotation.yaw.to_radians() + yaw_rate * dt * 0.5 + beta;
-    a.tf.location.x += speed * yaw.cos() * dt;
-    a.tf.location.y += speed * yaw.sin() * dt;
+    let turn_rate = moving * beta.cos() * v.steer.tan() / v.wheelbase;
+    let yaw = a.tf.rotation.yaw.to_radians() + turn_rate * dt * 0.5 + beta;
+    a.tf.location.x += moving * yaw.cos() * dt;
+    a.tf.location.y += moving * yaw.sin() * dt;
     a.tf.rotation.yaw =
-        normalize_deg((a.tf.rotation.yaw.to_radians() + yaw_rate * dt).to_degrees() as f64) as f32;
+        normalize_deg((a.tf.rotation.yaw.to_radians() + turn_rate * dt).to_degrees() as f64) as f32;
     let old_z = a.tf.location.z;
     snap_to_ground(map, a);
     let fwd = a.tf.rotation.forward();
