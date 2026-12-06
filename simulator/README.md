@@ -43,10 +43,18 @@ off at throttle 0.2). Measured against CARLA 1.0's step responses of
 `vehicle.gazelle.omafiets` (throttle, coasting and braking, on
 EuroNcapTrack): within 1-3 km/h RMS.
 
+The pedals and the steering act through Chaos's input rates, as CARLA's
+vehicles do: the throttle and brake rise at 6/s and fall at 10/s, the
+steering at 2.5/s and 5/s, the handbrake at 12/s, so a control takes two to
+four ticks to take full effect (a step to full throttle or full brake from a
+steady 40 km/h matches CARLA tick by tick to 0.02 m/s). A vehicle's reported
+control carries its gearbox's gear (0 while it changes).
+
 Steering is a kinematic bicycle about the actor's origin, with the
 blueprint's wheelbase and rear axle (its wheels' positions), maximum
-steering angle and steering curve. A blueprint CARLA 1.0 lacks (the 0.9.x
-names) keeps the generic model.
+steering angle and steering curve; the wheels follow the rate-limited input
+at once, linearly (CARLA 1.0's steering curve). A blueprint CARLA 1.0 lacks
+(the 0.9.x names) keeps the generic model.
 
 ## Running
 

@@ -299,7 +299,7 @@ impl Powertrain {
         speed: f32,
         throttle: f32,
         brake: f32,
-        hand_brake: bool,
+        hand_brake: f32,
         reverse: bool,
         g_slope: f32,
         dt: f32,
@@ -346,11 +346,7 @@ impl Powertrain {
             0.0
         };
         let mut retard = (self.brake_torque * brake
-            + if hand_brake {
-                self.handbrake_torque
-            } else {
-                0.0
-            })
+            + self.handbrake_torque * hand_brake.clamp(0.0, 1.0))
             / self.wheel_radius
             + engine_brake;
         retard = retard.min(mass * GRAVITY * SURFACE_FRICTION * self.grip);
@@ -375,7 +371,7 @@ mod tests {
         let mut s = p.state_at(v0);
         let mut v = v0;
         for _ in 0..(seconds / 0.05) as usize {
-            let a = p.step(&mut s, p.mass, v, throttle, brake, false, false, 0.0, 0.05);
+            let a = p.step(&mut s, p.mass, v, throttle, brake, 0.0, false, 0.0, 0.05);
             v = (v + a * 0.05).max(0.0);
         }
         v
@@ -396,7 +392,7 @@ mod tests {
         let p = Powertrain::of("vehicle.kia.niro").unwrap();
         let (mut s, mut v, mut t) = (p.state_at(16.67), 16.67f32, 0.0);
         while v > 0.0 && t < 5.0 {
-            let a = p.step(&mut s, p.mass, v, 0.0, 1.0, false, false, 0.0, 0.05);
+            let a = p.step(&mut s, p.mass, v, 0.0, 1.0, 0.0, false, 0.0, 0.05);
             v = (v + a * 0.05).max(0.0);
             t += 0.05;
         }
