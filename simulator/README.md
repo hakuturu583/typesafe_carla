@@ -1,26 +1,52 @@
 # mini-carla
 
 A CARLA-compatible traffic simulator without a renderer, written in Rust.
-It speaks LibCarla's **ue58-dev** RPC and streaming protocols, so
+It speaks LibCarla's **ue58-dev** RPC and streaming protocols (and CARLA
+1.0's and ue5-dev's world snapshot, `--carla-ref`), so
 [typesafe_carla](../README.md) (built for `ue58-dev`, `TYPESAFE_CARLA_CARLA_REF=ue58-dev`)
 connects to it exactly as to a CARLA server — and so does any other
 LibCarla client of that branch.
 
 In the spirit of Autoware's `simple_planning_simulator`: actors are
-bounding boxes that move kinematically on the HD map's road surface. There
-is no physics engine and no rendering.
+bounding boxes that move on the HD map's road surface. There is no physics
+engine and no rendering; a vehicle's longitudinal dynamics are CARLA's Chaos
+vehicle model reduced to one axis ([Vehicle dynamics](#vehicle-dynamics)).
 
 | | |
 |---|---|
 | Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), CARLA's towns (`Town01_Opt` … `Town15`, downloaded once), content packs' maps, any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` ([Maps](#maps)) |
 | Height | Every vehicle and walker is draped on the road surface (elevation, superelevation, lane heights); vehicles pitch with the grade, and gravity acts along it |
-| Vehicles | Kinematic bicycle model with first-order throttle/brake and steering lags; `VehicleControl` and Ackermann control; lights, doors, physics control (max steer angle, mass; wheel `location`s in world centimetres, as CARLA UE5 reports them). The blueprint library has CARLA UE5's vehicles and pedestrians (`vehicle.mini.cooper`, `walker.pedestrian.0015` … `0052`) beside the 0.9.x names |
+| Vehicles | CARLA 1.0's powertrain and brakes per blueprint (torque curve, automatic gearbox, engine braking, brake torque, grip, drag) and a kinematic bicycle about the actor's origin ([Vehicle dynamics](#vehicle-dynamics)); `VehicleControl` and Ackermann control; lights, doors; `get_physics_control` returns CARLA 1.0's physics control of the blueprint (wheel `location`s in world metres, as CARLA 1.0 reports them). The blueprint library is CARLA 1.0's vehicles and pedestrians (`vehicle.mini.cooper`, `walker.pedestrian.0015` … `0052`), with the boxes CARLA reports; `--legacy-blueprints` adds the 0.9.x names |
+| Crashes | Two bodies collide once their boxes overlap 0.08 m (a pedestrian 0.25 m), as CARLA 1.0 reports a collision once their meshes touch; they then go on as a perfectly inelastic crash leaves them (momentum kept) |
 | Traffic Manager | Works unchanged (it runs in the client): lane following, traffic lights, collision avoidance |
 | Walkers | `WalkerControl`, and server-side navigation for `controller.ai.walker` (start/go_to_location/set_max_speed/stop, random sidewalk destinations) |
 | Traffic lights | From the map's signals (`1000001`), grouped per junction, cycling green → yellow → all-red; set state/times, freeze, reset, group queries; a vehicle reports the light whose trigger box its bounding box overlaps (`is_at_traffic_light`). The box is CARLA's (`UTrafficLightComponent::InitializeSign`): 3 m long, half the lane wide, centred 3 m of reference-line `s` before the signal (before the end of the lane into the junction for a signal in it), held within the lane. On a left-hand-traffic road, CARLA 1.0 and ue5-dev step by the lane's sign, which puts the box at the stop line, and ue58-dev steps against travel: `--carla-ref` (default `$TYPESAFE_CARLA_CARLA_REF`, else `1.0`) picks which |
 | Stop signs | From the map's signals (`206`), with CARLA's box (the traffic light's): a vehicle that enters it reads a red light (not at a traffic light) for 2 s, then green, so the Traffic Manager stops and goes on |
 | Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle`, `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side). GNSS reads the map's `<geoReference>` and `<offset>` as LibCarla does (`GeoReferenceParser`, `geom::GeoProjection`): `tmerc` (with `+k`, `+x_0`, `+y_0`; not `+k_0`), `utm`, `merc` and `lcc` on the ellipsoid given, matching the client's `Map.transform_to_geolocation`. The refs differ, and `--carla-ref` picks which: ue58-dev and 1.0 negate CARLA's y into the northing, ue5-dev does not (its latitudes grow southwards), 1.0 negates it again before a UTM offset, and 0.10.0 adds metres to `+lat_0` / `+lon_0` on a scaled Mercator |
 | Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures — is refused at spawn time with an error. Also the recorder/replayer |
+
+## Vehicle dynamics
+
+For each blueprint CARLA 1.0 has, mini-carla carries its physics control
+(`data/carla-1.0-blueprints.json`, written by `tools/carla_blueprints.py`
+from a running CARLA 1.0) and drives it with Chaos's equations
+(`src/powertrain.rs`): engine torque = throttle² × the torque curve at the
+engine speed, which follows the wheels' through the gear; an automatic
+gearbox that shifts at the change-up/down speeds through neutral for the
+gear change time (none above a two-wheeler's first gear, whose change-up
+speed is its maximum); engine braking (engine speed × brake effect on every
+driven wheel) with the throttle released; each wheel's brake torque, up to
+the tyres' grip; the body's linear damping and aerodynamic drag. A vehicle
+at rest pulls away only past 0.3 m/s² of drive (CARLA's cars do not creep
+off at throttle 0.2). Measured against CARLA 1.0's step responses of
+`vehicle.mini.cooper`, `vehicle.kia.niro`, `vehicle.kawasaki.ninja` and
+`vehicle.gazelle.omafiets` (throttle, coasting and braking, on
+EuroNcapTrack): within 1-3 km/h RMS.
+
+Steering is a kinematic bicycle about the actor's origin, with the
+blueprint's wheelbase and rear axle (its wheels' positions), maximum
+steering angle and steering curve. A blueprint CARLA 1.0 lacks (the 0.9.x
+names) keeps the generic model.
 
 ## Running
 

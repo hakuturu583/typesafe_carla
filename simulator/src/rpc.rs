@@ -301,7 +301,7 @@ fn op_target_velocity(w: &mut World, id: ActorId, a: &[Value]) -> Result<(), Str
     let actor = w.actor_mut(id)?;
     let fwd = actor.tf.rotation.forward();
     match &mut actor.kind {
-        Kind::Vehicle(v) => v.speed = vel.dot(&fwd),
+        Kind::Vehicle(v) => v.set_speed(vel.dot(&fwd)),
         Kind::Walker(m) => {
             let sp = vel.len2d();
             m.control.speed = sp;
@@ -415,6 +415,133 @@ fn command(w: &mut World, cmd: &Value, subject: Option<ActorId>) -> Result<Actor
     }
 }
 
+/// A blueprint's physics control on CARLA 1.0
+/// (`data/carla-1.0-blueprints.json`) as `rpc::VehiclePhysicsControl`, with
+/// the wheels where they are now.
+fn carla_physics_control(
+    pc: &serde_json::Value,
+    offsets: &[Vec3],
+    tf: &Transform,
+    vel: Vec3,
+    dt: f32,
+) -> Value {
+    use serde_json::Value as J;
+    let fl = |j: &J| f(j.as_f64().unwrap_or(0.0) as f32);
+    let int = |j: &J| i(j.as_i64().unwrap_or(0));
+    let uint = |j: &J| u(j.as_u64().unwrap_or(0));
+    let boolean = |j: &J| b(j.as_bool().unwrap_or(false));
+    let vec3 = |j: &J| {
+        let a = |k: usize| j.get(k).and_then(J::as_f64).unwrap_or(0.0) as f32;
+        Vec3::new(a(0), a(1), a(2)).to_value()
+    };
+    let floats = |j: &J| {
+        Value::Array(
+            j.as_array()
+                .map(|a| a.iter().map(fl).collect())
+                .unwrap_or_default(),
+        )
+    };
+    let curve = |j: &J| {
+        Value::Array(
+            j.as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|p| {
+                            v2(
+                                p["x"].as_f64().unwrap_or(0.0) as f32,
+                                p["y"].as_f64().unwrap_or(0.0) as f32,
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+        )
+    };
+    let wheels = pc["wheels"]
+        .as_array()
+        .map(|ws| {
+            ws.iter()
+                .zip(offsets)
+                .map(|(w, offset)| {
+                    let [location, old_location, velocity] = wheel_motion(tf, vel, offset, dt);
+                    Value::Array(vec![
+                        uint(&w["axle_type"]),
+                        vec3(&w["offset"]),
+                        fl(&w["wheel_radius"]),
+                        fl(&w["wheel_width"]),
+                        fl(&w["wheel_mass"]),
+                        fl(&w["cornering_stiffness"]),
+                        fl(&w["friction_force_multiplier"]),
+                        fl(&w["side_slip_modifier"]),
+                        fl(&w["slip_threshold"]),
+                        fl(&w["skid_threshold"]),
+                        fl(&w["max_steer_angle"]),
+                        boolean(&w["affected_by_steering"]),
+                        boolean(&w["affected_by_brake"]),
+                        boolean(&w["affected_by_handbrake"]),
+                        boolean(&w["affected_by_engine"]),
+                        boolean(&w["abs_enabled"]),
+                        boolean(&w["traction_control_enabled"]),
+                        fl(&w["max_wheelspin_rotation"]),
+                        uint(&w["external_torque_combine_method"]),
+                        curve(&w["lateral_slip_graph"]),
+                        vec3(&w["suspension_axis"]),
+                        vec3(&w["suspension_force_offset"]),
+                        fl(&w["suspension_max_raise"]),
+                        fl(&w["suspension_max_drop"]),
+                        fl(&w["suspension_damping_ratio"]),
+                        fl(&w["wheel_load_ratio"]),
+                        fl(&w["spring_rate"]),
+                        fl(&w["spring_preload"]),
+                        int(&w["suspension_smoothing"]),
+                        fl(&w["rollbar_scaling"]),
+                        uint(&w["sweep_shape"]),
+                        uint(&w["sweep_type"]),
+                        fl(&w["max_brake_torque"]),
+                        fl(&w["max_hand_brake_torque"]),
+                        int(&w["wheel_index"]),
+                        location,
+                        old_location,
+                        velocity,
+                    ])
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Value::Array(vec![
+        curve(&pc["torque_curve"]),
+        fl(&pc["max_torque"]),
+        fl(&pc["max_rpm"]),
+        fl(&pc["idle_rpm"]),
+        fl(&pc["brake_effect"]),
+        fl(&pc["rev_up_moi"]),
+        fl(&pc["rev_down_rate"]),
+        uint(&pc["differential_type"]),
+        fl(&pc["front_rear_split"]),
+        boolean(&pc["use_automatic_gears"]),
+        fl(&pc["gear_change_time"]),
+        fl(&pc["final_ratio"]),
+        floats(&pc["forward_gear_ratios"]),
+        floats(&pc["reverse_gear_ratios"]),
+        fl(&pc["change_up_rpm"]),
+        fl(&pc["change_down_rpm"]),
+        fl(&pc["transmission_efficiency"]),
+        fl(&pc["mass"]),
+        fl(&pc["drag_coefficient"]),
+        vec3(&pc["center_of_mass"]),
+        fl(&pc["chassis_width"]),
+        fl(&pc["chassis_height"]),
+        fl(&pc["downforce_coefficient"]),
+        fl(&pc["drag_area"]),
+        vec3(&pc["inertia_tensor_scale"]),
+        fl(&pc["sleep_threshold"]),
+        fl(&pc["sleep_slope_limit"]),
+        curve(&pc["steering_curve"]),
+        Value::Array(wheels),
+        boolean(&pc["use_sweep_wheel_collision"]),
+    ])
+}
+
 fn v2(x: f32, y: f32) -> Value {
     Value::Array(vec![f(x), f(y)])
 }
@@ -422,6 +549,13 @@ fn v2(x: f32, y: f32) -> Value {
 /// Where a vehicle's wheels are (front left, front right, rear left, rear
 /// right; front and rear of a two-wheeler), in the vehicle's own frame, m.
 fn wheel_offsets(v: &VehicleModel, extent: Vec3) -> Vec<Vec3> {
+    if let Some(wheels) = v.carla_physics().and_then(|pc| pc["wheels"].as_array()) {
+        let g = |w: &serde_json::Value, k: &str| w[k].as_f64().unwrap_or(0.0) as f32;
+        return wheels
+            .iter()
+            .map(|w| Vec3::new(g(w, "offset_x"), g(w, "offset_y"), g(w, "offset_z")))
+            .collect();
+    }
     let at = |front: bool, left: bool| {
         Vec3::new(
             if front { 0.5 } else { -0.5 } * v.wheelbase,
@@ -441,12 +575,13 @@ fn wheel_offsets(v: &VehicleModel, extent: Vec3) -> Vec<Vec3> {
     }
 }
 
-/// A wheel's `location`, `old_location` and `velocity`, as CARLA UE5 reports
-/// them: the wheel centre in world coordinates, cm (UE units), the body's
-/// velocity, cm/s, and where the centre was one step before.
+/// A wheel's `location`, `old_location` and `velocity`, as CARLA 1.0
+/// reports them (measured): the wheel centre in world coordinates, m
+/// (`geom::Location` converts UE's centimetres), the body's velocity, m/s,
+/// and where the centre was one step before.
 fn wheel_motion(tf: &Transform, vel: Vec3, offset: &Vec3, dt: f32) -> [Value; 3] {
-    let location = tf.apply(offset).scale(100.0);
-    let velocity = vel.scale(100.0);
+    let location = tf.apply(offset);
+    let velocity = vel;
     let old = location.sub(&velocity.scale(dt));
     [location.to_value(), old.to_value(), velocity.to_value()]
 }
@@ -477,6 +612,9 @@ fn physics_control_value(
             }
         }
         return pc;
+    }
+    if let Some(pc) = v.carla_physics() {
+        return carla_physics_control(pc, &offsets, tf, vel, dt);
     }
     let wheel = |index: usize| {
         let front = index == 0 || (v.wheels != 2 && index == 1);
@@ -1105,7 +1243,7 @@ mod tests {
     }
 
     #[test]
-    fn wheel_locations_are_world_centimetres() {
+    fn wheel_locations_are_world_metres() {
         let mut w = world();
         let tf = Transform {
             location: Vec3::new(10.0, 20.0, 1.0),
@@ -1125,10 +1263,13 @@ mod tests {
         };
         assert_eq!(wheels.len(), 4);
         let at = |k: usize| Vec3::from_value(&arr(&wheels[k], 38).unwrap()[35]).unwrap();
-        // The rear axle's midpoint, back in metres: behind the centre along
-        // the heading (+y at yaw 90), by half the wheelbase.
-        let rear = at(2).add(&at(3)).scale(0.005).sub(&a.tf.location);
-        assert!((rear.y + v.wheelbase / 2.0).abs() < 0.01, "{rear:?}");
+        // The rear axle's midpoint: behind the origin along the heading (+y
+        // at yaw 90), where CARLA 1.0 has the blueprint's rear wheels.
+        let rear = at(2).add(&at(3)).scale(0.5).sub(&a.tf.location);
+        let carla = v.carla_physics().unwrap()["wheels"][2]["offset_x"]
+            .as_f64()
+            .unwrap() as f32;
+        assert!((rear.y - carla).abs() < 0.01, "{rear:?} vs {carla}");
         assert!(rear.x.abs() < 0.01, "{rear:?}");
     }
 
@@ -1176,7 +1317,7 @@ mod tests {
         let spawn = Value::Array(vec![
             ActorDescription {
                 uid: 1,
-                id: "vehicle.audi.a2".into(),
+                id: "vehicle.ue4.audi.tt".into(),
                 attributes: vec![],
             }
             .to_value(),

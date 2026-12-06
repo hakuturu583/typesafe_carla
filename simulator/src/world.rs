@@ -4,22 +4,58 @@
 use crate::blueprints::{self, Blueprint, BpKind};
 use crate::msg::*;
 use crate::odr::{normalize_deg, Approach, OpenDrive, RoadPos};
+use crate::powertrain::{DriveState, Powertrain};
 use crate::stream::{message, Message, Streams};
 use rmpv::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f32::consts::PI;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
 pub const EPISODE_STREAM: u32 = 1;
+
+/// Whether the world snapshot uses the layout of CARLA 1.0 and ue5-dev
+/// rather than ue58-dev's: a 36-byte header (no traffic light count, no
+/// static actors version), traffic lights and signs as ActorDynamicState
+/// records of their own (`TrafficLightData`, `TrafficSignData`), and a
+/// vehicle's `failure_state` byte before its doors. Set by
+/// `odr::set_carla_ref`.
+static LEGACY_SNAPSHOT: AtomicBool = AtomicBool::new(false);
+
+pub fn set_legacy_snapshot(legacy: bool) {
+    LEGACY_SNAPSHOT.store(legacy, Ordering::Relaxed);
+}
+
+fn legacy_snapshot() -> bool {
+    LEGACY_SNAPSHOT.load(Ordering::Relaxed)
+}
+
+/// `sizeof(ActorDynamicState)`, the same on every ref.
+const ACTOR_STATE_SIZE: usize = 119;
 const GRAVITY: f32 = 9.81;
+/// A pedestrian's mass (kg) in a crash.
+const WALKER_MASS: f32 = 80.0;
+/// How deep (m) two vehicles' boxes overlap when they collide: a CARLA
+/// vehicle's mesh lies inside its box, and CARLA 1.0 reports the collision
+/// (and the crash changes the velocities) on the first tick the boxes
+/// overlap by about this much (NCAP runs: 0.02-0.07 m no contact yet,
+/// 0.09-0.12 m contact).
+const CONTACT_DEPTH: f32 = 0.08;
+/// The same for a pedestrian, whose capsule lies well inside its box (0.18 m
+/// no contact yet, 0.33 m contact).
+const WALKER_CONTACT_DEPTH: f32 = 0.25;
 /// Serializer index of FWorldObserver in LibCarla's SensorRegistry.
 const SENSOR_WORLD_OBSERVER: u64 = 17;
 /// Green, yellow and all-red seconds of a traffic light, as CARLA's defaults.
 const DEFAULT_LIGHT_TIMES: (f32, f32, f32) = (10.0, 3.0, 2.0);
 /// Below this horizontal move (m) an actor keeps its ground height and pitch.
 const RESNAP_DISTANCE: f32 = 0.01;
+/// An actor this far (m) or more below the road surface stays where it is:
+/// nothing in CARLA lifts a body through the ground, so one placed under the
+/// map (where clients park actors out of the scene) remains under it.
+const BURIED_DEPTH: f32 = 10.0;
 
 // rpc::TrafficLightState
 /// How long a vehicle that entered a stop sign's box reads a red light
@@ -41,6 +77,9 @@ pub struct VehicleModel {
     pub steer: f32,
     pub accel: f32,
     pub wheelbase: f32,
+    /// From the origin back to the rear axle (m): the origin slips sideways
+    /// in a turn as a body's centre does.
+    pub rear_axle: f32,
     pub max_steer_deg: f32,
     pub mass: f32,
     pub light_state: u32,
@@ -56,6 +95,12 @@ pub struct VehicleModel {
     pub wheels: u32,
     /// Where the vehicle was last put on the road (by `snap_to_ground`).
     pub road: Option<RoadPos>,
+    /// Its blueprint's CARLA powertrain and brakes, where known; else the
+    /// generic model.
+    pub powertrain: Option<&'static Powertrain>,
+    pub drive: DriveState,
+    /// Its blueprint's id.
+    pub blueprint: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -309,16 +354,26 @@ impl Footprint {
     }
 
     fn overlaps(&self, o: &Footprint) -> bool {
+        self.depth(o) >= 0.0
+    }
+
+    /// How deep (m) the two boxes overlap in plan (negative: apart), the
+    /// least overlap along any separating axis; `-inf` when their heights
+    /// do not overlap.
+    fn depth(&self, o: &Footprint) -> f32 {
         if self.z.1 < o.z.0 || o.z.1 < self.z.0 {
-            return false;
+            return f32::NEG_INFINITY;
         }
         let d = [o.c[0] - self.c[0], o.c[1] - self.c[1]];
         let dot = |u: [f32; 2], v: [f32; 2]| u[0] * v[0] + u[1] * v[1];
-        [self.ax, self.ay, o.ax, o.ay].into_iter().all(|axis| {
-            let ra = self.ex * dot(self.ax, axis).abs() + self.ey * dot(self.ay, axis).abs();
-            let rb = o.ex * dot(o.ax, axis).abs() + o.ey * dot(o.ay, axis).abs();
-            dot(d, axis).abs() <= ra + rb
-        })
+        [self.ax, self.ay, o.ax, o.ay]
+            .into_iter()
+            .map(|axis| {
+                let ra = self.ex * dot(self.ax, axis).abs() + self.ey * dot(self.ay, axis).abs();
+                let rb = o.ex * dot(o.ax, axis).abs() + o.ey * dot(o.ay, axis).abs();
+                ra + rb - dot(d, axis).abs()
+            })
+            .fold(f32::INFINITY, f32::min)
     }
 }
 
@@ -370,7 +425,7 @@ fn snap_to_ground(map: &OpenDrive, a: &mut Actor) {
         Kind::Vehicle(v) => {
             v.road = map
                 .locate(l.x as f64, l.y as f64, l.z as f64)
-                .filter(|p| p.dist <= 30.0);
+                .filter(|p| p.dist <= 30.0 && l.z > p.z as f32 - BURIED_DEPTH);
             if let Some(pos) = &v.road {
                 a.tf.location.z = pos.z as f32;
                 // Pitch from the road gradient along the vehicle's heading.
@@ -380,7 +435,10 @@ fn snap_to_ground(map: &OpenDrive, a: &mut Actor) {
         }
         Kind::Walker(_) => {
             let feet = (l.z - a.bbox.extent.z) as f64;
-            if let Some(z) = map.height(l.x as f64, l.y as f64, feet) {
+            if let Some(z) = map
+                .height(l.x as f64, l.y as f64, feet)
+                .filter(|z| feet as f32 > *z as f32 - BURIED_DEPTH)
+            {
                 a.tf.location.z = z as f32 + a.bbox.extent.z;
             }
         }
@@ -401,9 +459,14 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
     }
     let max_steer = v.max_steer_deg.to_radians();
     let kmh = v.speed.abs() * 3.6;
-    // Like CARLA's default steering curve, less authority at speed.
-    let authority = 1.0 / (1.0 + kmh / 60.0);
+    // The blueprint's steering curve, less authority at speed (else a
+    // generic one).
+    let authority = match v.powertrain {
+        Some(p) => p.steer_authority(kmh),
+        None => 1.0 / (1.0 + kmh / 60.0),
+    };
     let (target_steer, mut accel_cmd);
+    let mut lagged = true;
     let g_slope = GRAVITY * a.tf.rotation.pitch.to_radians().sin();
     if let Some(ack) = v.ackermann {
         target_steer = -ack.steer.clamp(-max_steer, max_steer); // Ackermann steer: positive left
@@ -414,6 +477,21 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
         };
         let kp = v.ackermann_settings[0].max(0.05) * 10.0;
         accel_cmd = (kp * (ack.speed - v.speed)).clamp(-8.0, max_acc) + g_slope;
+    } else if let Some(p) = v.powertrain {
+        let c = v.control;
+        target_steer = c.steer * max_steer * authority;
+        accel_cmd = p.step(
+            &mut v.drive,
+            v.mass,
+            v.speed,
+            c.throttle,
+            c.brake,
+            c.hand_brake,
+            c.reverse,
+            g_slope,
+            dt,
+        );
+        lagged = false;
     } else {
         let c = v.control;
         target_steer = c.steer * max_steer * authority;
@@ -440,7 +518,7 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
         }
     }
     // First-order actuator lags (cf. simple_planning_simulator).
-    let k_acc = (dt / 0.15).min(1.0);
+    let k_acc = if lagged { (dt / 0.15).min(1.0) } else { 1.0 };
     v.accel += (accel_cmd - v.accel) * k_acc;
     let steer_rate = 1.2 * dt; // rad/s
     let ds = ((target_steer - v.steer) * (dt / 0.08).min(1.0)).clamp(-steer_rate, steer_rate);
@@ -462,8 +540,11 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
     }
     v.speed = speed;
     let (speed, accel) = (v.speed, v.accel);
-    let yaw_rate = speed * v.steer.tan() / v.wheelbase;
-    let yaw = a.tf.rotation.yaw.to_radians() + yaw_rate * dt * 0.5;
+    // A kinematic bicycle about the origin, `rear_axle` ahead of the rear
+    // axle: it moves at the slip angle `beta` off its heading.
+    let beta = (v.rear_axle / v.wheelbase * v.steer.tan()).atan();
+    let yaw_rate = speed * beta.cos() * v.steer.tan() / v.wheelbase;
+    let yaw = a.tf.rotation.yaw.to_radians() + yaw_rate * dt * 0.5 + beta;
     a.tf.location.x += speed * yaw.cos() * dt;
     a.tf.location.y += speed * yaw.sin() * dt;
     a.tf.rotation.yaw =
@@ -477,7 +558,9 @@ fn step_vehicle(map: &OpenDrive, a: &mut Actor, dt: f32) {
         roll: 0.0,
     }
     .right();
-    a.vel = fwd.scale(speed);
+    a.vel = fwd
+        .scale(speed * beta.cos())
+        .add(&right.scale(speed * beta.sin()));
     a.vel.z = if dt > 0.0 {
         (a.tf.location.z - old_z) / dt
     } else {
@@ -1007,30 +1090,7 @@ impl World {
                     desc.id
                 ))
             }
-            BpKind::Vehicle => Kind::Vehicle(Box::new(VehicleModel {
-                control: VehicleControl::default(),
-                ackermann: None,
-                ackermann_settings: [0.15, 0.0, 0.25, 0.01, 0.0, 0.01],
-                speed: 0.0,
-                steer: 0.0,
-                accel: 0.0,
-                wheelbase: (bp.extent.x * 2.0 * 0.62).max(0.8),
-                max_steer_deg: 70.0,
-                mass: match bp.base_type {
-                    "truck" | "bus" => 8000.0,
-                    "motorcycle" => 250.0,
-                    "bicycle" => 90.0,
-                    _ => 1600.0,
-                },
-                light_state: 0,
-                open_doors: 0,
-                speed_limit: 30.0,
-                traffic_light: None,
-                stop_sign: None,
-                physics_control: None,
-                wheels: bp.wheels,
-                road: None,
-            })),
+            BpKind::Vehicle => Kind::Vehicle(Box::new(VehicleModel::new(&bp))),
             BpKind::Walker => Kind::Walker(WalkerModel {
                 default_speed: desc.attr_f32("speed").unwrap_or(1.3),
                 ..Default::default()
@@ -1057,7 +1117,7 @@ impl World {
         match &actor.kind {
             Kind::Vehicle(_) => {
                 actor.bbox = BoundingBox {
-                    location: Vec3::new(0.0, 0.0, bp.extent.z),
+                    location: bp.centre,
                     extent: bp.extent,
                     rotation: Rotation::default(),
                 };
@@ -1065,7 +1125,7 @@ impl World {
             }
             Kind::Walker(_) => {
                 actor.bbox = BoundingBox {
-                    location: Vec3::ZERO,
+                    location: bp.centre,
                     extent: bp.extent,
                     rotation: Rotation::default(),
                 };
@@ -1380,32 +1440,81 @@ impl World {
             .map(Footprint::of)
             .collect();
         bodies.sort_by(|a, b| (a.c[0] - a.r).total_cmp(&(b.c[0] - b.r)));
+        let walker: HashSet<ActorId> = self
+            .actors
+            .values()
+            .filter(|a| matches!(a.kind, Kind::Walker(_)))
+            .map(|a| a.id)
+            .collect();
         let mut now = HashSet::new();
         for (i, a) in bodies.iter().enumerate() {
             for b in &bodies[i + 1..] {
                 if b.c[0] - b.r > a.c[0] + a.r {
                     break;
                 }
-                if a.overlaps(b) {
-                    now.insert((a.id.min(b.id), a.id.max(b.id)));
+                let pair = (a.id.min(b.id), a.id.max(b.id));
+                // Contact once the boxes overlap as deep as CARLA's meshes
+                // need to touch (a pair already in contact stays so while
+                // the boxes overlap at all).
+                let needed = if self.contacts.contains(&pair) {
+                    0.0
+                } else if walker.contains(&a.id) || walker.contains(&b.id) {
+                    WALKER_CONTACT_DEPTH
+                } else {
+                    CONTACT_DEPTH
+                };
+                if a.depth(b) >= needed {
+                    now.insert(pair);
                 }
             }
         }
         let new: Vec<(ActorId, ActorId)> = now.difference(&self.contacts).copied().collect();
+        let mut touching: Vec<(ActorId, ActorId)> = now.iter().copied().collect();
+        touching.sort();
         self.contacts = now;
-        for (x, y) in new {
-            // A crash stops the vehicles involved.
-            let rel = self.actors[&x].vel.sub(&self.actors[&y].vel);
-            for id in [x, y] {
-                let a = self.actors.get_mut(&id).unwrap();
-                if let Kind::Vehicle(v) = &mut a.kind {
-                    v.speed = 0.0;
-                    v.accel = 0.0;
-                    a.vel = Vec3::ZERO;
-                }
-            }
+        let rel: Vec<Vec3> = new
+            .iter()
+            .map(|(x, y)| self.actors[x].vel.sub(&self.actors[y].vel))
+            .collect();
+        for (x, y) in touching {
+            self.press(x, y);
+        }
+        for ((x, y), rel) in new.into_iter().zip(rel) {
             self.collision_event(x, y, rel);
             self.collision_event(y, x, rel.scale(-1.0));
+        }
+    }
+
+    /// Two bodies in contact that close on each other go on as a perfectly
+    /// inelastic crash leaves them: the vehicles at the pair's common
+    /// velocity, which momentum keeps, so one pushes the other rather than
+    /// drive through it.
+    fn press(&mut self, x: ActorId, y: ActorId) {
+        let (ax, ay) = (&self.actors[&x], &self.actors[&y]);
+        let gap = ay.tf.location.sub(&ax.tf.location);
+        let closing = ay.vel.sub(&ax.vel);
+        if gap.x * closing.x + gap.y * closing.y >= 0.0 {
+            return;
+        }
+        let mass = |a: &Actor| match &a.kind {
+            Kind::Vehicle(v) => v.mass,
+            _ => WALKER_MASS,
+        };
+        let (mx, my) = (mass(ax), mass(ay));
+        let common = ax
+            .vel
+            .scale(mx)
+            .add(&ay.vel.scale(my))
+            .scale(1.0 / (mx + my));
+        for id in [x, y] {
+            let a = self.actors.get_mut(&id).unwrap();
+            let fwd = a.tf.rotation.forward();
+            if let Kind::Vehicle(v) = &mut a.kind {
+                let speed = common.x * fwd.x + common.y * fwd.y;
+                v.set_speed(speed);
+                v.accel = 0.0;
+                a.vel = fwd.scale(speed);
+            }
         }
     }
 
@@ -1413,7 +1522,7 @@ impl World {
         let me = &self.actors[&self_id];
         let mass = match &me.kind {
             Kind::Vehicle(v) => v.mass,
-            _ => 80.0,
+            _ => WALKER_MASS,
         };
         let impulse = rel_vel.scale(-mass);
         let sensors: Vec<ActorId> = self
@@ -1521,36 +1630,53 @@ impl World {
 
     /// A whole (non-delta) episode state, as EpisodeStateSerializer lays it out.
     pub fn snapshot(&self, dt: f64) -> Message {
-        let lights: Vec<(&Actor, &TrafficLightModel)> = self
+        self.snapshot_as(dt, legacy_snapshot())
+    }
+
+    /// `snapshot` in ue58-dev's layout, or with `legacy` CARLA 1.0's.
+    fn snapshot_as(&self, dt: f64, legacy: bool) -> Message {
+        let lights: Vec<(&Actor, &TrafficLightModel)> = if legacy {
+            Vec::new()
+        } else {
+            self.actors
+                .values()
+                .filter_map(|a| match &a.kind {
+                    Kind::TrafficLight(t) => Some((a, t)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let records: Vec<&Actor> = self
             .actors
             .values()
-            .filter_map(|a| match &a.kind {
-                Kind::TrafficLight(t) => Some((a, t)),
-                _ => None,
-            })
+            .filter(|a| legacy || !a.is_static())
             .collect();
-        let dynamic = self.actors.len() - self.actors.values().filter(|a| a.is_static()).count();
+        let header = if legacy { 36 } else { 40 };
         let mut buf = sensor_header(
             SENSOR_WORLD_OBSERVER,
             self.frame,
             self.elapsed,
             &Transform::default(),
-            40 + 10 * lights.len() + 119 * dynamic,
+            header + 10 * lights.len() + ACTOR_STATE_SIZE * records.len(),
         );
         buf.extend_from_slice(&self.episode_id.to_le_bytes());
         buf.extend_from_slice(&self.start.elapsed().as_secs_f64().to_le_bytes());
         put_f32(&mut buf, dt as f32);
         buf.extend_from_slice(&[0u8; 12]); // map origin (3 x i32)
         let flags: u32 = if self.map_changed { 1 } else { 0 };
-        buf.extend_from_slice(&(flags | (self.static_version << 8)).to_le_bytes());
-        buf.extend_from_slice(&(lights.len() as u32).to_le_bytes());
+        if legacy {
+            buf.extend_from_slice(&flags.to_le_bytes());
+        } else {
+            buf.extend_from_slice(&(flags | (self.static_version << 8)).to_le_bytes());
+            buf.extend_from_slice(&(lights.len() as u32).to_le_bytes());
+        }
         for (a, t) in &lights {
             buf.extend_from_slice(&a.id.to_le_bytes());
             put_f32(&mut buf, t.elapsed);
             buf.push((t.frozen || self.all_frozen) as u8);
             buf.push(t.state);
         }
-        for a in self.actors.values().filter(|a| !a.is_static()) {
+        for a in records {
             let start = buf.len();
             buf.extend_from_slice(&a.id.to_le_bytes());
             buf.push(1); // rpc::ActorState::Active
@@ -1582,6 +1708,9 @@ impl World {
                     buf.push(state);
                     buf.push(v.traffic_light.is_some() as u8);
                     buf.extend_from_slice(&light.to_le_bytes());
+                    if legacy {
+                        buf.push(0); // rpc::VehicleFailureState::None
+                    }
                     buf.push(v.open_doors);
                     buf.push(if v.wheels == 4 { 4 } else { 0 });
                 }
@@ -1590,15 +1719,94 @@ impl World {
                     put_f32(&mut buf, a.vel.len2d());
                     buf.push(w.control.jump as u8);
                 }
+                Kind::TrafficLight(t) => {
+                    self.put_sign_id(&mut buf, t.signal);
+                    put_f32(&mut buf, t.green);
+                    put_f32(&mut buf, t.yellow);
+                    put_f32(&mut buf, t.red);
+                    put_f32(&mut buf, t.elapsed);
+                    buf.extend_from_slice(&t.pole_index.to_le_bytes());
+                    buf.push((t.frozen || self.all_frozen) as u8);
+                    buf.push(t.state);
+                }
+                Kind::TrafficSign(signal) => self.put_sign_id(&mut buf, *signal),
                 _ => {}
             }
-            buf.resize(start + 119, 0);
+            buf.resize(start + ACTOR_STATE_SIZE, 0);
         }
         buf
+    }
+
+    /// `char sign_id[32]`: the map signal's OpenDRIVE id, NUL-padded.
+    fn put_sign_id(&self, buf: &mut Vec<u8>, signal: usize) {
+        let mut id = [0u8; 32];
+        let src = self.map.signals[signal].id.as_bytes();
+        let n = src.len().min(31);
+        id[..n].copy_from_slice(&src[..n]);
+        buf.extend_from_slice(&id);
     }
 }
 
 impl VehicleModel {
+    pub fn new(bp: &Blueprint) -> VehicleModel {
+        let powertrain = Powertrain::of(&bp.id);
+        let mut v = VehicleModel {
+            control: VehicleControl::default(),
+            ackermann: None,
+            ackermann_settings: [0.15, 0.0, 0.25, 0.01, 0.0, 0.01],
+            speed: 0.0,
+            steer: 0.0,
+            accel: 0.0,
+            wheelbase: (bp.extent.x * 2.0 * 0.62).max(0.8),
+            rear_axle: (bp.extent.x * 0.62).max(0.4),
+            max_steer_deg: 70.0,
+            mass: match bp.base_type {
+                "truck" | "bus" => 8000.0,
+                "motorcycle" => 250.0,
+                "bicycle" => 90.0,
+                _ => 1600.0,
+            },
+            light_state: 0,
+            open_doors: 0,
+            speed_limit: 30.0,
+            traffic_light: None,
+            stop_sign: None,
+            physics_control: None,
+            wheels: bp.wheels,
+            road: None,
+            powertrain,
+            drive: DriveState::default(),
+            blueprint: Some(bp.id.clone()),
+        };
+        if let Some(p) = powertrain {
+            v.mass = p.mass;
+            if p.max_steer_deg > 0.0 {
+                v.max_steer_deg = p.max_steer_deg;
+            }
+            if p.wheelbase > 0.0 {
+                v.wheelbase = p.wheelbase;
+                v.rear_axle = p.rear_axle.clamp(0.0, p.wheelbase);
+            }
+        }
+        v
+    }
+
+    /// Its blueprint's physics control on CARLA 1.0, if known.
+    pub fn carla_physics(&self) -> Option<&'static serde_json::Value> {
+        self.blueprint
+            .as_deref()
+            .and_then(|id| crate::powertrain::carla_blueprints()["vehicles"].get(id))
+    }
+
+    /// Sets the speed along the heading, as a teleport of the velocity
+    /// does: the gearbox and engine follow at once.
+    pub fn set_speed(&mut self, speed: f32) {
+        self.speed = speed;
+        if let Some(p) = self.powertrain {
+            self.drive = p.state_at(speed.abs());
+        }
+    }
+
     /// The traffic light a vehicle reports and its state: the light whose
     /// box it is in, else none, red for `STOP_SIGN_HOLD` seconds after it
     /// entered a stop sign's box and green otherwise (a CARLA vehicle's
@@ -1650,6 +1858,46 @@ mod tests {
     }
 
     #[test]
+    fn legacy_snapshot_layout() {
+        let mut w = world();
+        let sp = w.spawn_points[0];
+        let id = w.spawn(desc("vehicle.tesla.model3"), sp, 0).unwrap();
+        w.tick();
+        let snap = w.snapshot_as(0.05, true);
+        // Every actor is a record, static ones included, after a 36-byte header.
+        assert_eq!(snap.len(), 4 + 48 + 36 + w.actors.len() * 119);
+        let records = &snap[4 + 48 + 36..];
+        let record = |id: ActorId| {
+            records
+                .chunks(119)
+                .find(|r| r[..4] == id.to_le_bytes())
+                .unwrap()
+        };
+        // VehicleData: the failure state (None) sits between the traffic
+        // light id and the doors (4 of them on a car).
+        let v = record(id);
+        let data = 4 + 1 + 24 + 36;
+        assert_eq!(v[data + 19 + 4 + 1 + 1 + 4], 0);
+        assert_eq!(v[data + 19 + 4 + 1 + 1 + 4 + 2], 4);
+        // TrafficLightData: the OpenDRIVE id, then green/yellow/red/elapsed.
+        let (light, t) = w
+            .actors
+            .values()
+            .find_map(|a| match &a.kind {
+                Kind::TrafficLight(t) => Some((a.id, t.clone())),
+                _ => None,
+            })
+            .unwrap();
+        let l = record(light);
+        let sign = w.map.signals[t.signal].id.as_bytes();
+        assert_eq!(&l[data..data + sign.len()], sign);
+        assert_eq!(l[data + sign.len()], 0);
+        let green = f32::from_le_bytes(l[data + 32..data + 36].try_into().unwrap());
+        assert_eq!(green, t.green);
+        assert_eq!(l[data + 32 + 16 + 4 + 1], t.state);
+    }
+
+    #[test]
     fn vehicle_drives_and_follows_terrain() {
         let mut w = world();
         // The road from junction (0,0) (z=0) east to (1,0) (z=2).
@@ -1661,9 +1909,9 @@ mod tests {
                 roll: 0.0,
             },
         };
-        let id = w.spawn(desc("vehicle.lincoln.mkz_2020"), tf, 0).unwrap();
+        let id = w.spawn(desc("vehicle.lincoln.mkz"), tf, 0).unwrap();
         if let Kind::Vehicle(v) = &mut w.actors.get_mut(&id).unwrap().kind {
-            v.control.throttle = 0.5;
+            v.control.throttle = 0.7;
         }
         for _ in 0..60 {
             w.tick();
@@ -1694,9 +1942,9 @@ mod tests {
     fn spawn_collision_and_rendering_errors() {
         let mut w = world();
         let sp = w.spawn_points[0];
-        w.spawn(desc("vehicle.audi.a2"), sp, 0).unwrap();
+        w.spawn(desc("vehicle.ue4.audi.tt"), sp, 0).unwrap();
         assert!(w
-            .spawn(desc("vehicle.audi.a2"), sp, 0)
+            .spawn(desc("vehicle.ue4.audi.tt"), sp, 0)
             .unwrap_err()
             .contains("collision"));
         assert!(w
@@ -1704,6 +1952,18 @@ mod tests {
             .unwrap_err()
             .contains("rendering"));
         assert!(w.spawn(desc("sensor.lidar.ray_cast"), sp, 0).is_err());
+    }
+
+    #[test]
+    fn an_actor_under_the_map_stays_there() {
+        let mut w = world();
+        let sp = w.spawn_points[0];
+        let mut below = sp;
+        below.location.z -= 500.0;
+        let hidden = w.spawn(desc("vehicle.ue4.audi.tt"), below, 0).unwrap();
+        assert_eq!(w.actors[&hidden].tf.location.z, below.location.z);
+        // It does not take the spot above it.
+        w.spawn(desc("vehicle.ue4.audi.tt"), sp, 0).unwrap();
     }
 
     #[test]
@@ -1735,7 +1995,7 @@ mod tests {
             location: Vec3::new(82.0, -100.0 + 1.75, 0.0),
             rotation: Rotation::default(),
         };
-        let id = w.spawn(desc("vehicle.audi.a2"), tf, 0).unwrap();
+        let id = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
         w.tick();
         let Kind::Vehicle(v) = &w.actors[&id].kind else {
             panic!()
@@ -1751,10 +2011,10 @@ mod tests {
             location: Vec3::new(30.0, 1.75, 0.0),
             rotation: Rotation::default(),
         };
-        let a = w.spawn(desc("vehicle.audi.a2"), tf, 0).unwrap();
+        let a = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
         let mut tf2 = tf;
         tf2.location.x += 6.0;
-        let b = w.spawn(desc("vehicle.audi.a2"), tf2, 0).unwrap();
+        let b = w.spawn(desc("vehicle.ue4.audi.tt"), tf2, 0).unwrap();
         w.spawn(desc("sensor.other.collision"), Transform::default(), a)
             .unwrap();
         if let Kind::Vehicle(v) = &mut w.actors.get_mut(&a).unwrap().kind {
@@ -1769,7 +2029,7 @@ mod tests {
         // Walker with server-side navigation moves.
         let wid = w
             .spawn(
-                desc("walker.pedestrian.0001"),
+                desc("walker.pedestrian.0015"),
                 Transform {
                     location: Vec3::new(50.0, 4.75, 1.0),
                     rotation: Rotation::default(),
@@ -1797,7 +2057,7 @@ mod tests {
             location: Vec3::new(x, -100.0 + 1.75, 0.0),
             rotation: Rotation::default(),
         };
-        let id = w.spawn(desc("vehicle.audi.a2"), tf, 0).unwrap();
+        let id = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
         w.tick();
         id
     }
@@ -1913,7 +2173,7 @@ mod bench {
                     tf.location.y += yaw.sin() * 6.0 * k as f32;
                     let desc = ActorDescription {
                         uid: 0,
-                        id: "vehicle.audi.a2".into(),
+                        id: "vehicle.ue4.audi.tt".into(),
                         attributes: vec![],
                     };
                     if let Ok(id) = w.spawn(desc, tf, 0) {
@@ -1932,7 +2192,7 @@ mod bench {
                 let p = w.random_sidewalk_point().unwrap();
                 let desc = ActorDescription {
                     uid: 0,
-                    id: "walker.pedestrian.0001".into(),
+                    id: "walker.pedestrian.0015".into(),
                     attributes: vec![],
                 };
                 if let Ok(id) = w.spawn(

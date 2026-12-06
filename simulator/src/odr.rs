@@ -103,6 +103,7 @@ pub fn set_carla_ref(carla_ref: &str) -> Result<(), String> {
         }
     };
     BOXES_BY_DIRECTION.store(by_direction, Ordering::Relaxed);
+    crate::world::set_legacy_snapshot(matches!(carla_ref, "1.0" | "ue5-dev"));
     if let Some(mode) = geo::Mode::of(carla_ref) {
         geo::set_mode(mode);
     }

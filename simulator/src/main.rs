@@ -10,6 +10,7 @@ mod geo;
 mod gridmap;
 mod msg;
 mod odr;
+mod powertrain;
 mod rpc;
 mod stream;
 mod world;
@@ -33,6 +34,7 @@ struct Args {
     dump_map: Option<PathBuf>,
     server_version: Option<String>,
     carla_ref: Option<String>,
+    legacy_blueprints: bool,
 }
 
 const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
@@ -40,6 +42,7 @@ const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTo
                           [--fixed-delta SECONDS] [--seed N] [--verbose]
                           [--dump-map FILE.xodr] [--server-version STRING]
                           [--carla-ref 1.0|ue5-dev|ue58-dev|0.10.0]
+                          [--legacy-blueprints]
        mini-carla --fetch-carla-maps [TOWN...]
 
 A CARLA (LibCarla ue58-dev protocol) compatible traffic simulator without
@@ -56,7 +59,11 @@ given towns (all without names) and exits.
 --carla-ref (default $TYPESAFE_CARLA_CARLA_REF, else 1.0) picks the CARLA
 release whose behaviour is followed where they differ: where a signal's
 trigger box goes on a left-hand-traffic lane, and how the GNSS sensor
-projects a location (the handedness of y; 0.10.0's Mercator).";
+projects a location (the handedness of y; 0.10.0's Mercator), and the world
+snapshot's layout (1.0 and ue5-dev: lights and signs as actor records).
+
+The blueprint library is CARLA 1.0's vehicles and pedestrians, with the
+boxes CARLA reports; --legacy-blueprints adds the CARLA 0.9.x names.";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
@@ -73,6 +80,7 @@ fn parse_args() -> Result<Args, String> {
         dump_map: None,
         server_version: None,
         carla_ref: None,
+        legacy_blueprints: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -103,6 +111,7 @@ fn parse_args() -> Result<Args, String> {
             "--dump-map" => a.dump_map = Some(PathBuf::from(val("--dump-map")?)),
             "--server-version" => a.server_version = Some(val("--server-version")?),
             "--carla-ref" => a.carla_ref = Some(val("--carla-ref")?),
+            "--legacy-blueprints" => a.legacy_blueprints = true,
             "--help" | "-h" => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -174,6 +183,7 @@ fn main() {
             std::process::exit(1);
         });
     let streams = Arc::new(stream::Streams::default());
+    blueprints::set_legacy(args.legacy_blueprints);
     let mut w = world::World::new(
         streams.clone(),
         stream_port,
