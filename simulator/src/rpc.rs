@@ -360,6 +360,7 @@ fn op_door(w: &mut World, id: ActorId, a: &[Value], open: bool) -> Result<(), St
     } else {
         v.open_doors &= !mask
     }
+    w.record(|r, _| r.door(id, door as u8, open));
     Ok(())
 }
 
@@ -697,7 +698,7 @@ fn physics_control_value(
 
 /// A coarse rig: a vehicle's root and wheels, a walker's main bones (no
 /// animation), relative to the actor.
-fn bones(a: &Actor) -> Vec<(&'static str, Transform)> {
+pub(crate) fn bones(a: &Actor) -> Vec<(&'static str, Transform)> {
     let at = |x: f32, y: f32, z: f32, yaw: f32| Transform::at(Vec3::new(x, y, z), yaw);
     match &a.kind {
         Kind::Vehicle(v) => {
@@ -818,6 +819,8 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
         "get_weather_parameters" => ok(w.weather.to_value()),
         "set_weather_parameters" => {
             w.weather = Weather::from_value(arg(args, 0)?)?;
+            let weather = w.weather.clone();
+            w.record(|r, _| r.weather(&weather));
             void()
         }
         "is_weather_enabled" => ok(true),
@@ -1193,13 +1196,41 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
             }
         }
         // -- recorder ------------------------------------------------------------
-        "start_recorder"
-        | "show_recorder_file_info"
-        | "show_recorder_collisions"
-        | "show_recorder_actors_blocked"
-        | "replay_file" => fail("the recorder is not supported by mini-carla"),
-        "stop_recorder"
-        | "stop_replayer"
+        "start_recorder" => {
+            let name = as_str(arg(args, 0)?)?;
+            let additional_data = args.get(1).map(as_bool).transpose()?.unwrap_or(false);
+            ok(w.start_recorder(&name, additional_data))
+        }
+        "stop_recorder" => {
+            w.recorder = None;
+            void()
+        }
+        "show_recorder_file_info" => {
+            let path = recorder_path(w, arg(args, 0)?)?;
+            let show_all = args.get(1).map(as_bool).transpose()?.unwrap_or(false);
+            ok(crate::recorder::query_info(&path, show_all))
+        }
+        "show_recorder_collisions" => {
+            let path = recorder_path(w, arg(args, 0)?)?;
+            let category = |k: usize| -> Result<u8, String> { Ok(as_i64(arg(args, k)?)? as u8) };
+            ok(crate::recorder::query_collisions(
+                &path,
+                category(1)?,
+                category(2)?,
+            ))
+        }
+        "show_recorder_actors_blocked" => {
+            let path = recorder_path(w, arg(args, 0)?)?;
+            let min_time = as_f64(arg(args, 1)?)?;
+            let min_distance = as_f64(arg(args, 2)?)?;
+            ok(crate::recorder::query_blocked(
+                &path,
+                min_time,
+                min_distance,
+            ))
+        }
+        "replay_file" => fail("the replayer is not supported by mini-carla"),
+        "stop_replayer"
         | "set_replayer_time_factor"
         | "set_replayer_ignore_hero"
         | "set_replayer_ignore_spectator" => void(),
@@ -1207,6 +1238,14 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
             "rpc::rpc_error: function '{method}' is not supported by mini-carla"
         )),
     }
+}
+
+/// The file a recorder query names (`GetRecorderFilename`).
+fn recorder_path(w: &World, name: &Value) -> Result<std::path::PathBuf, String> {
+    Ok(crate::recorder::recorder_path(
+        &w.recorder_dir,
+        &as_str(name)?,
+    ))
 }
 
 /// Where a ray (unit direction) first meets the road surface within `dist`.

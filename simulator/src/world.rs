@@ -304,6 +304,10 @@ pub struct World {
     pub publish_tf: bool,
     /// What `version` answers (LibCarla warns unless it equals its own).
     pub server_version: String,
+    /// The recording `start_recorder` began, if one is going on.
+    pub recorder: Option<crate::recorder::Recorder>,
+    /// Where a recording named without a directory goes (CARLA's `Saved`).
+    pub recorder_dir: PathBuf,
 }
 
 fn rng_next(state: &mut u64) -> u64 {
@@ -725,6 +729,8 @@ impl World {
             rng: seed.max(1),
             publish_tf: false,
             server_version: crate::rpc::SERVER_VERSION.to_string(),
+            recorder: None,
+            recorder_dir: std::env::current_dir().unwrap_or_default(),
         }
     }
 
@@ -732,6 +738,59 @@ impl World {
     /// world lock is released.
     pub fn take_outbox(&mut self) -> Vec<(u32, Message)> {
         std::mem::take(&mut self.outbox)
+    }
+
+    // --- recorder -----------------------------------------------------------
+
+    /// `start_recorder`: records to `name` (in `recorder_dir` unless it has a
+    /// directory), ending any recording going on. The file's path, or ""
+    /// when it cannot be written (as CARLA answers).
+    pub fn start_recorder(&mut self, name: &str, additional_data: bool) -> String {
+        self.recorder = None;
+        let path = crate::recorder::recorder_path(&self.recorder_dir, name);
+        // The episode's map name: CARLA's `UCarlaEpisode::MapName`, no folder.
+        let map = self
+            .map_name
+            .rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        match crate::recorder::Recorder::start(path, &map, additional_data, self) {
+            Ok(r) => {
+                let path = r.path.display().to_string();
+                self.recorder = Some(r);
+                path
+            }
+            Err(_) => String::new(),
+        }
+    }
+
+    /// Hands the recording, if any, what happened.
+    pub fn record(&mut self, f: impl FnOnce(&mut crate::recorder::Recorder, &World)) {
+        if let Some(mut r) = self.recorder.take() {
+            f(&mut r, self);
+            self.recorder = Some(r);
+        }
+    }
+
+    /// A traffic light's or stop sign's trigger box (the last, as CARLA's
+    /// `Triggers.Top()`).
+    pub fn trigger_box(&self, id: ActorId) -> Option<&Approach> {
+        match &self.actors.get(&id)?.kind {
+            Kind::TrafficLight(_) => self
+                .light_boxes
+                .iter()
+                .rev()
+                .find(|(light, _, _)| *light == id)
+                .map(|(_, _, b)| b),
+            Kind::TrafficSign(signal) => self
+                .stop_boxes
+                .iter()
+                .rev()
+                .find(|(s, _)| s == signal)
+                .map(|(_, b)| b),
+            _ => None,
+        }
     }
 
     // --- maps ---------------------------------------------------------------
@@ -893,6 +952,8 @@ impl World {
     pub fn load_map(&mut self, name: &str, reset_settings: bool) -> Result<(), String> {
         let (map_name, xml) = self.resolve_map(name)?;
         let map = OpenDrive::parse(&xml)?;
+        // The recorder goes with the episode it records.
+        self.recorder = None;
         for stream in self.actors.values().filter_map(|a| a.stream) {
             self.streams.close(stream);
         }
@@ -1219,6 +1280,12 @@ impl World {
         }
         let id = actor.id;
         self.actors.insert(id, actor);
+        self.record(|r, w| {
+            r.add_actor(w, &w.actors[&id], tf);
+            if parent != 0 {
+                r.attach(id, parent);
+            }
+        });
         Ok(id)
     }
 
@@ -1227,6 +1294,7 @@ impl World {
             Some(a) if !a.is_static() && !matches!(a.kind, Kind::Spectator) => {}
             _ => return false,
         }
+        self.record(|r, _| r.del_actor(id));
         if let Some(stream) = self.actors.remove(&id).and_then(|a| a.stream) {
             self.streams.close(stream);
         }
@@ -1389,6 +1457,11 @@ impl World {
         self.update_vehicle_context();
         self.collisions();
         self.run_sensors(dtf);
+        self.record(|r, w| {
+            if let Err(e) = r.frame(w, dt) {
+                eprintln!("mini-carla: recorder: {}: {e}", r.path.display());
+            }
+        });
         let snapshot = self.snapshot(dt);
         self.outbox.push((EPISODE_STREAM, snapshot));
         self.map_changed = false;
@@ -1595,6 +1668,9 @@ impl World {
             })
             .map(|s| s.id)
             .collect();
+        if !sensors.is_empty() {
+            self.record(|r, w| r.collision(w, self_id, other));
+        }
         for sid in sensors {
             let data = Value::Array(vec![
                 self.actor_value(&self.actors[&self_id]),

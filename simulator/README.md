@@ -23,7 +23,8 @@ vehicle model reduced to one axis ([Vehicle dynamics](#vehicle-dynamics)).
 | Traffic lights | From the map's signals (`1000001`), grouped per junction, cycling green → yellow → all-red; set state/times, freeze, reset, group queries; a vehicle reports the light whose trigger box its bounding box overlaps (`is_at_traffic_light`). The box is CARLA's (`UTrafficLightComponent::InitializeSign`): 3 m long, half the lane wide, centred 3 m of reference-line `s` before the signal (before the end of the lane into the junction for a signal in it), held within the lane. On a left-hand-traffic road, CARLA 1.0 and ue5-dev step by the lane's sign, which puts the box at the stop line, and ue58-dev steps against travel: `--carla-ref` (default `$TYPESAFE_CARLA_CARLA_REF`, else `1.0`) picks which |
 | Stop signs | From the map's signals (`206`), with CARLA's box (the traffic light's): a vehicle that enters it reads a red light (not at a traffic light) for 2 s, then green, so the Traffic Manager stops and goes on |
 | Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle`, `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side). GNSS reads the map's `<geoReference>` and `<offset>` as LibCarla does (`GeoReferenceParser`, `geom::GeoProjection`): `tmerc` (with `+k`, `+x_0`, `+y_0`; not `+k_0`), `utm`, `merc` and `lcc` on the ellipsoid given, matching the client's `Map.transform_to_geolocation`. The refs differ, and `--carla-ref` picks which: ue58-dev and 1.0 negate CARLA's y into the northing, ue5-dev does not (its latitudes grow southwards), 1.0 negates it again before a UTM offset, and 0.10.0 adds metres to `+lat_0` / `+lon_0` on a scaled Mercator |
-| Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures — is refused at spawn time with an error. Also the recorder/replayer |
+| Recorder | `start_recorder` writes CARLA 1.0's recorder files, and `show_recorder_file_info`, `show_recorder_collisions` and `show_recorder_actors_blocked` read them (and CARLA's) back as CARLA's text ([Recorder](#recorder)) |
+| Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures — is refused at spawn time with an error. Also the replayer (`replay_file`) |
 
 ## Vehicle dynamics
 
@@ -168,6 +169,36 @@ uv run typesafe-codon run examples/traffic.py
 (With an installed wheel, `TYPESAFE_CARLA_CARLA_REF=ue58-dev` selects the
 matching native library.)
 
+## Recorder
+
+`client.start_recorder(name, additional_data)` records the episode to a file
+in CARLA 1.0's format (`ACarlaRecorder`): the same header, packets and
+records, byte for byte in layout, and in CARLA's units (centimetres,
+`FQuat::Euler` rotations). A name without a directory goes in
+`--recorder-dir` (default: the working directory), as CARLA puts it in its
+`Saved` folder. A frame is written at the end of each tick, as CARLA writes
+it after the world ticked.
+
+Each frame holds what CARLA's does: actors created (every actor there is
+when the recording starts, with their blueprint attributes), destroyed and
+attached; the collisions a `sensor.other.collision` reports; door changes;
+the positions of vehicles, walkers, walker controllers and the spectator;
+traffic light states; vehicle controls, lights and wheels; walker speeds;
+bike speeds; the weather (when the recording starts and when set). With
+`additional_data`, also velocities, bounding boxes, trigger boxes, traffic
+light times, the platform time and walker bones. Left out: scene lights
+(mini-carla has none) and the vehicles' physics control, whose record is a
+raw memory dump of LibCarla structs. Tyres report no rotation, as
+`get_wheel_pitch_angle` does.
+
+The three `show_recorder_*` queries are CARLA's (`CarlaRecorderQuery`),
+text included: run on the same file, CARLA 1.0 and mini-carla answer the
+same, byte for byte, except that mini-carla does not print the physics
+control records in a CARLA file (`show_all`). CARLA's quirks are kept so
+the text matches: a frame's duration is the next frame's (the last one's is
+-1), `show_recorder_collisions` forgets the last actor created when one is
+destroyed, and a file ending in a frame's end prints its blank line twice.
+
 ## How it is put together
 
 - `src/rpc.rs` — rpclib's msgpack-rpc framing and every RPC function LibCarla's
@@ -182,6 +213,7 @@ matching native library.)
 - `src/odr.rs` — adapter over `xodr` (lane lookup, heights, signals, spawn
   points); `src/gridmap.rs` generates GridTown.
 - `src/blueprints.rs` — the blueprint library.
+- `src/recorder.rs` — CARLA's recorder files and their queries.
 
 ```sh
 cargo test
@@ -192,7 +224,8 @@ cargo test
 Against typesafe_carla's own server test suite (`tests/test_integration.py`,
 written for a real CARLA server), built for `ue58-dev`: 14 of 25 programs
 pass unchanged. Of the others, 10 stop at the first camera/LiDAR spawn or
-recorder call (by design), and `test_optional_none` walks `get_left_lane()`
+recorder call (by design; counted before mini-carla had a recorder, and the
+replayer is still refused), and `test_optional_none` walks `get_left_lane()`
 from the first waypoint that has one, which on a two-way single-lane road
 alternates between lanes 1 and -1 forever (LibCarla's `Map::GetLeft`); it
 relies on a CARLA town's road order.

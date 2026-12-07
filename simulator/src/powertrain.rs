@@ -110,6 +110,11 @@ fn floats(v: &Json, k: &str) -> Vec<f32> {
 }
 
 impl Powertrain {
+    /// The engine's top speed (rpm).
+    pub fn max_rpm(&self) -> f32 {
+        self.max_rpm
+    }
+
     /// From one vehicle's entry of `data/carla-1.0-blueprints.json`.
     pub fn from_json(v: &Json) -> Option<Powertrain> {
         let wheels = v.get("wheels")?.as_array()?;
