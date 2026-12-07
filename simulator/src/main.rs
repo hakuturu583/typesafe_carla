@@ -11,6 +11,7 @@ mod gridmap;
 mod msg;
 mod odr;
 mod powertrain;
+mod recorder;
 mod rpc;
 mod stream;
 mod world;
@@ -35,6 +36,7 @@ struct Args {
     server_version: Option<String>,
     carla_ref: Option<String>,
     legacy_blueprints: bool,
+    recorder_dir: Option<PathBuf>,
 }
 
 const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
@@ -42,7 +44,7 @@ const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTo
                           [--fixed-delta SECONDS] [--seed N] [--verbose]
                           [--dump-map FILE.xodr] [--server-version STRING]
                           [--carla-ref 1.0|ue5-dev|ue58-dev|0.10.0]
-                          [--legacy-blueprints]
+                          [--legacy-blueprints] [--recorder-dir DIR]
        mini-carla --fetch-carla-maps [TOWN...]
 
 A CARLA (LibCarla ue58-dev protocol) compatible traffic simulator without
@@ -63,7 +65,10 @@ projects a location (the handedness of y; 0.10.0's Mercator), and the world
 snapshot's layout (1.0 and ue5-dev: lights and signs as actor records).
 
 The blueprint library is CARLA 1.0's vehicles and pedestrians, with the
-boxes CARLA reports; --legacy-blueprints adds the CARLA 0.9.x names.";
+boxes CARLA reports; --legacy-blueprints adds the CARLA 0.9.x names.
+client.start_recorder() writes CARLA's recorder files (into --recorder-dir,
+default the working directory, for a name without a directory), which
+show_recorder_file_info/_collisions/_actors_blocked read; no replayer.";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
@@ -81,6 +86,7 @@ fn parse_args() -> Result<Args, String> {
         server_version: None,
         carla_ref: None,
         legacy_blueprints: false,
+        recorder_dir: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -112,6 +118,7 @@ fn parse_args() -> Result<Args, String> {
             "--server-version" => a.server_version = Some(val("--server-version")?),
             "--carla-ref" => a.carla_ref = Some(val("--carla-ref")?),
             "--legacy-blueprints" => a.legacy_blueprints = true,
+            "--recorder-dir" => a.recorder_dir = Some(PathBuf::from(val("--recorder-dir")?)),
             "--help" | "-h" => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -194,6 +201,9 @@ fn main() {
     packs_dirs.extend(content::split_dirs(
         &std::env::var(content::PACKS_ENV).unwrap_or_default(),
     ));
+    if let Some(dir) = &args.recorder_dir {
+        w.recorder_dir = dir.clone();
+    }
     w.packs = content::scan(&packs_dirs);
     for p in &mut w.packs {
         p.mounted = true;
