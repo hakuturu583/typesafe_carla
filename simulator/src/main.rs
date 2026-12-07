@@ -37,6 +37,7 @@ struct Args {
     carla_ref: Option<String>,
     legacy_blueprints: bool,
     recorder_dir: Option<PathBuf>,
+    rendering_sensors: Option<String>,
 }
 
 const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTown|NAME|FILE.xodr]
@@ -45,6 +46,7 @@ const USAGE: &str = "usage: mini-carla [--host HOST] [--port 2000] [--map GridTo
                           [--dump-map FILE.xodr] [--server-version STRING]
                           [--carla-ref 1.0|ue5-dev|ue58-dev|0.10.0]
                           [--legacy-blueprints] [--recorder-dir DIR]
+                          [--rendering-sensors error|warn]
        mini-carla --fetch-carla-maps [TOWN...]
 
 A CARLA (LibCarla ue58-dev protocol) compatible traffic simulator without
@@ -68,7 +70,11 @@ The blueprint library is CARLA 1.0's vehicles and pedestrians, with the
 boxes CARLA reports; --legacy-blueprints adds the CARLA 0.9.x names.
 client.start_recorder() writes CARLA's recorder files (into --recorder-dir,
 default the working directory, for a name without a directory), which
-show_recorder_file_info/_collisions/_actors_blocked read; no replayer.";
+show_recorder_file_info/_collisions/_actors_blocked read; no replayer.
+
+Cameras, LiDARs and radars need a renderer. --rendering-sensors (default
+$MINI_CARLA_RENDERING_SENSORS, else error) picks what spawning one does:
+error fails the spawn, warn spawns it with a warning and it sends no data.";
 
 fn parse_args() -> Result<Args, String> {
     let mut a = Args {
@@ -87,6 +93,7 @@ fn parse_args() -> Result<Args, String> {
         carla_ref: None,
         legacy_blueprints: false,
         recorder_dir: None,
+        rendering_sensors: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(k) = it.next() {
@@ -119,6 +126,7 @@ fn parse_args() -> Result<Args, String> {
             "--carla-ref" => a.carla_ref = Some(val("--carla-ref")?),
             "--legacy-blueprints" => a.legacy_blueprints = true,
             "--recorder-dir" => a.recorder_dir = Some(PathBuf::from(val("--recorder-dir")?)),
+            "--rendering-sensors" => a.rendering_sensors = Some(val("--rendering-sensors")?),
             "--help" | "-h" => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -203,6 +211,17 @@ fn main() {
     ));
     if let Some(dir) = &args.recorder_dir {
         w.recorder_dir = dir.clone();
+    }
+    let rendering = args
+        .rendering_sensors
+        .clone()
+        .or_else(|| std::env::var("MINI_CARLA_RENDERING_SENSORS").ok())
+        .filter(|r| !r.is_empty());
+    if let Some(r) = rendering {
+        w.rendering_sensors = r.parse().unwrap_or_else(|e: String| {
+            eprintln!("{e}");
+            std::process::exit(2);
+        });
     }
     w.packs = content::scan(&packs_dirs);
     for p in &mut w.packs {

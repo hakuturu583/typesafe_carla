@@ -24,7 +24,7 @@ vehicle model reduced to one axis ([Vehicle dynamics](#vehicle-dynamics)).
 | Stop signs | From the map's signals (`206`), with CARLA's box (the traffic light's): a vehicle that enters it reads a red light (not at a traffic light) for 2 s, then green, so the Traffic Manager stops and goes on |
 | Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle`, `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side). GNSS reads the map's `<geoReference>` and `<offset>` as LibCarla does (`GeoReferenceParser`, `geom::GeoProjection`): `tmerc` (with `+k`, `+x_0`, `+y_0`; not `+k_0`), `utm`, `merc` and `lcc` on the ellipsoid given, matching the client's `Map.transform_to_geolocation`. The refs differ, and `--carla-ref` picks which: ue58-dev and 1.0 negate CARLA's y into the northing, ue5-dev does not (its latitudes grow southwards), 1.0 negates it again before a UTM offset, and 0.10.0 adds metres to `+lat_0` / `+lon_0` on a scaled Mercator |
 | Recorder | `start_recorder` writes CARLA 1.0's recorder files, and `show_recorder_file_info`, `show_recorder_collisions` and `show_recorder_actors_blocked` read them (and CARLA's) back as CARLA's text ([Recorder](#recorder)) |
-| Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures — is refused at spawn time with an error. Also the replayer (`replay_file`) |
+| Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures. Spawning a camera, LiDAR or radar fails, or, with `--rendering-sensors warn` (`MINI_CARLA_RENDERING_SENSORS=warn`), gives a warning and a sensor that never sends data ([Rendering sensors](#rendering-sensors)). Also the replayer (`replay_file`) |
 
 ## Vehicle dynamics
 
@@ -168,6 +168,26 @@ uv run typesafe-codon run examples/traffic.py
 
 (With an installed wheel, `TYPESAFE_CARLA_CARLA_REF=ue58-dev` selects the
 matching native library.)
+
+## Rendering sensors
+
+mini-carla cannot produce images, point clouds or radar returns. What
+spawning a camera, LiDAR or radar does is set by `--rendering-sensors`
+(default `$MINI_CARLA_RENDERING_SENSORS`, else `error`):
+
+- `error`: the spawn fails, as before. A program that needs the data finds
+  out at once.
+- `warn`: the sensor is spawned, and mini-carla prints one warning per
+  blueprint. The sensor can be attached, listened to, stopped and destroyed,
+  but its callback is never called. A scenario that attaches a camera for
+  recording or for an agent it does not use then runs on.
+
+```sh
+MINI_CARLA_RENDERING_SENSORS=warn mini-carla --sync --fixed-delta 0.05
+```
+
+The Python launcher passes its environment on, so the variable works with
+`mini_carla.Simulator` too. G-buffers and textures are refused either way.
 
 ## Recorder
 

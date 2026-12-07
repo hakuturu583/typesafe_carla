@@ -308,6 +308,33 @@ pub struct World {
     pub recorder: Option<crate::recorder::Recorder>,
     /// Where a recording named without a directory goes (CARLA's `Saved`).
     pub recorder_dir: PathBuf,
+    /// What spawning a sensor that needs a renderer does.
+    pub rendering_sensors: RenderingSensors,
+    /// The rendering blueprints already warned about (one warning each).
+    warned_rendering: HashSet<String>,
+}
+
+/// What spawning a camera, LiDAR or radar does (`--rendering-sensors`,
+/// `$MINI_CARLA_RENDERING_SENSORS`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum RenderingSensors {
+    /// The spawn fails, as mini-carla cannot produce the sensor's data.
+    #[default]
+    Error,
+    /// The sensor is spawned with a warning and never sends anything, so a
+    /// scenario that attaches one runs on.
+    Warn,
+}
+
+impl std::str::FromStr for RenderingSensors {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        match s.to_ascii_lowercase().as_str() {
+            "error" => Ok(RenderingSensors::Error),
+            "warn" | "warning" => Ok(RenderingSensors::Warn),
+            _ => Err(format!("rendering sensors: '{s}' is not 'error' or 'warn'")),
+        }
+    }
 }
 
 fn rng_next(state: &mut u64) -> u64 {
@@ -731,6 +758,8 @@ impl World {
             server_version: crate::rpc::SERVER_VERSION.to_string(),
             recorder: None,
             recorder_dir: std::env::current_dir().unwrap_or_default(),
+            rendering_sensors: RenderingSensors::default(),
+            warned_rendering: HashSet::new(),
         }
     }
 
@@ -1205,12 +1234,31 @@ impl World {
             return Err(format!("parent actor {parent} not found"));
         }
         let kind = match bp.kind {
-            BpKind::Rendering => {
+            BpKind::Rendering if self.rendering_sensors == RenderingSensors::Error => {
                 return Err(format!(
                     "'{}' needs a rendering pipeline, which mini-carla does not have \
-                     (supported sensors: collision, obstacle, gnss, imu, lane_invasion)",
+                     (supported sensors: collision, obstacle, gnss, imu, lane_invasion; \
+                     --rendering-sensors warn or MINI_CARLA_RENDERING_SENSORS=warn \
+                     spawns it without data)",
                     desc.id
                 ))
+            }
+            BpKind::Rendering => {
+                if self.warned_rendering.insert(desc.id.clone()) {
+                    eprintln!(
+                        "mini-carla: warning: '{}' needs a rendering pipeline; \
+                         it is spawned but sends no data",
+                        desc.id
+                    );
+                }
+                Kind::Sensor(SensorModel {
+                    kind: BpKind::Rendering,
+                    tick: 0.0,
+                    since_last: f32::INFINITY,
+                    distance: 0.0,
+                    hit_radius: 0.0,
+                    only_dynamics: false,
+                })
             }
             BpKind::Vehicle => Kind::Vehicle(Box::new(VehicleModel::new(&bp))),
             BpKind::Walker => Kind::Walker(WalkerModel {
@@ -1255,7 +1303,9 @@ impl World {
             }
             _ => {}
         }
-        if bp.kind.sensor_type().is_some() {
+        // A rendering sensor gets a stream too, so that `listen` works; nothing
+        // is ever sent on it.
+        if bp.kind.sensor_type().is_some() || bp.kind == BpKind::Rendering {
             let stream = 1000 + actor.id;
             actor.stream = Some(stream);
             if bp.kind.is_measurement() {
@@ -2120,6 +2170,43 @@ mod tests {
             .unwrap_err()
             .contains("rendering"));
         assert!(w.spawn(desc("sensor.lidar.ray_cast"), sp, 0).is_err());
+    }
+
+    #[test]
+    fn rendering_sensors_spawn_silently_when_warned() {
+        let mut w = world();
+        w.rendering_sensors = RenderingSensors::Warn;
+        let sp = w.spawn_points[0];
+        let car = w.spawn(desc("vehicle.ue4.audi.tt"), sp, 0).unwrap();
+        let mut ids = vec![];
+        for bp in [
+            "sensor.camera.rgb",
+            "sensor.lidar.ray_cast",
+            "sensor.other.radar",
+        ] {
+            let id = w.spawn(desc(bp), Transform::default(), car).unwrap();
+            let stream = w.actors[&id].stream.expect("a stream to listen on");
+            w.streams.open_replayed(stream);
+            ids.push(id);
+        }
+        w.take_outbox();
+        for _ in 0..10 {
+            w.tick();
+        }
+        let streams: Vec<u32> = ids.iter().map(|i| w.actors[i].stream.unwrap()).collect();
+        assert!(w.take_outbox().iter().all(|(s, _)| !streams.contains(s)));
+        for id in ids {
+            assert!(w.destroy(id));
+        }
+        assert_eq!(
+            "WARN".parse::<RenderingSensors>(),
+            Ok(RenderingSensors::Warn)
+        );
+        assert_eq!(
+            "error".parse::<RenderingSensors>(),
+            Ok(RenderingSensors::Error)
+        );
+        assert!("maybe".parse::<RenderingSensors>().is_err());
     }
 
     #[test]
