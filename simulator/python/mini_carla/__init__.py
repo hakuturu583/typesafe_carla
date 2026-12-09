@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import IO, Optional, Sequence, Union
 
-__version__ = "0.15.0"
+__version__ = "0.15.1"
 __all__ = ["Simulator", "SimulatorError", "find_binary", "build", "launch", "fetch_carla_maps", "__version__"]
 
 BINARY = "mini-carla"
