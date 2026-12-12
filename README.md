@@ -79,6 +79,8 @@ Notes on issue #22 (map, waypoint, landmark and traffic light gaps):
   LibCarla how it handles y and negates it around the call where it mirrors.
   A LibCarla patch cannot do it, as CARLA 0.10.0 has no `GeoProjection.cpp`
   ([cmake/carla-patches/README.md](cmake/carla-patches/README.md)).
+  Readings a ue5-dev server computes itself (e.g. the GNSS sensor's) may still
+  be mirrored, so they can disagree with the client's `transform_to_geolocation`.
 - `get_geoprojection()` returns a `GeoProjection`, a Union of the four
   projection classes; tell them apart with `isinstance`. Projection arguments
   are checked at compile time (a Union parameter would accept anything).

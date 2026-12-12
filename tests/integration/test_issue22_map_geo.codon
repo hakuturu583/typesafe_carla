@@ -28,8 +28,10 @@ assert far != origin and (abs(far.altitude - 2.0) < 1e-3 or
 # ue5-dev's GeoProjection mirrored latitudes north-south).
 north = m.transform_to_geolocation(carla.Location(0.0, -100.0, 0.0))
 east = m.transform_to_geolocation(carla.Location(100.0, 0.0, 0.0))
-assert north.latitude > origin.latitude and abs(north.longitude - origin.longitude) < 1e-6, north
-assert east.longitude > origin.longitude and abs(east.latitude - origin.latitude) < 1e-5, east
+# Off the projection's central meridian grid north is not true north
+# (meridian convergence: ~1e-5 to 1e-4 degrees over 100 m), hence 1e-3.
+assert north.latitude > origin.latitude and abs(north.longitude - origin.longitude) < 1e-3, north
+assert east.longitude > origin.longitude and abs(east.latitude - origin.latitude) < 1e-3, east
 has_projections = True
 try:
     proj = m.get_geoprojection()

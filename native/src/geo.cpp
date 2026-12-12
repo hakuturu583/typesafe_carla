@@ -122,45 +122,51 @@ cg::Location swap_handedness(cg::Location location) {
   return location;
 }
 
-bool is_utm_with_offset(const cg::GeoProjection &projection) {
-  return visit(
-      [](const auto &params) {
-        if constexpr (std::is_same_v<std::decay_t<decltype(params)>,
-                                     cg::UniversalTransverseMercatorParams>) {
-          return static_cast<bool>(params.offset);
-        } else {
-          return false;
-        }
-      },
-      projection.params);
-}
-
 // Whether LibCarla's projection takes y as the northing (latitude grows with
-// +y): the opposite of CARLA's left-handed locations.
-bool takes_y_as_northing(const cg::GeoProjection &probe) {
-  const double origin = probe.TransformToGeoLocation(cg::Location(0.0f, 0.0f, 0.0f)).latitude;
-  const double minus_y = probe.TransformToGeoLocation(cg::Location(0.0f, -100.0f, 0.0f)).latitude;
+// +y): the opposite of CARLA's left-handed locations. Probed at (x, 0) and
+// (x, -100).
+bool takes_y_as_northing(const cg::GeoProjection &probe, float x) {
+  const double origin = probe.TransformToGeoLocation(cg::Location(x, 0.0f, 0.0f)).latitude;
+  const double minus_y = probe.TransformToGeoLocation(cg::Location(x, -100.0f, 0.0f)).latitude;
   return !(minus_y > origin);
 }
 
 // Whether LibCarla mirrors `projection` north-south, asked of a fixed
-// projection that takes the same path in GeoProjection.cpp: every projection
-// but UTM with an offset goes through the dispatchers alone (a transverse
-// Mercator stands for them), UTM with an offset also through OffsetTransform.
+// projection of the same kind (UTM with and without an offset apart, as they
+// take different paths in GeoProjection.cpp), so a LibCarla that fixes the
+// kinds one at a time is still right. Not cached: it is two projections, and
+// the mock's handling of y can change at run time (tsc_mock_set_geo_handedness).
 bool libcarla_mirrors(const cg::GeoProjection &projection) {
   static const cg::Ellipsoid wgs84(6378137.0, 298.257223563);
-  if (!is_utm_with_offset(projection)) {
-    static const cg::GeoProjection tm =
-        cg::GeoProjection::Make(cg::TransverseMercatorParams(0.0, 0.0, 1.0, 0.0, 0.0, wgs84));
-    return takes_y_as_northing(tm);
-  }
+  static const cg::GeoProjection tm =
+      cg::GeoProjection::Make(cg::TransverseMercatorParams(0.0, 0.0, 1.0, 0.0, 0.0, wgs84));
+  static const cg::GeoProjection utm =
+      cg::GeoProjection::Make(cg::UniversalTransverseMercatorParams(31, true, wgs84));
   static const cg::GeoProjection utm_with_offset = [] {
     cg::OffsetTransform offset;
     offset.offset_x = 500000.0;
     offset.offset_y = 4000000.0;
     return cg::GeoProjection::Make(cg::UniversalTransverseMercatorParams(31, true, wgs84, offset));
   }();
-  return takes_y_as_northing(utm_with_offset);
+  static const cg::GeoProjection web_mercator = cg::GeoProjection::Make(cg::WebMercatorParams(wgs84));
+  static const cg::GeoProjection lambert = cg::GeoProjection::Make(
+      cg::LambertConformalConicParams(45.0, 40.0, 50.0, 0.0, 0.0, 0.0, wgs84));
+  return visit(
+      [](const auto &params) {
+        using T = std::decay_t<decltype(params)>;
+        if constexpr (std::is_same_v<T, cg::TransverseMercatorParams>) {
+          return takes_y_as_northing(tm, 0.0f);
+        } else if constexpr (std::is_same_v<T, cg::UniversalTransverseMercatorParams>) {
+          // Without an offset, x is the easting: probe on the central meridian.
+          return params.offset ? takes_y_as_northing(utm_with_offset, 0.0f)
+                               : takes_y_as_northing(utm, 500000.0f);
+        } else if constexpr (std::is_same_v<T, cg::WebMercatorParams>) {
+          return takes_y_as_northing(web_mercator, 0.0f);
+        } else {
+          return takes_y_as_northing(lambert, 0.0f);
+        }
+      },
+      projection.params);
 }
 #else
 [[noreturn]] void no_projections(const char *what) {
