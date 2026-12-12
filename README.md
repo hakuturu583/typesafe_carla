@@ -64,11 +64,23 @@ Notes on issue #22 (map, waypoint, landmark and traffic light gaps):
   uses the geo-reference's Mercator approximation (`GeoLocation::Transform`),
   and `get_geoprojection`, `geolocation_to_transform` and an explicit
   projection argument raise `CarlaError`. Newer LibCarla (ue5-dev) projects
-  with the map's `GeoProjection`, which treats y differently: away from the
-  origin the two give different latitudes. The official `carla` 0.10.0 wheel
-  on PyPI already has the newer code, so against a 0.10.0 server it can
-  disagree with typesafe_carla built from the 0.10.0 tag (the compatibility
-  test compares only the origin).
+  with the map's `GeoProjection`: away from the origin the two give slightly
+  different latitudes (a Mercator approximation against the map's own
+  projection). The official `carla` 0.10.0 wheel on PyPI already has the
+  newer code, so against a 0.10.0 server it can disagree with typesafe_carla
+  built from the 0.10.0 tag (the compatibility test compares only the origin).
+- **North is CARLA's −y with every LibCarla.** Locations are left-handed (the
+  OpenDRIVE y negated), so latitude grows towards −y and longitude towards
+  +x. ue5-dev's `GeoProjection` takes y as the northing, which mirrors
+  latitudes north-south about the origin (carla-simulator/carla#10128 fixed
+  it in ue58-dev and 1.0), and 1.0's negates y twice for a UTM projection
+  with an `<offset>` (#10382, ue58-dev only). `transform_to_geolocation` and
+  `geolocation_to_transform` undo both: `native/src/geo.cpp` asks the linked
+  LibCarla how it handles y and negates it around the call where it mirrors.
+  A LibCarla patch cannot do it, as CARLA 0.10.0 has no `GeoProjection.cpp`
+  ([cmake/carla-patches/README.md](cmake/carla-patches/README.md)).
+  Readings a ue5-dev server computes itself (e.g. the GNSS sensor's) may still
+  be mirrored, so they can disagree with the client's `transform_to_geolocation`.
 - `get_geoprojection()` returns a `GeoProjection`, a Union of the four
   projection classes; tell them apart with `isinstance`. Projection arguments
   are checked at compile time (a Union parameter would accept anything).

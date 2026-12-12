@@ -105,6 +105,8 @@ std::atomic<uint32_t> g_delivery_delay_ms{0};
 // Issue #122: how long the calls that wait for the server take
 // (tsc_mock_set_call_delay_ms); slept outside every lock.
 std::atomic<uint32_t> g_call_delay_ms{0};
+// tsc_mock_set_geo_handedness: 0 ue5-dev, 1 CARLA 1.0, 2 ue58-dev.
+std::atomic<uint32_t> g_geo_handedness{0};
 
 void CallDelay() {
   const uint32_t delay = g_call_delay_ms;
@@ -3026,9 +3028,47 @@ constexpr double kDegrees = 180.0 / 3.14159265358979323846;
 
 }  // namespace
 
-GeoLocation GeoProjection::TransformToGeoLocation(const Location &location) const {
+Location OffsetTransform::ApplyTransformation(const Location &location) const {
+  const double tx = location.x + offset_x;
+  const double ty = -location.y + offset_y;
+  return Location(static_cast<float>(tx * offset_cos_h - ty * offset_sin_h),
+                  static_cast<float>(tx * offset_sin_h + ty * offset_cos_h),
+                  static_cast<float>(location.z + offset_z));
+}
+
+Location OffsetTransform::ApplyInverseTransformation(const Location &location) const {
+  const double tx = location.x * offset_cos_h + location.y * offset_sin_h;
+  const double ty = -location.x * offset_sin_h + location.y * offset_cos_h;
+  return Location(static_cast<float>(tx - offset_x), static_cast<float>(offset_y - ty),
+                  static_cast<float>(location.z - offset_z));
+}
+
+namespace {
+
+// y handling of LibCarla's GeoProjection.cpp, by ref (tsc_mock_set_geo_handedness):
+// ue5-dev projects y as given; 1.0 and ue58-dev negate it in the dispatchers
+// (carla-simulator/carla#10128); ue58-dev negates it back before a UTM
+// projection's offset (#10382), which negates it itself.
+Location SwapHandedness(Location location) {
+  location.y = -location.y;
+  return location;
+}
+bool DispatcherSwaps() { return client::mock::g_geo_handedness != 0; }
+bool OffsetSwaps() { return client::mock::g_geo_handedness == 2; }
+const OffsetTransform *UtmOffset(const ProjectionParams &params) {
+  const auto *utm = std::get_if<UniversalTransverseMercatorParams>(&params);
+  return utm != nullptr && utm->offset ? &*utm->offset : nullptr;
+}
+
+}  // namespace
+
+GeoLocation GeoProjection::TransformToGeoLocation(const Location &location_in) const {
   const Origin o = OriginOf(params);
-  // Like ue5-dev's projections: y is northing as given, the altitude is z.
+  Location location = DispatcherSwaps() ? SwapHandedness(location_in) : location_in;
+  if (const OffsetTransform *offset = UtmOffset(params)) {
+    location = offset->ApplyTransformation(OffsetSwaps() ? SwapHandedness(location) : location);
+  }
+  // The projections themselves: y is the northing, the altitude is z.
   const double east = location.x - o.x_0;
   const double north = location.y - o.y_0;
   return GeoLocation(o.lat_0 + north / o.a * kDegrees,
@@ -3041,8 +3081,13 @@ Location GeoProjection::GeoLocationToTransform(const GeoLocation &geolocation) c
   const double north = (geolocation.latitude - o.lat_0) / kDegrees * o.a;
   const double east =
       (geolocation.longitude - o.lon_0) / kDegrees * o.a * std::cos(o.lat_0 / kDegrees);
-  return Location(static_cast<float>(east + o.x_0), static_cast<float>(north + o.y_0),
+  Location result(static_cast<float>(east + o.x_0), static_cast<float>(north + o.y_0),
                   static_cast<float>(geolocation.altitude));
+  if (const OffsetTransform *offset = UtmOffset(params)) {
+    result = offset->ApplyInverseTransformation(result);
+    if (OffsetSwaps()) result = SwapHandedness(result);
+  }
+  return DispatcherSwaps() ? SwapHandedness(result) : result;
 }
 
 }  // namespace geom
@@ -3058,6 +3103,9 @@ extern "C" void tsc_mock_set_delivery_delay_ms(uint32_t milliseconds) {
 }
 extern "C" void tsc_mock_set_call_delay_ms(uint32_t milliseconds) {
   carla::client::mock::g_call_delay_ms = milliseconds;
+}
+extern "C" void tsc_mock_set_geo_handedness(uint32_t libcarla) {
+  carla::client::mock::g_geo_handedness = libcarla;
 }
 extern "C" size_t tsc_mock_gbuffer_subscriptions(void) {
   return carla::client::g_gbuffer_subscriptions;
