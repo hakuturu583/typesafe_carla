@@ -38,6 +38,7 @@ static int g_failures = 0;
 extern size_t tsc_mock_last_worker_threads(void) __attribute__((weak));
 extern uint16_t tsc_mock_last_map_layers(void) __attribute__((weak));
 extern void tsc_mock_set_delivery_delay_ms(uint32_t) __attribute__((weak));
+extern void tsc_mock_set_geo_handedness(uint32_t) __attribute__((weak));
 
 static const char *kHost = "localhost";
 
@@ -1192,6 +1193,67 @@ static void test_mock_milestone4(void) {
 
 /* Issue #22: geo-reference, XODR waypoints, landmark handles, lane markings,
  * traffic light geometry. */
+/* Latitude grows towards CARLA's -y, both ways, whichever way the LibCarla
+ * handles y (autowarefoundation/autoware_carla_scenario#3421: ue5-dev's
+ * GeoProjection mirrored latitudes north-south). */
+static double abs_d(double v) { return v < 0.0 ? -v : v; }
+
+static void check_north_is_minus_y(const tsc_map_t *map, const tsc_geo_projection_t *proj) {
+  tsc_location_t origin = {10.0, 20.0, 0.0}, north = {10.0, -80.0, 0.0}, east = {110.0, 20.0, 0.0};
+  tsc_geo_location_t g_origin, g_north, g_east;
+  CHECK_OK(tsc_map_transform_to_geolocation(map, &origin, proj, &g_origin));
+  CHECK_OK(tsc_map_transform_to_geolocation(map, &north, proj, &g_north));
+  CHECK_OK(tsc_map_transform_to_geolocation(map, &east, proj, &g_east));
+  CHECK(g_north.latitude > g_origin.latitude);
+  CHECK(abs_d(g_north.longitude - g_origin.longitude) < 1e-6);
+  CHECK(g_east.longitude > g_origin.longitude);
+  CHECK(abs_d(g_east.latitude - g_origin.latitude) < 1e-6);
+  /* The inverse gives the locations back: the geolocation north of the other
+   * at a smaller y. Within 0.5 m: LibCarla's Location is float, so a UTM
+   * offset (millions of metres) costs precision. */
+  tsc_location_t back_origin, back_north;
+  CHECK_OK(tsc_map_geolocation_to_transform(map, &g_origin, proj, &back_origin));
+  CHECK_OK(tsc_map_geolocation_to_transform(map, &g_north, proj, &back_north));
+  CHECK(abs_d(back_origin.y - 20.0) < 0.5 && abs_d(back_north.y + 80.0) < 0.5);
+  CHECK(abs_d(back_origin.x - 10.0) < 0.5 && abs_d(back_north.x - 10.0) < 0.5);
+}
+
+static void test_mock_geo_handedness(void) {
+  CHECK(tsc_mock_set_geo_handedness != NULL);
+  if (tsc_mock_set_geo_handedness == NULL) return;
+  tsc_client_t *client = NULL;
+  tsc_world_t *world = NULL;
+  tsc_map_t *map = NULL;
+  CHECK_OK(tsc_client_create(kHost, strlen(kHost), 2122, 0, &client));
+  CHECK_OK(tsc_client_get_world(client, &world));
+  CHECK_OK(tsc_world_get_map(world, &map));
+  tsc_geo_projection_t utm_offset = {0}, webm = {0};
+  utm_offset.type = TSC_GEO_PROJECTION_UTM;
+  utm_offset.ellipsoid_a = 6378137.0;
+  utm_offset.ellipsoid_f_inv = 298.257223563;
+  utm_offset.utm_zone = 54;
+  utm_offset.utm_north = 1;
+  utm_offset.utm_has_offset = 1;
+  utm_offset.offset_x = 381655.73;
+  utm_offset.offset_y = 3950137.43;
+  utm_offset.offset_cos_h = 1.0;
+  webm.type = TSC_GEO_PROJECTION_WEB_MERC;
+  webm.ellipsoid_a = 6378137.0;
+  webm.ellipsoid_f_inv = 298.257223563;
+  /* 0: ue5-dev (projects y as the northing), 1: CARLA 1.0 (negates y twice
+   * with a UTM offset), 2: ue58-dev (right). */
+  for (uint32_t libcarla = 0; libcarla <= 2; ++libcarla) {
+    tsc_mock_set_geo_handedness(libcarla);
+    check_north_is_minus_y(map, NULL); /* the map's transverse Mercator */
+    check_north_is_minus_y(map, &utm_offset);
+    check_north_is_minus_y(map, &webm);
+  }
+  tsc_mock_set_geo_handedness(0);
+  tsc_handle_release(H(map));
+  tsc_handle_release(H(world));
+  tsc_handle_release(H(client));
+}
+
 static void test_mock_issue22(void) {
   uint64_t before = tsc_live_handle_count();
   tsc_client_t *client = NULL;
@@ -1210,7 +1272,7 @@ static void test_mock_issue22(void) {
   CHECK(proj.type == TSC_GEO_PROJECTION_TM && proj.lat_0 == 35.0 && proj.k == 1.0);
   tsc_location_t p = {100.0, -50.0, 2.0}, back;
   CHECK_OK(tsc_map_transform_to_geolocation(map, &p, NULL, &geo));
-  CHECK(geo.latitude < 35.0 && geo.altitude == 2.0);
+  CHECK(geo.latitude > 35.0 && geo.altitude == 2.0); /* north is -y */
   CHECK_OK(tsc_map_geolocation_to_transform(map, &geo, &proj, &back));
   CHECK(back.x > 99.99 && back.x < 100.01 && back.y < -49.99 && back.y > -50.01);
   proj.type = 7;
@@ -2042,6 +2104,7 @@ int main(void) {
     test_mock_sensors();
     test_mock_milestone4();
     test_mock_issue22();
+    test_mock_geo_handedness();
     test_mock_issue20();
     test_mock_issue19();
     test_mock_issue21();

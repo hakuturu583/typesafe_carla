@@ -1658,7 +1658,9 @@ TSC_API tsc_status_t tsc_map_cook_in_memory_map(const tsc_map_t *map,
  * (CARLA 0.10.0; ue5-dev has them). */
 TSC_API tsc_status_t tsc_map_get_geoprojection(const tsc_map_t *map, tsc_geo_projection_t *out);
 /* projection NULL: the map's own (with CARLA 0.10.0, the geo-reference's
- * Mercator approximation). A non-NULL projection needs ue5-dev. */
+ * Mercator approximation). A non-NULL projection needs ue5-dev. Latitude
+ * grows towards -y (locations are left-handed) with every LibCarla, also
+ * where LibCarla's GeoProjection mirrors it (ue5-dev; 1.0 with a UTM offset). */
 TSC_API tsc_status_t tsc_map_transform_to_geolocation(const tsc_map_t *map,
                                                       const tsc_location_t *location,
                                                       const tsc_geo_projection_t *projection,

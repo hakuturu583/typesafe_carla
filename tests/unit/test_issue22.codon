@@ -27,7 +27,9 @@ origin = m.transform_to_geolocation(carla.Location(0.0, 0.0, 0.0))
 assert close(origin.latitude, 35.0) and close(origin.longitude, 139.0)
 p = carla.Location(100.0, -50.0, 2.0)
 geo = m.transform_to_geolocation(p)
-assert geo.latitude < 35.0 and geo.longitude > 139.0 and geo.altitude == 2.0  # y is northing
+# North is CARLA's -y (the mock's GeoProjection takes y as the northing, as
+# ue5-dev's does: the shim undoes it; autoware_carla_scenario#3421).
+assert geo.latitude > 35.0 and geo.longitude > 139.0 and geo.altitude == 2.0
 back = m.geolocation_to_transform(geo)
 assert close(back.x, 100.0, 1e-3) and close(back.y, -50.0, 1e-3) and close(back.z, 2.0)
 # An explicit projection, of each kind, and the map's own passed back in.
@@ -42,6 +44,8 @@ for projection in (utm, carla.GeoProjectionWebMerc(carla.GeoEllipsoid(6378137.0,
     g = m.transform_to_geolocation(p, projection)
     l = m.geolocation_to_transform(g, projection)
     assert close(l.x, 100.0, 1e-3) and close(l.y, -50.0, 1e-3), (projection, l)
+    north = m.transform_to_geolocation(carla.Location(100.0, -150.0, 2.0), projection)
+    assert north.latitude > g.latitude, (projection, north, g)
 assert carla.GeoEllipsoid().f_inv > 1e300 and carla.GeoProjectionUTM().zone == 31
 assert carla.GeoProjectionLCC2SP().lat_1 == 0.0  # the Python API's default
 moved = carla.GeoOffsetTransform(10.0, 0.0, 1.0).ApplyTransformation(carla.Location(1.0, 2.0, 3.0))

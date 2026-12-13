@@ -23,6 +23,15 @@ far = m.transform_to_geolocation(carla.Location(100.0, -50.0, 2.0))
 # The altitude is z with geo projections (ue5-dev), the geo-reference's + z with 0.10.0.
 assert far != origin and (abs(far.altitude - 2.0) < 1e-3 or
                           abs(far.altitude - (ref.altitude + 2.0)) < 1e-3), far
+# Latitude grows towards CARLA's -y (left-handed: the OpenDRIVE y negated) and
+# longitude towards +x, with every LibCarla (autoware_carla_scenario#3421:
+# ue5-dev's GeoProjection mirrored latitudes north-south).
+north = m.transform_to_geolocation(carla.Location(0.0, -100.0, 0.0))
+east = m.transform_to_geolocation(carla.Location(100.0, 0.0, 0.0))
+# Off the projection's central meridian grid north is not true north
+# (meridian convergence: ~1e-5 to 1e-4 degrees over 100 m), hence 1e-3.
+assert north.latitude > origin.latitude and abs(north.longitude - origin.longitude) < 1e-3, north
+assert east.longitude > origin.longitude and abs(east.latitude - origin.latitude) < 1e-3, east
 has_projections = True
 try:
     proj = m.get_geoprojection()
@@ -36,6 +45,13 @@ try:
     utm = carla.GeoProjectionUTM(zone=31, north=True)
     u = m.geolocation_to_transform(m.transform_to_geolocation(carla.Location(10.0, 20.0, 0.0), utm), utm)
     assert abs(u.x - 10.0) < 0.05 and abs(u.y - 20.0) < 0.05, u
+    for q in (utm, carla.GeoProjectionUTM(zone=31, north=True,
+                                          offset=carla.GeoOffsetTransform(500000.0, 4000000.0, 0.0, 0.0))):
+        g0 = m.transform_to_geolocation(carla.Location(0.0, 0.0, 0.0), q)
+        gn = m.transform_to_geolocation(carla.Location(0.0, -100.0, 0.0), q)
+        assert gn.latitude > g0.latitude, (q, g0, gn)
+        back_n = m.geolocation_to_transform(gn, q)
+        assert abs(back_n.y + 100.0) < 0.5, (q, back_n)
 except carla.CarlaError as e:
     # CARLA 0.10.0's LibCarla has no geo projections (and no inverse).
     print("no geo projections:", e.message)

@@ -46,6 +46,12 @@ TSC_MOCK_HOOK void tsc_mock_set_delivery_delay_ms(uint32_t milliseconds);
 // ReloadWorld take that many milliseconds more (0, the default: none), as
 // they do on a real server, outside any lock of the mock.
 TSC_MOCK_HOOK void tsc_mock_set_call_delay_ms(uint32_t milliseconds);
+// How GeoProjection handles CARLA's left-handed y (native/src/geo.cpp), as
+// the LibCarla of a CARLA ref does: 0 (the default) ue5-dev, which takes y as
+// the northing (mirrored but for UTM with an offset); 1 CARLA 1.0, which
+// negates it, twice for UTM with an offset (mirrored there only); 2 ue58-dev,
+// right everywhere.
+TSC_MOCK_HOOK void tsc_mock_set_geo_handedness(uint32_t libcarla);
 #undef TSC_MOCK_HOOK
 
 namespace carla {
@@ -154,7 +160,8 @@ class BoundingBox {
 // Issue #22: geo-reference and projections, mirroring LibCarla ue5-dev
 // (carla/geom/GeoLocation.h, GeoProjection.h, GeoProjectionsParams.h). The
 // mock's projections are a local equirectangular approximation, not the real
-// ones: they only need to round-trip.
+// ones: they only need to round-trip, and to handle y as LibCarla does
+// (tsc_mock_set_geo_handedness).
 class GeoLocation {
  public:
   double latitude = 0.0;
@@ -181,6 +188,10 @@ class OffsetTransform {
   double offset_z = 0.0;
   double offset_cos_h = 1.0;
   double offset_sin_h = 0.0;
+  // As in LibCarla: from a (left-handed) CARLA location to the projected
+  // easting/northing, y negated, and back.
+  Location ApplyTransformation(const Location &location) const;
+  Location ApplyInverseTransformation(const Location &location) const;
 };
 
 class TransverseMercatorParams {
