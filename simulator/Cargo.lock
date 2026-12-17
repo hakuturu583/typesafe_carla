@@ -279,7 +279,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mini-carla"
-version = "0.15.2"
+version = "0.16.0"
 dependencies = [
  "rmpv",
  "serde_json",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "mini-carla-capi"
-version = "0.15.2"
+version = "0.16.0"
 dependencies = [
  "mini-carla",
  "rmpv",
@@ -298,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "mini-carla-wasm"
-version = "0.15.2"
+version = "0.16.0"
 dependencies = [
  "mini-carla",
  "rmpv",
