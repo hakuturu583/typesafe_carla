@@ -18,6 +18,7 @@ void mc_inproc_free(uint8_t *p, size_t len);
 void mc_inproc_subscribe(const void *server, uint32_t stream, uint64_t key,
                          void (*cb)(void *ctx, const uint8_t *data, size_t len), void *ctx);
 void mc_inproc_unsubscribe(const void *server, uint32_t stream, uint64_t key);
+int32_t mc_inproc_await_tick(const void *server);
 }
 
 namespace carla {
@@ -73,6 +74,22 @@ namespace inproc {
     }
     Deliver();
     return bytes;
+  }
+
+  bool AwaitTick(const std::string &endpoint) {
+    // carla::client::detail::Client's endpoint is "<host>:<port>".
+    const auto colon = endpoint.rfind(':');
+    if (colon == std::string::npos) {
+      throw std::runtime_error("mini-carla in-process: no port in endpoint " + endpoint);
+    }
+    const auto port = static_cast<uint16_t>(std::stoul(endpoint.substr(colon + 1)));
+    const void *server = Server(endpoint.substr(0, colon), port);
+    if (server == nullptr) {
+      throw std::runtime_error("mini-carla in-process: no server for " + endpoint);
+    }
+    const bool ticked = mc_inproc_await_tick(server) != 0;
+    Deliver();
+    return ticked;
   }
 
   uint64_t Subscribe(const void *server, uint32_t stream_id, StreamCallback callback) {

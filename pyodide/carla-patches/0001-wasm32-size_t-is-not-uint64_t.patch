@@ -57,17 +57,88 @@ index 6529bc1..a0423fd 100644
          const uint64_t index,
          const clmdep_msgpack::object &o,
 diff --git a/LibCarla/source/carla/road/element/Waypoint.cpp b/LibCarla/source/carla/road/element/Waypoint.cpp
-index 99843d4..56179e6 100644
+index 99843d4..94addf2 100644
 --- a/LibCarla/source/carla/road/element/Waypoint.cpp
 +++ b/LibCarla/source/carla/road/element/Waypoint.cpp
-@@ -12,7 +12,9 @@ namespace std {
+@@ -6,18 +6,75 @@
+ 
+ #include "carla/road/element/Waypoint.h"
+ #include <boost/container_hash/hash.hpp>
++#include <boost/version.hpp>
++
++#include <cstdint>
++#include <cstring>
++
++#if SIZE_MAX < UINT64_MAX
++namespace {
++
++  // boost::hash_combine on a 64-bit size_t (Boost >= 1.81: hash_mix_impl<64>,
++  // integers hashed as their value, a float as its bits), computed in
++  // uint64_t: where size_t is 32 bits (wasm32) boost::hash_combine mixes in
++  // 32 bits, and a waypoint's id would differ from the one a 64-bit client
++  // computes for the same waypoint.
++  struct Hash64 {
++    static_assert(BOOST_VERSION >= 108100, "Boost's 64-bit hash_combine changed in 1.81");
++
++    uint64_t seed = 0u;
++
++    void Combine(uint64_t value) {
++      uint64_t x = seed + 0x9e3779b9u + value;
++      const uint64_t m = 0xe9846af9b1a615dull;
++      x ^= x >> 32;
++      x *= m;
++      x ^= x >> 32;
++      x *= m;
++      x ^= x >> 28;
++      seed = x;
++    }
++
++    void Combine(int32_t value) {
++      Combine(static_cast<uint64_t>(static_cast<int64_t>(value)));
++    }
++
++    void Combine(float value) {
++      value += 0.0f;  // -0 hashes as 0
++      uint32_t bits;
++      std::memcpy(&bits, &value, sizeof(bits));
++      Combine(static_cast<uint64_t>(bits));
++    }
++  };
++
++} // namespace
++#endif
+ 
+ namespace std {
+ 
    using WaypointHash = hash<carla::road::element::Waypoint>;
  
    WaypointHash::result_type WaypointHash::operator()(const argument_type &waypoint) const {
 -    WaypointHash::result_type seed = 0u;
-+    // boost::hash_combine takes a std::size_t seed, which is not result_type
-+    // (uint64_t) where size_t is 32 bits (wasm32).
-+    std::size_t seed = 0u;
-     boost::hash_combine(seed, waypoint.road_id);
-     boost::hash_combine(seed, waypoint.section_id);
-     boost::hash_combine(seed, waypoint.lane_id);
+-    boost::hash_combine(seed, waypoint.road_id);
+-    boost::hash_combine(seed, waypoint.section_id);
+-    boost::hash_combine(seed, waypoint.lane_id);
+-    boost::hash_combine(seed, static_cast<float>(std::floor(waypoint.s * 200.0)));
+-    return seed;
++    const float s = static_cast<float>(std::floor(waypoint.s * 200.0));
++#if SIZE_MAX >= UINT64_MAX
++    {
++      WaypointHash::result_type seed = 0u;
++      boost::hash_combine(seed, waypoint.road_id);
++      boost::hash_combine(seed, waypoint.section_id);
++      boost::hash_combine(seed, waypoint.lane_id);
++      boost::hash_combine(seed, s);
++      return seed;
++    }
++#else
++    {
++      Hash64 h;
++      h.Combine(static_cast<uint64_t>(waypoint.road_id));
++      h.Combine(static_cast<uint64_t>(waypoint.section_id));
++      h.Combine(static_cast<int32_t>(waypoint.lane_id));
++      h.Combine(s);
++      return h.seed;
++    }
++#endif
+   }
+ 
+ } // namespace std

@@ -34,6 +34,12 @@ classifiers = [
 Source = "https://github.com/hakuturu583/typesafe_carla"
 Issues = "https://github.com/hakuturu583/typesafe_carla/issues"
 
+# The in-process simulator (mini-carla linked into the Pyodide build), found by
+# autoware_carla_scenario through this group. The Pyodide wheel
+# registers the same (pyodide/build_wheel.py); natively constructing it raises.
+[project.entry-points."autoware_carla_scenario.in_process_simulator"]
+mini_carla = "typesafe_carla.carla.in_process:InProcessSimulator"
+
 [dependency-groups]
 dev = [
     "libclang>=18",

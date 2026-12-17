@@ -15,6 +15,11 @@
 //! nothing ticks a world in real time without threads. [`mc_inproc_start`]
 //! makes one with other settings first.
 //!
+//! [`mc_inproc_serve_map`] is what a launcher calls in place of spawning the
+//! executable: it offers an OpenDRIVE file as a named map (as `--maps-dir`
+//! does) and loads it. The server it serves from is also the one a client of
+//! any port without a server of its own reaches, until [`mc_inproc_stop`].
+//!
 //! # Safety
 //!
 //! Every function takes pointers from C: `server` is one `mc_inproc_server`
@@ -31,8 +36,16 @@ use mini_carla::rpc::{self, Shared};
 use mini_carla::stream::Streams;
 use mini_carla::world::World;
 
-fn servers() -> &'static Mutex<HashMap<u16, Shared>> {
-    static S: OnceLock<Mutex<HashMap<u16, Shared>>> = OnceLock::new();
+#[derive(Default)]
+struct Registry {
+    by_port: HashMap<u16, Shared>,
+    /// The port whose server `mc_inproc_serve_map` serves: a client of a port
+    /// without a server reaches it.
+    served: Option<u16>,
+}
+
+fn servers() -> &'static Mutex<Registry> {
+    static S: OnceLock<Mutex<Registry>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -52,7 +65,11 @@ fn start(
     w.tick();
     rpc::publish(&streams, w.take_outbox());
     let world: Shared = Arc::new(Mutex::new(w));
-    servers().lock().unwrap().insert(port, world.clone());
+    servers()
+        .lock()
+        .unwrap()
+        .by_port
+        .insert(port, world.clone());
     Ok(world)
 }
 
@@ -101,11 +118,25 @@ pub unsafe extern "C" fn mc_inproc_start(
     }
 }
 
-/// The server for `port`, started with the defaults if there is none.
-/// NULL if starting it failed.
+/// The server for `port`: the one started for it, else the one
+/// `mc_inproc_serve_map` serves (`port` then reaches it until
+/// `mc_inproc_stop`), else one started with the defaults. NULL if starting it
+/// failed.
 #[no_mangle]
 pub extern "C" fn mc_inproc_server(port: u16) -> *const c_void {
-    let existing = servers().lock().unwrap().get(&port).cloned();
+    let existing = {
+        let mut reg = servers().lock().unwrap();
+        match reg.by_port.get(&port) {
+            Some(w) => Some(w.clone()),
+            None => {
+                let served = reg.served.and_then(|p| reg.by_port.get(&p).cloned());
+                if let Some(w) = &served {
+                    reg.by_port.insert(port, w.clone());
+                }
+                served
+            }
+        }
+    };
     let world = match existing {
         Some(w) => w,
         None => match start(port, "GridTown", 1, "1.0", 0.05) {
@@ -124,7 +155,7 @@ pub extern "C" fn mc_inproc_server(port: u16) -> *const c_void {
 #[no_mangle]
 pub extern "C" fn mc_inproc_server_for_stream(stream_port: u16) -> *const c_void {
     let servers = servers().lock().unwrap();
-    for world in servers.values() {
+    for world in servers.by_port.values() {
         if world.lock().unwrap().stream_port == stream_port {
             return Arc::into_raw(world.clone()) as *const c_void;
         }
@@ -167,6 +198,27 @@ pub unsafe extern "C" fn mc_inproc_call(
             -1
         }
     }
+}
+
+/// What a client waiting for the next tick (`wait_for_tick`) sees when no
+/// other thread can run: in asynchronous mode the server ticks once (as the
+/// executable's real-time loop would during the wait) and publishes the
+/// frame; in synchronous mode only a client's `tick` advances the world, and
+/// none can while the caller waits. Returns 1 if the world ticked, 0 if it
+/// is synchronous.
+#[no_mangle]
+pub unsafe extern "C" fn mc_inproc_await_tick(server: *const c_void) -> i32 {
+    let world = world_of(server);
+    let mut w = world.lock().unwrap();
+    if w.settings.synchronous_mode {
+        return 0;
+    }
+    w.tick();
+    let outbox = w.take_outbox();
+    let streams = w.streams.clone();
+    drop(w);
+    rpc::publish(&streams, outbox);
+    1
 }
 
 #[no_mangle]
@@ -215,4 +267,169 @@ pub unsafe extern "C" fn mc_inproc_unsubscribe(server: *const c_void, stream: u3
     let world = world_of(server);
     let streams = world.lock().unwrap().streams.clone();
     streams.unsubscribe_local(stream, key);
+}
+
+/// The directory a served map is written to, as `<name>.xodr` (the server's
+/// `--maps-dir`): on the process's file system (Emscripten's in Pyodide).
+fn maps_dir(port: u16) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("mini-carla-inproc-{port}"))
+}
+
+fn serve_map(port: u16, name: &str, xodr_path: &str) -> Result<(), String> {
+    let short = name
+        .rsplit('/')
+        .next()
+        .unwrap_or(name)
+        .trim_end_matches(".xodr");
+    if short.is_empty() {
+        return Err(format!("serve_map: no map name in {name:?}"));
+    }
+    let xml =
+        std::fs::read_to_string(xodr_path).map_err(|e| format!("serve_map: {xodr_path}: {e}"))?;
+    let existing = servers().lock().unwrap().by_port.get(&port).cloned();
+    let world = match existing {
+        Some(w) => w,
+        None => start(port, "GridTown", 1, "1.0", 0.05)?,
+    };
+    let dir = maps_dir(port);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("serve_map: {}: {e}", dir.display()))?;
+    let file = dir.join(format!("{short}.xodr"));
+    std::fs::write(&file, xml).map_err(|e| format!("serve_map: {}: {e}", file.display()))?;
+    {
+        let mut w = world.lock().unwrap();
+        w.maps_dir = Some(dir);
+        // The settings stay (synchronous, as `start` made them).
+        w.load_map(short, false)?;
+        w.tick();
+        let outbox = w.take_outbox();
+        let streams = w.streams.clone();
+        drop(w);
+        rpc::publish(&streams, outbox);
+    }
+    servers().lock().unwrap().served = Some(port);
+    Ok(())
+}
+
+/// Offers the OpenDRIVE file `xodr_path` as the map `name` (its short name:
+/// `load_world(name)` loads it) on the server for `port`, started with the
+/// defaults if there is none, and loads it. Calling it again replaces the
+/// map. Until `mc_inproc_stop(port)`, a client of any port without a server
+/// of its own reaches this one. Returns 0, or -1 with the message in `*err`
+/// (free with `mc_inproc_free`).
+#[no_mangle]
+pub unsafe extern "C" fn mc_inproc_serve_map(
+    port: u16,
+    name: *const c_char,
+    xodr_path: *const c_char,
+    err: *mut *mut u8,
+    err_len: *mut usize,
+) -> i32 {
+    match serve_map(port, cstr(name, ""), cstr(xodr_path, "")) {
+        Ok(()) => 0,
+        Err(e) => {
+            give(e.into_bytes(), err, err_len);
+            -1
+        }
+    }
+}
+
+/// Stops the server for `port`: it is forgotten under every port that
+/// reaches it, and freed once no client holds it. Returns 0, or 1 if there
+/// was none (stopping twice is not an error).
+#[no_mangle]
+pub extern "C" fn mc_inproc_stop(port: u16) -> i32 {
+    let mut reg = servers().lock().unwrap();
+    let Some(world) = reg.by_port.remove(&port) else {
+        return 1;
+    };
+    reg.by_port.retain(|_, w| !Arc::ptr_eq(w, &world));
+    if reg.served == Some(port) || reg.served.is_some_and(|p| !reg.by_port.contains_key(&p)) {
+        reg.served = None;
+    }
+    drop(reg);
+    let _ = std::fs::remove_dir_all(maps_dir(port));
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The registry is process-wide: tests that use it run one at a time.
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn map_name(server: *const c_void) -> String {
+        let w = unsafe { world_of(server) };
+        let name = w.lock().unwrap().map_name.clone();
+        name
+    }
+
+    fn write_xodr(dir: &std::path::Path, file: &str) -> String {
+        std::fs::create_dir_all(dir).unwrap();
+        let p = dir.join(file);
+        std::fs::write(&p, mini_carla::gridmap::generate(&Default::default())).unwrap();
+        p.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn serve_map_replace_stop() {
+        let _serial = serial();
+        let dir = std::env::temp_dir().join(format!("mc-capi-test-{}", std::process::id()));
+        let a = write_xodr(&dir, "a.xodr");
+        let b = write_xodr(&dir, "b.xodr");
+        let port = 42000;
+        assert_eq!(serve_map(port, "Carla/Maps/Alpha", &a), Ok(()));
+        let s = mc_inproc_server(port);
+        assert!(!s.is_null());
+        assert_eq!(map_name(s), "Carla/Maps/Alpha");
+        assert!(world_of_available(s).contains(&"Carla/Maps/Alpha".to_string()));
+        // Another port without a server reaches the served one.
+        let other = mc_inproc_server(42010);
+        assert_eq!(map_name(other), "Carla/Maps/Alpha");
+        unsafe {
+            assert!(Arc::ptr_eq(&world_of(s), &world_of(other)));
+        }
+        // Serving again replaces the map; the world stays synchronous.
+        assert_eq!(serve_map(port, "Beta", &b), Ok(()));
+        assert_eq!(map_name(mc_inproc_server(port)), "Carla/Maps/Beta");
+        unsafe {
+            assert!(world_of(s).lock().unwrap().settings.synchronous_mode);
+        }
+        assert!(serve_map(port, "Gamma", "/nonexistent/x.xodr")
+            .unwrap_err()
+            .contains("/nonexistent/x.xodr"));
+        assert_eq!(map_name(mc_inproc_server(port)), "Carla/Maps/Beta");
+        // Stop is idempotent; afterwards a client gets a fresh default world.
+        assert_eq!(mc_inproc_stop(port), 0);
+        assert_eq!(mc_inproc_stop(port), 1);
+        assert!(servers().lock().unwrap().served.is_none());
+        assert!(!servers().lock().unwrap().by_port.contains_key(&42010));
+        assert_eq!(map_name(mc_inproc_server(port)), "Carla/Maps/GridTown");
+        assert_eq!(mc_inproc_stop(port), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn await_tick_ticks_only_an_asynchronous_world() {
+        let _serial = serial();
+        let port = 42100;
+        let s = mc_inproc_server(port);
+        let frame = || unsafe { world_of(s).lock().unwrap().frame };
+        let before = frame();
+        assert_eq!(unsafe { mc_inproc_await_tick(s) }, 0);
+        assert_eq!(frame(), before);
+        unsafe { world_of(s).lock().unwrap().settings.synchronous_mode = false };
+        assert_eq!(unsafe { mc_inproc_await_tick(s) }, 1);
+        assert_eq!(frame(), before + 1);
+        assert_eq!(mc_inproc_stop(port), 0);
+    }
+
+    fn world_of_available(server: *const c_void) -> Vec<String> {
+        let w = unsafe { world_of(server) };
+        let maps = w.lock().unwrap().available_maps();
+        maps
+    }
 }

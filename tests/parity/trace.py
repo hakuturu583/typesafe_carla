@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import traceback
 from collections.abc import Callable
 from typing import Any
@@ -310,39 +311,6 @@ def _walker() -> Any:
     return out
 
 
-@section("sensors")
-def _sensors() -> Any:
-    ego = ego_holder[0]
-    got: dict[str, list[Any]] = {}
-    sensors = []
-    for type_id, attrs in [
-        ("sensor.other.collision", {}),
-        ("sensor.other.gnss", {}),
-        ("sensor.other.imu", {}),
-        ("sensor.other.lane_invasion", {}),
-        ("sensor.other.obstacle", {}),
-    ]:
-        bp = library.find(type_id)
-        for k, v in attrs.items():
-            bp.set_attribute(k, v)
-        s = world.spawn_actor(bp, carla.Transform(carla.Location(0.5, 0, 1.8)), attach_to=ego)
-        got[type_id] = []
-        s.listen(lambda data, key=type_id: got[key].append(describe(data)))
-        sensors.append(s)
-    ego.apply_control(carla.VehicleControl(throttle=1.0))
-    for _ in range(8):
-        world.tick()
-    for s in sensors:
-        s.stop()
-    world.tick()
-    out = {k: v[:4] for k, v in got.items()}
-    out["parents"] = [s.parent.id if s.parent is not None else None for s in sensors]
-    out["listening"] = [s.is_listening for s in sensors]
-    for s in sensors:
-        s.destroy()
-    return out
-
-
 def describe(data: Any) -> Any:
     name = type(data).__name__
     head = [name, data.frame, repr(data.timestamp), data.transform]
@@ -365,6 +333,46 @@ def describe(data: Any) -> Any:
     if name == "ObstacleDetectionEvent":
         return head + [data.other_actor.type_id if data.other_actor else None, data.distance]
     return head
+
+
+@section("sensors")
+def _sensors() -> Any:
+    ego = ego_holder[0]
+    got: dict[str, list[Any]] = {}
+    sensors = []
+    for type_id, attrs in [
+        ("sensor.other.collision", {}),
+        ("sensor.other.gnss", {}),
+        ("sensor.other.imu", {}),
+        ("sensor.other.lane_invasion", {}),
+        ("sensor.other.obstacle", {}),
+    ]:
+        bp = library.find(type_id)
+        for k, v in attrs.items():
+            bp.set_attribute(k, v)
+        s = world.spawn_actor(bp, carla.Transform(carla.Location(0.5, 0, 1.8)), attach_to=ego)
+        got[type_id] = []
+        s.listen(lambda data, key=type_id: got[key].append(describe(data)))
+        sensors.append(s)
+    # Natively each stream connects over its own TCP connection, in the
+    # background: give them time to, or a sensor may miss all 8 frames (no
+    # effect on the simulation; in-process the streams are connected at once).
+    time.sleep(0.5)
+    ego.apply_control(carla.VehicleControl(throttle=1.0))
+    for _ in range(8):
+        world.tick()
+    for s in sensors:
+        s.stop()
+    world.tick()
+    # Every message: natively a stream is connected asynchronously, so which
+    # frame reaches a listener first varies from run to run (compare.py
+    # compares the frames both runs received).
+    out: dict[str, Any] = dict(got)
+    out["parents"] = [s.parent.id if s.parent is not None else None for s in sensors]
+    out["listening"] = [s.is_listening for s in sensors]
+    for s in sensors:
+        s.destroy()
+    return out
 
 
 @section("batch")
