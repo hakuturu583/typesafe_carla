@@ -70,6 +70,16 @@ def test_main_refuses_disagreeing_files(root):
         bump_version.main(["patch"], root)
 
 
+def test_main_refuses_one_disagreeing_entry_of_a_lock_file(root):
+    # Cargo.lock holds two of the versions; either one disagreeing is caught.
+    path = root / "simulator/Cargo.lock"
+    current = bump_version.current_version(root)
+    path.write_text(path.read_text().replace(
+        f'name = "mini-carla"\nversion = "{current}"', 'name = "mini-carla"\nversion = "9.9.9"', 1))
+    with pytest.raises(SystemExit, match="disagree"):
+        bump_version.current_version(root)
+
+
 def test_main_usage(root):
     with pytest.raises(SystemExit):
         bump_version.main([], root)

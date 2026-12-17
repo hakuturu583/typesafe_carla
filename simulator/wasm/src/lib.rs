@@ -156,6 +156,13 @@ impl MiniCarla {
         &mut self.world
     }
 
+    /// Drops the stream messages the world queued (its snapshot every tick,
+    /// sensor data): nothing subscribes to them here, and the queue would
+    /// otherwise grow with every tick.
+    fn drain(&mut self) {
+        drop(self.world.take_outbox());
+    }
+
     fn command(&mut self, method: &str, id: u32, args: Vec<Value>) -> Result<(), JsError> {
         rpc::actor_command(&mut self.world, method, id, &args).map_err(err)
     }
@@ -172,6 +179,7 @@ impl MiniCarla {
         world.load_map("GridTown", true).map_err(err)?;
         let mut sim = MiniCarla { world };
         sim.set_fixed_delta(DEFAULT_DELTA_SECONDS);
+        sim.drain();
         Ok(sim)
     }
 
@@ -180,6 +188,7 @@ impl MiniCarla {
     pub fn load_opendrive(&mut self, xodr: &str) -> Result<(), JsError> {
         self.world.load_opendrive(xodr, false).map_err(err)?;
         self.world.tick();
+        self.drain();
         Ok(())
     }
 
@@ -187,6 +196,7 @@ impl MiniCarla {
     pub fn load_map(&mut self, name: &str) -> Result<(), JsError> {
         self.world.load_map(name, false).map_err(err)?;
         self.world.tick();
+        self.drain();
         Ok(())
     }
 
@@ -208,7 +218,9 @@ impl MiniCarla {
 
     /// Advances the world one step; returns its frame number.
     pub fn tick(&mut self) -> u64 {
-        self.world.tick()
+        let frame = self.world.tick();
+        self.drain();
+        frame
     }
 
     /// Simulated seconds since the map was loaded.
@@ -448,8 +460,9 @@ impl MiniCarla {
             Json::Array(a) => a.iter().map(to_msgpack).collect(),
             other => vec![to_msgpack(&other)],
         };
-        let response = rpc::handle(&mut self.world, method, &args).map_err(err)?;
-        Ok(to_json(&response).to_string())
+        let response = rpc::handle(&mut self.world, method, &args);
+        self.drain();
+        Ok(to_json(&response.map_err(err)?).to_string())
     }
 }
 
@@ -532,6 +545,16 @@ mod tests {
         assert!(sim.map_name().ends_with("OpenDriveMap"));
         let version: Json = serde_json::from_str(&sim.call("version", "[]").ok().unwrap()).unwrap();
         assert!(version.to_string().contains('.'), "{version}");
+    }
+
+    #[test]
+    fn ticks_leave_no_queued_messages() {
+        let mut sim = MiniCarla::new(1).ok().unwrap();
+        for _ in 0..10 {
+            sim.tick();
+        }
+        sim.call("tick_cue", "[]").ok().unwrap();
+        assert!(sim.world_mut().take_outbox().is_empty());
     }
 
     #[test]

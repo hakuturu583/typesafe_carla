@@ -50,12 +50,13 @@ VERSION_FILES = tuple(rel for rel, _ in VERSIONS)
 
 
 def current_version(root: Path = ROOT) -> str:
+    # One entry per place: a file may hold several (Cargo.lock's two crates).
     versions = {}
     for rel, pattern in VERSIONS:
         match = pattern.search((root / rel).read_text())
         if match is None:
             raise SystemExit(f"could not find the version in {rel}")
-        versions[str(rel)] = match.group(2)
+        versions[f"{rel}: {match.group(1).strip()}"] = match.group(2)
     if len(set(versions.values())) != 1:
         raise SystemExit(f"the package versions disagree: {versions}")
     return next(iter(versions.values()))
