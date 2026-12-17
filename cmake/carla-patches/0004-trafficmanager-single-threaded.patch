@@ -1,0 +1,65 @@
+Traffic Manager: a single-threaded mode (LIBCARLA_TM_SINGLE_THREADED)
+
+A client built where it cannot run threads (WebAssembly without pthreads:
+typesafe_carla's Pyodide build) cannot run a Traffic Manager: the local TM
+starts a worker thread in asynchronous mode (its default) and an rpclib
+server for other clients' TrafficManagerRemote, and TrafficManager's
+constructor first tries to reach another client's TM over RPC.
+
+With LIBCARLA_TM_SINGLE_THREADED defined (nothing changes otherwise):
+
+- TrafficManager makes this client's own TrafficManagerLocal, without
+  looking for another client's TM;
+- TrafficManagerServer binds no RPC server;
+- TrafficManagerLocal starts synchronous, without a worker thread, so
+  TrafficManager::Tick() -- which World.tick() runs once the frame is
+  synchronized -- steps it inline. Switching it to asynchronous mode still
+  starts the worker thread (where there are threads).
+
+The TMs of refs whose TrafficManagerLocal::SynchronousTick() steps inline
+(ue5-dev, ue58-dev, 1.0) support it; CARLA 0.10.0's steps on its worker
+thread even in synchronous mode, so the patch applies to it but the mode
+does not work there.
+
+To propose upstream as "a Traffic Manager without threads". Built only by
+typesafe_carla's Pyodide build (pyodide/CMakeLists.txt defines the macro);
+native builds are unchanged.
+
+diff --git a/LibCarla/source/carla/trafficmanager/TrafficManager.cpp b/LibCarla/source/carla/trafficmanager/TrafficManager.cpp
+index c7f5d6f..0a73332 100644
+--- a/LibCarla/source/carla/trafficmanager/TrafficManager.cpp
++++ b/LibCarla/source/carla/trafficmanager/TrafficManager.cpp
+@@ -48,2 +48,8 @@ TrafficManager::TrafficManager(
+   if(!GetTM(_port)){
++#ifdef LIBCARLA_TM_SINGLE_THREADED
++    // No TM of another client (TrafficManagerRemote is an RPC client): this
++    // client's own, stepped by World.tick() (TrafficManager::Tick()).
++    CreateTrafficManagerServer(episode_proxy, port);
++    return;
++#endif
+     // Check if a TM server already exists and connect to it
+diff --git a/LibCarla/source/carla/trafficmanager/TrafficManagerLocal.cpp b/LibCarla/source/carla/trafficmanager/TrafficManagerLocal.cpp
+index 18929e6..20e8925 100644
+--- a/LibCarla/source/carla/trafficmanager/TrafficManagerLocal.cpp
++++ b/LibCarla/source/carla/trafficmanager/TrafficManagerLocal.cpp
+@@ -151,2 +151,8 @@ void TrafficManagerLocal::SetupLocalMap() {
+ void TrafficManagerLocal::Start() {
++#ifdef LIBCARLA_TM_SINGLE_THREADED
++  // No worker thread: the TM starts synchronous, and TrafficManager::Tick()
++  // (World.tick()) steps it. Switching it to asynchronous mode starts the
++  // worker thread, where there are threads.
++  parameters.SetSynchronousMode(true);
++#endif
+   run_traffic_manger.store(true);
+diff --git a/LibCarla/source/carla/trafficmanager/TrafficManagerServer.h b/LibCarla/source/carla/trafficmanager/TrafficManagerServer.h
+index ba578bb..e7fde59 100644
+--- a/LibCarla/source/carla/trafficmanager/TrafficManagerServer.h
++++ b/LibCarla/source/carla/trafficmanager/TrafficManagerServer.h
+@@ -43,2 +43,7 @@ public:
+ 
++#ifdef LIBCARLA_TM_SINGLE_THREADED
++    // No RPC server (it runs threads): no other client reaches this TM.
++    (void)tm;
++    return;
++#endif
+     uint16_t counter = 0;

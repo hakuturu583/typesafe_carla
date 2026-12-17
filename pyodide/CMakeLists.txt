@@ -94,8 +94,10 @@ add_library(tsc_libcarla STATIC ${_carla_sources} "${CMAKE_CURRENT_SOURCE_DIR}/t
 target_include_directories(tsc_libcarla BEFORE PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/transport/include")
 target_include_directories(tsc_libcarla PUBLIC "${CMAKE_BINARY_DIR}/generated" "${LC}" "${LC}/third-party" ${_boost_includes})
 target_link_libraries(tsc_libcarla PUBLIC tsc_rpclib tsc_recast)
+# LIBCARLA_TM_SINGLE_THREADED: the Traffic Manager without threads or RPC
+# (cmake/carla-patches/0004); TSC_INPROCESS: pyodide/carla-patches/0002.
 target_compile_definitions(tsc_libcarla PUBLIC
-  LIBCARLA_IMAGE_SUPPORT_PNG=0 BOOST_ASIO_DISABLE_THREADS=0 TSC_INPROCESS=1)
+  LIBCARLA_IMAGE_SUPPORT_PNG=0 BOOST_ASIO_DISABLE_THREADS=0 TSC_INPROCESS=1 LIBCARLA_TM_SINGLE_THREADED=1)
 target_compile_options(tsc_libcarla PRIVATE -w)
 
 # --- typesafe_carla's C ABI (native/src, unchanged) -------------------------
