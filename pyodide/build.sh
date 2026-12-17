@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Builds typesafe_carla for Pyodide: LibCarla's client + the C ABI shim +
+# mini-carla in-process, one wasm32-emscripten extension module, packed
+# into a wheel. Everything it fetches is what the native build fetches:
+# CARLA at the resolved ref with cmake/carla-patches (plus the wasm32
+# patches in pyodide/carla-patches), and LibCarla's dependencies at the
+# versions CARLA's CMake/Options.cmake names.
+#
+#   pyodide/build.sh [--carla-ref 1.0] [--work DIR] [--out DIR]
+#
+# Needs: git, curl, cmake, ninja, python3, an emsdk at $EMSDK with
+# $EMSCRIPTEN_VERSION active, and rustup ($RUST_TOOLCHAIN with the
+# wasm32-unknown-emscripten target). Versions: pyodide/versions.env.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/.." && pwd)
+# shellcheck source=versions.env
+source "$here/versions.env"
+
+carla_ref=1.0
+work=${TSC_PYODIDE_WORK:-$root/build-pyodide-work}
+out=$root/dist-pyodide
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --carla-ref) carla_ref=$2; shift 2 ;;
+    --work) work=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    *) echo "unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+
+: "${EMSDK:?activate emsdk $EMSCRIPTEN_VERSION first (source emsdk_env.sh)}"
+have=$(emcc --version | head -1 | sed -E 's/.* ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/')
+if [[ "$have" != "$EMSCRIPTEN_VERSION" ]]; then
+  echo "emcc $have, Pyodide $PYODIDE_VERSION needs $EMSCRIPTEN_VERSION" >&2
+  exit 1
+fi
+
+# --- CARLA (LibCarla sources only) at the resolved commit ---------------------
+sha=$("$root/tools/resolve_carla_ref.sh" "$carla_ref")
+carla=$work/carla-$sha
+if [[ ! -d $carla/LibCarla ]]; then
+  rm -rf "$carla"
+  git init -q "$carla"
+  git -C "$carla" remote add origin https://github.com/carla-simulator/carla.git
+  git -C "$carla" sparse-checkout set --no-cone /LibCarla/ /CMake/ '/*.txt'
+  git -C "$carla" fetch -q --depth 1 --filter=blob:none origin "$sha"
+  git -C "$carla" checkout -q FETCH_HEAD
+  for p in "$root"/cmake/carla-patches/*.patch "$here"/carla-patches/*.patch; do
+    if git -C "$carla" apply --check "$p" 2>/dev/null; then
+      git -C "$carla" apply "$p"
+    elif git -C "$carla" apply -R --check "$p" 2>/dev/null; then
+      echo "already in CARLA $carla_ref: $(basename "$p")"
+    else
+      echo "does not apply to CARLA $carla_ref: $p" >&2
+      exit 1
+    fi
+  done
+fi
+
+# --- LibCarla's dependencies, at CARLA's versions ------------------------------
+opt() {  # the default of a carla_string_option in CMake/Options.cmake
+  awk -v n="$1" '$1==n {getline; getline; gsub(/[ \t]/, ""); print; exit}' "$carla/CMake/Options.cmake"
+}
+boost_version=$(opt CARLA_BOOST_VERSION)
+rpclib_tag=$(opt CARLA_RPCLIB_TAG)
+recast_tag=$(opt CARLA_RECAST_TAG)
+deps=$work/deps
+mkdir -p "$deps"
+boost=$deps/boost-$boost_version
+if [[ ! -d $boost ]]; then
+  curl -fsSL "https://github.com/boostorg/boost/releases/download/boost-$boost_version/boost-$boost_version-cmake.tar.xz" \
+    | tar -xJ -C "$deps"
+fi
+fetch_branch() {  # name, repository, ref
+  if [[ ! -d $deps/$1 ]]; then
+    git clone -q --depth 1 -b "$3" "$2" "$deps/$1"
+  fi
+  echo "$1 $(git -C "$deps/$1" rev-parse HEAD)"
+}
+fetch_branch rpclib https://github.com/carla-simulator/rpclib.git "$rpclib_tag"
+fetch_branch recastnavigation https://github.com/carla-simulator/recastnavigation.git "$recast_tag"
+
+# --- mini-carla in-process (Rust, wasm32-unknown-emscripten, PIC) -------------
+rs_target=$work/target-rs
+CARGO_TARGET_DIR=$rs_target RUSTFLAGS="-C relocation-model=pic -C panic=abort" \
+  cargo "+$RUST_TOOLCHAIN" build --manifest-path "$root/simulator/Cargo.toml" \
+  -p mini-carla-capi --target wasm32-unknown-emscripten --release
+capi=$rs_target/wasm32-unknown-emscripten/release/libmini_carla_capi.a
+
+# --- CPython headers of Pyodide's Python ---------------------------------------
+pyinc=$work/python-include
+if [[ ! -f $pyinc/Python.h ]]; then
+  xb=$work/xbuildenv.tar.bz2
+  curl -fsSL -o "$xb" "https://github.com/pyodide/pyodide/releases/download/$PYODIDE_VERSION/xbuildenv-$PYODIDE_VERSION.tar.bz2"
+  mkdir -p "$work/xbuildenv"
+  tar -xjf "$xb" -C "$work/xbuildenv"
+  src=$(find "$work/xbuildenv" -path "*/include/python$PYODIDE_PYTHON/Python.h" | head -1)
+  mkdir -p "$pyinc"
+  cp -r "$(dirname "$src")"/. "$pyinc"/
+fi
+
+# --- LibCarla + shim + transport + extension -----------------------------------
+build=$work/build-$carla_ref
+emcmake cmake -G Ninja -S "$here" -B "$build" -DCMAKE_BUILD_TYPE=Release \
+  -DTSC_CARLA_DIR="$carla" -DTSC_CARLA_REF="$carla_ref" -DTSC_BOOST_DIR="$boost" \
+  -DTSC_RPCLIB_DIR="$deps/rpclib" -DTSC_RECAST_DIR="$deps/recastnavigation" \
+  -DTSC_MINI_CARLA_CAPI="$capi" -DTSC_PYTHON_INCLUDE="$pyinc" \
+  -DTSC_EXT_SUFFIX=".cpython-${PYODIDE_PYTHON/./}-wasm32-emscripten.so"
+cmake --build "$build"
+python3 "$here/build_wheel.py" "$build" "$out"

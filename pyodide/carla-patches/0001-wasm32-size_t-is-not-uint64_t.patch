@@ -1,0 +1,73 @@
+diff --git a/LibCarla/source/carla/Buffer.h b/LibCarla/source/carla/Buffer.h
+index aead282..45122de 100644
+--- a/LibCarla/source/carla/Buffer.h
++++ b/LibCarla/source/carla/Buffer.h
+@@ -101,6 +101,15 @@ namespace carla {
+           return static_cast<size_type>(size);
+         } ()) {}
+ 
++    /// size_t where it is neither size_type nor uint64_t (wasm32's
++    /// unsigned long), which would make the two overloads above ambiguous.
++    template <typename S, std::enable_if_t<
++        std::is_same<S, std::size_t>::value &&
++        !std::is_same<S, size_type>::value &&
++        !std::is_same<S, uint64_t>::value, int> = 0>
++    explicit Buffer(const value_type *data, S size)
++      : Buffer(data, static_cast<uint64_t>(size)) {}
++
+     Buffer(const Buffer &) = delete;
+ 
+     Buffer(Buffer &&rhs) noexcept
+@@ -266,6 +275,15 @@ namespace carla {
+       reset(static_cast<size_type>(size));
+     }
+ 
++    /// @copydoc Buffer(const value_type *, S)
++    template <typename S, std::enable_if_t<
++        std::is_same<S, std::size_t>::value &&
++        !std::is_same<S, size_type>::value &&
++        !std::is_same<S, uint64_t>::value, int> = 0>
++    void reset(S size) {
++      reset(static_cast<uint64_t>(size));
++    }
++
+     /// Resize the buffer, a new block of size @a size is
+     /// allocated if the capacity is not enough and the data is copied.
+     void resize(uint64_t size) {
+diff --git a/LibCarla/source/carla/MsgPackAdaptors.h b/LibCarla/source/carla/MsgPackAdaptors.h
+index 6529bc1..a0423fd 100644
+--- a/LibCarla/source/carla/MsgPackAdaptors.h
++++ b/LibCarla/source/carla/MsgPackAdaptors.h
+@@ -114,7 +114,7 @@ namespace adaptor {
+ 
+   private:
+ 
+-    template <uint64_t I>
++    template <size_t I>
+     static void copy_to_variant_impl(
+         const clmdep_msgpack::object &o,
+         std::variant<Ts...> &v) {
+@@ -124,7 +124,7 @@ namespace adaptor {
+       v = o.via.array.ptr[1].as<T>();
+     }
+ 
+-    template <uint64_t... Is>
++    template <size_t... Is>
+     static void copy_to_variant(
+         const uint64_t index,
+         const clmdep_msgpack::object &o,
+diff --git a/LibCarla/source/carla/road/element/Waypoint.cpp b/LibCarla/source/carla/road/element/Waypoint.cpp
+index 99843d4..56179e6 100644
+--- a/LibCarla/source/carla/road/element/Waypoint.cpp
++++ b/LibCarla/source/carla/road/element/Waypoint.cpp
+@@ -12,7 +12,9 @@ namespace std {
+   using WaypointHash = hash<carla::road::element::Waypoint>;
+ 
+   WaypointHash::result_type WaypointHash::operator()(const argument_type &waypoint) const {
+-    WaypointHash::result_type seed = 0u;
++    // boost::hash_combine takes a std::size_t seed, which is not result_type
++    // (uint64_t) where size_t is 32 bits (wasm32).
++    std::size_t seed = 0u;
+     boost::hash_combine(seed, waypoint.road_id);
+     boost::hash_combine(seed, waypoint.section_id);
+     boost::hash_combine(seed, waypoint.lane_id);
