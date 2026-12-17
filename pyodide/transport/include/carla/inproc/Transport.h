@@ -43,6 +43,14 @@ namespace inproc {
   uint64_t Subscribe(const void *server, uint32_t stream_id, StreamCallback callback);
   void Unsubscribe(const void *server, uint32_t stream_id, uint64_t key);
 
+  /// What `Simulator::WaitForTick` does in place of blocking, with no other
+  /// thread to deliver a tick: the server of `endpoint` (a client's
+  /// "host:port") ticks once if its world is asynchronous, and the frame is
+  /// delivered before this returns true. False for a synchronous world: only
+  /// a client's tick advances it, and no other client can run while this
+  /// one waits, so the wait could only time out.
+  bool AwaitTick(const std::string &endpoint);
+
   /// Runs the callbacks of the stream messages queued so far (re-entrant
   /// calls return at once; the outermost one drains the queue).
   void Deliver();

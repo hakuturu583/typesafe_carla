@@ -169,6 +169,27 @@ pub unsafe extern "C" fn mc_inproc_call(
     }
 }
 
+/// What a client waiting for the next tick (`wait_for_tick`) sees when no
+/// other thread can run: in asynchronous mode the server ticks once (as the
+/// executable's real-time loop would during the wait) and publishes the
+/// frame; in synchronous mode only a client's `tick` advances the world, and
+/// none can while the caller waits. Returns 1 if the world ticked, 0 if it
+/// is synchronous.
+#[no_mangle]
+pub unsafe extern "C" fn mc_inproc_await_tick(server: *const c_void) -> i32 {
+    let world = world_of(server);
+    let mut w = world.lock().unwrap();
+    if w.settings.synchronous_mode {
+        return 0;
+    }
+    w.tick();
+    let outbox = w.take_outbox();
+    let streams = w.streams.clone();
+    drop(w);
+    rpc::publish(&streams, outbox);
+    1
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn mc_inproc_free(p: *mut u8, len: usize) {
     if !p.is_null() {
@@ -215,4 +236,22 @@ pub unsafe extern "C" fn mc_inproc_unsubscribe(server: *const c_void, stream: u3
     let world = world_of(server);
     let streams = world.lock().unwrap().streams.clone();
     streams.unsubscribe_local(stream, key);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn await_tick_ticks_only_an_asynchronous_world() {
+        let port = 42100;
+        let s = mc_inproc_server(port);
+        let frame = || unsafe { world_of(s).lock().unwrap().frame };
+        let before = frame();
+        assert_eq!(unsafe { mc_inproc_await_tick(s) }, 0);
+        assert_eq!(frame(), before);
+        unsafe { world_of(s).lock().unwrap().settings.synchronous_mode = false };
+        assert_eq!(unsafe { mc_inproc_await_tick(s) }, 1);
+        assert_eq!(frame(), before + 1);
+    }
 }

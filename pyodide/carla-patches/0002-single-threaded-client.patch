@@ -1,0 +1,42 @@
+The in-process client (typesafe_carla's Pyodide build) has no threads besides
+the caller's:
+
+- Simulator::WaitForTick (TSC_INPROCESS): no other thread can deliver a tick
+  while the caller waits. The in-process server ticks at once if its world is
+  asynchronous (carla::inproc::AwaitTick, pyodide/transport); a synchronous
+  world, which only a client's tick advances, raises the TimeoutException the
+  wait would end in, without waiting for it.
+
+diff --git a/LibCarla/source/carla/client/detail/Simulator.cpp b/LibCarla/source/carla/client/detail/Simulator.cpp
+index 939221c..7635daf 100644
+--- a/LibCarla/source/carla/client/detail/Simulator.cpp
++++ b/LibCarla/source/carla/client/detail/Simulator.cpp
+@@ -6,6 +6,10 @@
+ 
+ #include "carla/client/detail/Simulator.h"
+ 
++#ifdef TSC_INPROCESS
++#include "carla/inproc/Transport.h"
++#endif
++
+ #include <algorithm>
+ 
+ #include "carla/Debug.h"
+@@ -317,6 +321,17 @@ EpisodeProxy Simulator::GetCurrentEpisode() {
+     // tick pedestrian navigation
+     NavigationTick();
+ 
++#ifdef TSC_INPROCESS
++    // typesafe_carla's in-process build (pyodide/transport): no other thread
++    // can deliver a tick while this one waits. An asynchronous server ticks
++    // now; a synchronous world can only be ticked by a client, and none can
++    // run during the wait, which would time out: it does at once.
++    if (!inproc::AwaitTick(_client.GetEndpoint())) {
++      throw_exception(TimeoutException(_client.GetEndpoint(), timeout));
++    }
++    return WorldSnapshot(_episode->GetState());
++#endif
++
+     auto result = _episode->WaitForState(timeout);
+     if (!result.has_value()) {
+       throw_exception(TimeoutException(_client.GetEndpoint(), timeout));
