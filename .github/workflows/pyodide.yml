@@ -1,0 +1,69 @@
+# typesafe_carla for Pyodide (pyodide/): LibCarla's client, the C ABI shim
+# and mini-carla in-process, built with Emscripten into one wasm32 extension
+# module, packed as a Pyodide wheel (PEP 783 platform tag) and run in Node.
+# Called by ci.yml on every change and by release.yml with the release's ref;
+# the wheel is uploaded as the artifact `typesafe-carla-pyodide`.
+name: Pyodide
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build (default: the calling run's)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  pyodide:
+    # typesafe_carla for Pyodide (pyodide/): LibCarla's client, the C ABI shim
+    # and mini-carla in-process, built with Emscripten into one wasm32
+    # extension module, packed as a Pyodide wheel and run in Node: the
+    # end-to-end slice (pyodide/tests/slice.py) must run. Versions:
+    # pyodide/versions.env.
+    name: pyodide (wasm32-emscripten, CARLA 1.0)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Toolchain versions
+        id: v
+        run: cat pyodide/versions.env | grep -v '^#' >> "$GITHUB_OUTPUT"
+      - name: Emscripten ${{ steps.v.outputs.EMSCRIPTEN_VERSION }}
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "${{ steps.v.outputs.EMSCRIPTEN_VERSION }}"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "${{ steps.v.outputs.EMSCRIPTEN_VERSION }}"
+      - name: Rust ${{ steps.v.outputs.RUST_TOOLCHAIN }} for wasm32-unknown-emscripten
+        run: rustup toolchain install "${{ steps.v.outputs.RUST_TOOLCHAIN }}" --profile minimal --target wasm32-unknown-emscripten
+      - run: sudo apt-get install -y ninja-build
+      - name: Build the wheel
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          pyodide/build.sh --carla-ref 1.0 --work "$RUNNER_TEMP/pyodide-work" --out dist-pyodide
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The slice and the parity trace in Pyodide ${{ steps.v.outputs.PYODIDE_VERSION }} (Node)
+        run: |
+          mkdir -p "$RUNNER_TEMP/node" && cd "$RUNNER_TEMP/node"
+          npm install --no-save "pyodide@${{ steps.v.outputs.PYODIDE_VERSION }}"
+          # The package's pure-Python dependency: no micropip network in Node.
+          python3 -m pip download --no-deps -d wheels typing_extensions
+          cp "$GITHUB_WORKSPACE"/pyodide/tests/{smoke.mjs,slice.py} .
+          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl
+          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl \
+            "$GITHUB_WORKSPACE"/tests/parity/trace.py > trace-pyodide.json
+          grep -q '^{' trace-pyodide.json
+          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl \
+            "$GITHUB_WORKSPACE"/pyodide/tests/in_process.py
+      - name: twine check (what PyPI reads)
+        run: pipx run twine check --strict dist-pyodide/*.whl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: typesafe-carla-pyodide
+          path: dist-pyodide/*.whl
+

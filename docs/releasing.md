@@ -23,6 +23,13 @@ Earlier releases also published `typesafe-carla-toolchain` (the pinned Codon
 compiler) and carried a prebuilt CPython extension built with Codon; both
 went with Codon (see [migration.md](migration.md)).
 
+Each release also builds a Pyodide wheel of `typesafe-carla`
+(`cp314-cp314-pyemscripten_2026_0_wasm32`, CARLA 1.0, mini-carla linked in:
+[pyodide/README.md](../pyodide/README.md)) with `pyodide.yml`, the workflow CI
+runs on every change. `publish-pyodide` uploads it after `publish`, in a job of
+its own, so an index that refused its platform tag cannot hold back the
+native release; `github-release` attaches it to the GitHub release.
+
 ## CARLA refs in a release
 
 A release builds LibCarla from every carla-simulator/carla ref listed in
@@ -540,8 +547,11 @@ compiler or CARLA Python package set up by hand.
 - `publish` runs `twine check --strict` on the sdist and every wheel, so
   nothing is uploaded unless all of them pass, then publishes
   `typesafe-carla` (an existing file fails);
+- `pyodide` builds the Pyodide wheel, runs the end-to-end slice, the parity
+  trace and the in-process simulator check in Pyodide under Node, and runs
+  `twine check --strict` on it; `publish-pyodide` uploads it;
 - `github-release` publishes (or, for a hand-cut tag, creates) the GitHub
-  release.
+  release, with the Pyodide wheel attached.
 
 ### When a release fails after the tag is pushed
 
