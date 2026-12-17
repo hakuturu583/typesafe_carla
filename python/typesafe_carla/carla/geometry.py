@@ -208,7 +208,9 @@ class Vector3D:
 
     def __eq__(self, other: object) -> bool:
         """Exact, as LibCarla (the fields are float32; a Location and a
-        Vector3D compare too)."""
+        Vector3D compare too). Another type compares unequal, as in the Python API."""
+        if not isinstance(other, Vector3D):
+            return NotImplemented
         o = _upcast_vector(other)
         return self._x == o._x and self._y == o._y and self._z == o._z
 

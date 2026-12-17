@@ -80,5 +80,8 @@ world.apply_settings(settings)
 assert not (carla.GeoOffsetTransform() == carla.GeoProjectionUTM().ellps)
 assert carla.GeoOffsetTransform() != carla.GeoProjectionUTM().ellps
 assert not (carla.VehicleControl() == carla.WalkerControl())
+assert not (carla.Location() == carla.Rotation()) and carla.Location() != carla.Rotation()
+assert not (carla.Rotation() == carla.Location()) and not (carla.Vector3D() == 0)
+assert not (carla.Vector2D() == carla.Location())
 
 print("OK")
