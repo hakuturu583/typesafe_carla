@@ -20,20 +20,46 @@ name (no "/").
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import re
 import sys
 import zipfile
 from pathlib import Path
 
-try:  # imported as tools.merge_native_wheels (tests) or run as a script
-    from tools.add_pycarla_to_wheel import replace_dir
-except ImportError:
-    from add_pycarla_to_wheel import replace_dir
-
 NATIVE = "typesafe_carla/_native"
 REFS = f"{NATIVE}/refs"
 _REF_DIR = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def _record_line(name: str, data: bytes) -> str:
+    digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
+    return f"{name},sha256={digest},{len(data)}"
+
+
+def replace_dir(wheel: Path, prefix: str, files: dict[str, bytes]) -> None:
+    """Rewrites `wheel` in place with `files` ({path under `prefix`: contents})
+    as the whole of `prefix`/, updating RECORD."""
+    added = {f"{prefix}/{name}": data for name, data in files.items()}
+    tmp = wheel.with_suffix(".tmp")
+    with zipfile.ZipFile(wheel) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+        record_name = next(n for n in src.namelist() if n.endswith(".dist-info/RECORD"))
+        for info in src.infolist():
+            if info.filename == record_name or info.filename.startswith(prefix + "/"):
+                continue
+            dst.writestr(info, src.read(info.filename))
+        record = [ln for ln in src.read(record_name).decode().splitlines()
+                  if ln and not ln.startswith(prefix + "/") and not ln.startswith(record_name + ",")]
+        for name, data in added.items():
+            info = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+            info.external_attr = (0o755 if name.endswith(".so") else 0o644) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            dst.writestr(info, data)
+            record.append(_record_line(name, data))
+        record.append(f"{record_name},,")
+        dst.writestr(record_name, "\n".join(record) + "\n")
+    tmp.replace(wheel)
 
 
 class MergeError(ValueError):

@@ -5,18 +5,16 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "typesafe-carla"
 dynamic = ["version"]
-description = "A statically typed native CARLA (UE5) client for Codon"
+description = "A statically typed native CARLA (UE5) client for Python"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
-    # The pinned Codon compiler; the launcher finds it automatically.
-    "typesafe-carla-toolchain>=0.19.3,<0.20",
     # typesafe_carla.carla: `deprecated` (4.5) and `Self`.
     "typing_extensions>=4.5",
 ]
-keywords = ["carla", "codon", "autonomous-driving", "simulation"]
+keywords = ["carla", "autonomous-driving", "simulation", "typed"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Science/Research",
@@ -28,6 +26,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
     "Topic :: Scientific/Engineering",
 ]
 
@@ -35,28 +34,18 @@ classifiers = [
 Source = "https://github.com/hakuturu583/typesafe_carla"
 Issues = "https://github.com/hakuturu583/typesafe_carla/issues"
 
-[project.scripts]
-typesafe-codon = "typesafe_carla.cli:main"
-
 [dependency-groups]
 dev = [
     "libclang>=18",
+    # raw_data as a numpy array (tests/unit/test_issue78_raw_data.py,
+    # tests/typecheck/pass/raw_data_view.py).
+    "numpy>=1.26",
     "pytest>=8",
     "pyyaml>=6.0.3",
     "ruff>=0.15",
     # Pinned as autoware_carla_scenario pins it: the checks the users run.
     "ty==1.3.0",
 ]
-
-# ---------------------------------------------------------------------------
-# uv workspace: the toolchain package is built from ./toolchain, so `uv sync`
-# installs a pinned Codon without any manual setup.
-# ---------------------------------------------------------------------------
-[tool.uv.workspace]
-members = ["toolchain"]
-
-[tool.uv.sources]
-typesafe-carla-toolchain = { workspace = true }
 
 # ---------------------------------------------------------------------------
 # scikit-build-core
@@ -84,9 +73,9 @@ wheel.py-api = "py3"
 metadata.version.provider = "scikit_build_core.metadata.regex"
 metadata.version.input = "python/typesafe_carla/__init__.py"
 sdist.exclude = [
-    "build/", "dist/", ".venv/", ".github/", "toolchain/",
-    # The Codon test suites need the mock backend and the repository layout.
-    "tests/compile/", "tests/unit/", "tests/*.py",
+    "build/", "dist/", ".venv/", ".github/",
+    # The test suites need the mock backend and the repository layout.
+    "tests/",
 ]
 
 [tool.scikit-build.cmake.define]
@@ -99,12 +88,14 @@ TSC_BUILD_TESTS = "OFF"
 # Every function of the package is annotated (ruff's ANN rules), and ty runs
 # with every warning an error. `deprecated` is an error too: the Actor
 # shortcuts that only a subclass has (`actor.apply_control(...)` without
-# `as_vehicle()`) are `@deprecated`, and a program checked with these settings
-# gets the error Codon's `--strict` used to give.
+# `as_vehicle()`) are `@deprecated`, so a program checked with these settings
+# gets an error for them.
 # ---------------------------------------------------------------------------
 [tool.ruff]
 line-length = 110
 target-version = "py310"
+# Generated from ffi.h by tools/ffi_ctypes.py (`--check` in CI): not reformatted.
+extend-exclude = ["python/typesafe_carla/carla/_ffi_c.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "ANN"]
@@ -116,8 +107,7 @@ python-version = "3.10"
 root = ["python"]
 
 [tool.ty.src]
-# The Codon-era modules (paths, cli, toolchain, pycarla, carla_build) are not checked yet.
-include = ["python/typesafe_carla/carla"]
+include = ["python/typesafe_carla"]
 
 [tool.ty.rules]
 deprecated = "error"

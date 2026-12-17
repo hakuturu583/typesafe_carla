@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Design section 44 success criteria, checked in a clean container:
 #
-#   uv sync && uv run typesafe-codon build -release main.py && ./main
+#   uv sync && uv run ty check main.py && uv run python main.py
 #
-# with no system CARLA Python package, no manually installed Codon, no
-# CODON_PATH and no LibCarla installation. The container gets only uv, g++
-# and zlib (Codon links executables with `g++ ... -lz`) and a directory of
-# wheels (typesafe-carla + typesafe-carla-toolchain) standing in for PyPI.
-# The compile-time rejection reuses tests/compile/fail/control_with_transform.
+# with no system CARLA Python package and no LibCarla installation. The
+# container gets only uv and a directory of wheels (typesafe-carla) standing in
+# for PyPI (typing_extensions and ty come from PyPI). The static rejection
+# reuses tests/typecheck/fail/control_with_transform.py.
 #
 # usage: tests/distribution/clean_env.sh WHEEL_DIR [CARLA_PORT] [IMAGE]
 # The CARLA server must listen on localhost:CARLA_PORT (host network).
@@ -24,16 +23,11 @@ docker run --rm --net=host \
   -v "$wheels":/wheels:ro -v "$tests":/src:ro -v "$uv_bin":/usr/local/bin/uv:ro \
   -e TSC_CARLA_PORT="$port" -e TSC_VERSION="$version" "$image" bash -euo pipefail -c '
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq >/dev/null && apt-get install -y -qq g++ zlib1g-dev ca-certificates >/dev/null
-    echo "== clean environment"
-    if command -v codon; then echo "codon is on PATH"; exit 1; fi
-    echo "no codon on PATH"
-    if [ -n "${CODON_PATH:-}" ]; then echo "CODON_PATH is set"; exit 1; fi
-    echo "CODON_PATH unset"
+    apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates >/dev/null
 
     mkdir /app && cd /app
     cp /src/distribution/main.py .
-    cp /src/compile/fail/control_with_transform.codon bad.py
+    cp /src/typecheck/fail/control_with_transform.py bad.py
     cat > pyproject.toml <<TOML
 [project]
 name = "my-carla-project"
@@ -41,32 +35,35 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = ["typesafe-carla==${TSC_VERSION}"]
 
-[tool.uv]
-# Only the wheels under test, never a published release.
-find-links = ["/wheels"]
-no-index = true
+[dependency-groups]
+dev = ["ty==1.3.0"]
+
+# typesafe-carla only from the wheels under test, never a published release.
+[[tool.uv.index]]
+name = "wheels"
+url = "/wheels"
+format = "flat"
+explicit = true
+
+[tool.uv.sources]
+typesafe-carla = { index = "wheels" }
+
+[tool.ty.rules]
+deprecated = "error"
 TOML
     echo "== uv sync"
     uv sync 2>&1 | tail -3
     if uv run python -c "import carla" 2>/dev/null; then echo "a CARLA Python package is installed"; exit 1; fi
     echo "no CARLA Python package"
-    uv run typesafe-codon info
+    uv run python -c "from typesafe_carla import paths; print(paths.native_info())"
 
-    echo "== compile-time rejection"
-    if uv run typesafe-codon build -release -o bad bad.py 2>err.txt; then
-      echo "bad.py compiled but must not"; exit 1
+    echo "== static rejection"
+    if uv run ty check bad.py >err.txt 2>&1; then
+      echo "bad.py type-checked but must not"; exit 1
     fi
-    expected=$(sed -n "s/^# expect-error: //p" bad.py)
-    if ! sed "s/\x1b\[[0-9;]*m//g" err.txt | grep -qF "$expected"; then
-      echo "bad.py failed for another reason:"; cat err.txt; exit 1
-    fi
-    sed "s/\x1b\[[0-9;]*m//g" err.txt | head -1
-    if [ -e bad ]; then echo "an executable was produced"; exit 1; fi
-    echo "no executable produced"
+    grep -F "invalid-argument-type" err.txt | head -1
 
-    echo "== typesafe-codon build -release main.py && ./main"
-    uv run typesafe-codon build -release -o main main.py
-    if ldd ./main | grep -q libpython; then echo "main links libpython"; exit 1; fi
-    echo "main does not link libpython"; ldd ./main | grep -E "codon|typesafe"
-    ./main
+    echo "== ty check main.py && python main.py"
+    uv run ty check main.py
+    uv run python main.py
   '
