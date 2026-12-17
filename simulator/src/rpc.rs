@@ -146,6 +146,20 @@ const COMMAND_OPS: [&str; 22] = [
     "set_traffic_light_state",
 ];
 
+/// The actor commands `handle` and `apply_batch` run (`apply_control_to_vehicle`,
+/// `set_actor_transform`, `set_actor_target_velocity`, ...), by name, on the
+/// actor `id` with the command's remaining msgpack arguments: for a host that
+/// drives the world directly (`mini-carla-wasm`) with the server's semantics.
+pub fn actor_command(
+    w: &mut World,
+    method: &str,
+    id: ActorId,
+    args: &[Value],
+) -> Result<(), String> {
+    let op = actor_op(method).ok_or_else(|| format!("unknown actor command '{method}'"))?;
+    op(w, id, args)
+}
+
 fn actor_op(name: &str) -> Option<ActorOp> {
     Some(match name {
         "apply_control_to_vehicle" => op_vehicle_control,

@@ -226,13 +226,13 @@ orientation=\"none\" length=\"3\" width=\"{w}\" height=\"0\"><outline>\
                         "<lane id=\"-1\" type=\"driving\" level=\"false\"><link/>",
                         &format!("<lane id=\"-1\" type=\"driving\" level=\"false\"><link><predecessor id=\"{in_lane}\"/><successor id=\"{out_lane}\"/></link>"),
                     );
-                    let _ = write!(
+                    let _ = writeln!(
                         roads,
                         "<road name=\"Road {rid}\" length=\"{length}\" id=\"{rid}\" junction=\"{id}\">\
 <link><predecessor elementType=\"road\" elementId=\"{ra}\" contactPoint=\"{a_cp}\"/><successor elementType=\"road\" elementId=\"{rb}\" contactPoint=\"{b_cp}\"/></link>\
 <type s=\"0\" type=\"town\" country=\"DE\"><speed max=\"30\" unit=\"km/h\"/></type>\
 <planView><geometry s=\"0\" x=\"{x0}\" y=\"{y0}\" hdg=\"{h0}\" length=\"{length}\">{geom}</geometry></planView>\
-<elevationProfile><elevation s=\"0\" a=\"{z}\" b=\"0\" c=\"0\" d=\"0\"/></elevationProfile><lateralProfile/>{lanes}<objects/><signals/></road>\n",
+<elevationProfile><elevation s=\"0\" a=\"{z}\" b=\"0\" c=\"0\" d=\"0\"/></elevationProfile><lateralProfile/>{lanes}<objects/><signals/></road>",
                         ra = a.road,
                         rb = b.road,
                     );

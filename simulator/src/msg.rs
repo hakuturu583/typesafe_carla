@@ -555,9 +555,11 @@ mod tests {
 
     #[test]
     fn settings_roundtrip() {
-        let mut st = EpisodeSettings::default();
-        st.synchronous_mode = true;
-        st.fixed_delta_seconds = Some(0.05);
+        let st = EpisodeSettings {
+            synchronous_mode: true,
+            fixed_delta_seconds: Some(0.05),
+            ..Default::default()
+        };
         let back = EpisodeSettings::from_value(&st.to_value()).unwrap();
         assert!(back.synchronous_mode);
         assert_eq!(back.fixed_delta_seconds, Some(0.05));

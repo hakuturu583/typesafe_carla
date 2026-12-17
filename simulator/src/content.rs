@@ -10,7 +10,9 @@
 //!   OpenDRIVE alone; the cooked containers are not read.
 
 use rmpv::Value;
+#[cfg(feature = "fetch")]
 use sha2::{Digest, Sha256};
+#[cfg(feature = "fetch")]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -142,8 +144,17 @@ impl Town {
     }
 }
 
+/// Without the `fetch` feature (a build for WebAssembly) nothing is downloaded.
+#[cfg(not(feature = "fetch"))]
+fn download(url: &str, _dest: &Path, _sha256: &str) -> Result<(), String> {
+    Err(format!(
+        "{url}: mini-carla was built without the `fetch` feature, so it cannot download maps"
+    ))
+}
+
 /// Downloads `url` into `dest` through a temporary file, which becomes
 /// `dest` only when its SHA-256 is `sha256`.
+#[cfg(feature = "fetch")]
 fn download(url: &str, dest: &Path, sha256: &str) -> Result<(), String> {
     let dir = dest.parent().ok_or("no parent directory")?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -187,6 +198,7 @@ fn download(url: &str, dest: &Path, sha256: &str) -> Result<(), String> {
     result
 }
 
+#[cfg(feature = "fetch")]
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -393,7 +405,7 @@ mod tests {
         )
         .unwrap();
         std::fs::create_dir_all(root.join("NotAPack")).unwrap();
-        let packs = scan(&[root.clone()]);
+        let packs = scan(std::slice::from_ref(&root));
         assert_eq!(packs.len(), 1);
         let p = &packs[0];
         assert_eq!((p.name.as_str(), p.version.as_str()), ("NewPack", "1.2.0"));

@@ -141,6 +141,23 @@ impl Signal {
     }
 }
 
+/// A lane drawn as polylines (`OpenDrive::lane_outlines`), CARLA coordinates.
+#[derive(Clone, Debug)]
+pub struct LaneOutline {
+    /// The lane's index in the network.
+    pub lane: usize,
+    /// Its road's OpenDRIVE id.
+    pub road: String,
+    /// The junction its road belongs to, if any.
+    pub junction: Option<String>,
+    /// Its OpenDRIVE lane type (`Driving`, `Sidewalk`, ...).
+    pub kind: String,
+    pub center: Vec<(f64, f64, f64)>,
+    /// The edges on the left and the right of the direction of travel.
+    pub left: Vec<(f64, f64, f64)>,
+    pub right: Vec<(f64, f64, f64)>,
+}
+
 #[derive(Default)]
 pub struct OpenDrive {
     pub xml: String,
@@ -377,6 +394,56 @@ impl OpenDrive {
         } else {
             yaw
         }
+    }
+
+    /// Every lane's outline in CARLA coordinates, sampled every `step`
+    /// metres (and at both ends) along its centerline, for drawing the map:
+    /// its centerline and its two edges, in the direction traffic runs.
+    pub fn lane_outlines(&self, step: f32) -> Vec<LaneOutline> {
+        let step = if step.is_finite() && step > 0.05 {
+            step
+        } else {
+            0.05
+        };
+        let mut out = Vec::with_capacity(self.net.lanes().len());
+        for lane in self.net.lanes() {
+            let len = lane.center.length();
+            let n = ((len / step).ceil() as usize).max(1);
+            let mut stations: Vec<f32> = (0..=n).map(|i| len * i as f32 / n as f32).collect();
+            if lane.direction == xodr::Direction::Backward {
+                stations.reverse();
+            }
+            let (mut center, mut left, mut right) = (vec![], vec![], vec![]);
+            for s in stations {
+                let sample = lane.sample_at(s);
+                let (hx, hy) = (sample.heading.x, sample.heading.y);
+                let norm = hx.hypot(hy).max(1e-6);
+                // The left normal in the OpenDRIVE frame (right-handed).
+                let (nx, ny) = (-hy / norm, hx / norm);
+                let half = 0.5 * lane.width_at(s);
+                let backward = lane.direction == xodr::Direction::Backward;
+                let side = if backward { -half } else { half };
+                let p = sample.point;
+                let at = |o: f32| from_odr(Point::new(p.x + nx * o, p.y + ny * o, p.z));
+                center.push(from_odr(p));
+                left.push(at(side));
+                right.push(at(-side));
+            }
+            let road = self
+                .net
+                .road_lane(lane.id)
+                .and_then(|rl| self.net.road(rl.road));
+            out.push(LaneOutline {
+                lane: lane.id.0,
+                road: road.map(|r| r.od_id().to_string()).unwrap_or_default(),
+                junction: road.and_then(|r| r.junction()).map(|j| j.to_string()),
+                kind: format!("{:?}", lane.kind),
+                center,
+                left,
+                right,
+            });
+        }
+        out
     }
 
     /// The drivable lane at a CARLA point (`z` picks between stacked roads).

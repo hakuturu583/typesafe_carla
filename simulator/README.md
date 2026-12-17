@@ -234,10 +234,38 @@ destroyed, and a file ending in a frame's end prints its blank line twice.
   points); `src/gridmap.rs` generates GridTown.
 - `src/blueprints.rs` — the blueprint library.
 - `src/recorder.rs` — CARLA's recorder files and their queries.
+- `src/lib.rs` — all of the above as the `mini_carla` library, which the
+  executable (`src/main.rs`) serves and other hosts can drive directly.
 
 ```sh
-cargo test
+cargo test --workspace
 ```
+
+## As a library, and in the browser
+
+The crate is a library (`mini_carla`) as well as the executable. Its world
+runs without the server around it: `World::new(Arc::new(Streams::default()),
+0, None, seed)`, a map from text (`World::load_opendrive`), `World::spawn`,
+the server's actor commands by name (`rpc::actor_command`), `World::tick`,
+and `OpenDrive::lane_outlines` to draw the roads.
+
+It builds for WebAssembly with its default features off (the `fetch`
+feature downloads CARLA's towns; its TLS stack does not build for
+`wasm32-unknown-unknown`):
+
+```toml
+[dependencies]
+mini-carla = { git = "https://github.com/hakuturu583/typesafe_carla", tag = "<release tag>", default-features = false }
+```
+
+```sh
+cargo build --lib --no-default-features --target wasm32-unknown-unknown
+```
+
+There the wall clock does not advance: run the world synchronously
+(`fixed_delta_seconds`). [`wasm/`](wasm/README.md) is `mini-carla-wasm`, a
+wasm-bindgen API over it for JavaScript; CI builds both for wasm32 and runs
+the bound module in Node, so a change that breaks either fails here.
 
 ## Compatibility
 

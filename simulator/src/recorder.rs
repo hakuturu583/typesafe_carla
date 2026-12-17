@@ -23,13 +23,13 @@
 //! memory dump of LibCarla structs. Tyres report no rotation (as
 //! `get_wheel_pitch_angle` does). The replayer is not implemented.
 
+use crate::clock::Instant;
 use crate::msg::*;
 use crate::world::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 // CarlaRecorderPacketId
 const FRAME_START: u8 = 0;

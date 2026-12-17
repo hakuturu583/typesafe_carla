@@ -52,10 +52,14 @@ def test_main_bumps_every_file_and_prints_only_the_version(root, capsys):
     bump_version.main(["minor"], root)
     new = f"{major}.{minor + 1}.0"
     assert capsys.readouterr().out == f"{new}\n"
-    # Only the version changes, in the one place of each file that holds it.
+    # Only the version changes, in the places that hold it (one per pattern;
+    # a file may hold several, such as Cargo.lock's two crates).
+    expected: dict[Path, str] = {}
     for rel, pattern in bump_version.VERSIONS:
-        original = (ROOT / rel).read_text()
-        assert (root / rel).read_text() == pattern.sub(lambda m: f'{m.group(1)}"{new}"', original, count=1)
+        text = expected.get(rel, (ROOT / rel).read_text())
+        expected[rel] = pattern.sub(lambda m: f'{m.group(1)}"{new}"', text, count=1)
+    for rel, text in expected.items():
+        assert (root / rel).read_text() == text
 
 
 def test_main_refuses_disagreeing_files(root):
