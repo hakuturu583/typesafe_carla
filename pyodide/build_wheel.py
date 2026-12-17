@@ -5,9 +5,10 @@
 The wheel holds the same typed Python package the native wheel has
 (`python/typesafe_carla/__init__.py` and `python/typesafe_carla/carla/`),
 plus the side module, `typesafe_carla/carla/_native.cpython-*-wasm32-emscripten.so`,
-which `_loader.py` loads with ctypes under Pyodide. The package's
-dependencies (typing-extensions) are named in METADATA; Pyodide's micropip
-installs them, or a caller unpacks them itself.
+which `_loader.py` loads with ctypes under Pyodide. Its metadata, dependencies
+(typing-extensions: Pyodide's micropip installs them, or a caller unpacks them
+itself) and entry points are pyproject.toml's, as the native wheel's are; the
+platform tag is the Pyodide release's (PEP 783, pyodide/versions.env).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import base64
 import hashlib
 import re
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -26,15 +28,28 @@ PLATFORM = dict(
     if line and not line.startswith("#")
 )["PYODIDE_PLATFORM"]
 PY = "cp314"
-# The typed package's run-time imports outside the standard library
-# (actor.py: typing_extensions.deprecated), as METADATA lines.
-REQUIRES = ["typing-extensions>=4.5"]
+PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
 # Entry points the package registers (pyproject.toml [project.entry-points]).
-ENTRY_POINTS: dict[str, dict[str, str]] = {
-    "autoware_carla_scenario.in_process_simulator": {
-        "mini_carla": "typesafe_carla.carla.in_process:InProcessSimulator",
-    },
-}
+ENTRY_POINTS: dict[str, dict[str, str]] = PROJECT.get("entry-points", {})
+
+
+def metadata(version: str) -> str:
+    """Core metadata 2.4 from pyproject.toml's [project], as a build backend writes it."""
+    lines = [
+        "Metadata-Version: 2.4",
+        f"Name: {PROJECT['name']}",
+        f"Version: {version}",
+        f"Summary: {PROJECT['description']}",
+        f"License-Expression: {PROJECT['license']}",
+        *(f"License-File: {name}" for name in PROJECT.get("license-files", [])),
+        f"Keywords: {','.join(PROJECT.get('keywords', []))}",
+        *(f"Classifier: {c}" for c in PROJECT.get("classifiers", [])),
+        f"Requires-Python: {PROJECT['requires-python']}",
+        *(f"Requires-Dist: {d}" for d in PROJECT.get("dependencies", [])),
+        *(f"Project-URL: {k}, {v}" for k, v in PROJECT.get("urls", {}).items()),
+        "Description-Content-Type: text/markdown",
+    ]
+    return "\n".join(lines) + "\n\n" + (ROOT / PROJECT["readme"]).read_text()
 
 
 def package_files() -> dict[str, bytes]:
@@ -57,9 +72,9 @@ def main() -> None:
     files = package_files()
     files[f"typesafe_carla/carla/{ext.name}"] = ext.read_bytes()
     dist = f"typesafe_carla-{version}.dist-info"
-    metadata = f"Metadata-Version: 2.1\nName: typesafe-carla\nVersion: {version}\n"
-    metadata += "".join(f"Requires-Dist: {r}\n" for r in REQUIRES)
-    files[f"{dist}/METADATA"] = metadata.encode()
+    files[f"{dist}/METADATA"] = metadata(version).encode()
+    for name in PROJECT.get("license-files", []):
+        files[f"{dist}/licenses/{name}"] = (ROOT / name).read_bytes()
     files[f"{dist}/WHEEL"] = (
         f"Wheel-Version: 1.0\nGenerator: typesafe_carla\nRoot-Is-Purelib: false\nTag: {PY}-{PY}-{PLATFORM}\n".encode()
     )
