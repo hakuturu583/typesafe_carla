@@ -44,6 +44,9 @@ _FIXED = {
 _KINDS = {
     cindex.TypeKind.BOOL: ("c_bool", "bool"),
     cindex.TypeKind.CHAR_S: ("c_char", "bytes"),
+    # Plain `char` is unsigned on aarch64 (and signed on x86_64): the same
+    # C type either way.
+    cindex.TypeKind.CHAR_U: ("c_char", "bytes"),
     cindex.TypeKind.SCHAR: ("c_byte", "int"),
     cindex.TypeKind.UCHAR: ("c_ubyte", "int"),
     cindex.TypeKind.SHORT: ("c_short", "int"),
@@ -95,7 +98,7 @@ class Gen:
         if t.kind == cindex.TypeKind.POINTER:
             p = t.get_pointee()
             pc = p.get_canonical()
-            if pc.kind in (cindex.TypeKind.CHAR_S, cindex.TypeKind.SCHAR):
+            if pc.kind in (cindex.TypeKind.CHAR_S, cindex.TypeKind.CHAR_U, cindex.TypeKind.SCHAR):
                 return ("c_char_p", "bytes | None") if param else ("c_void_p", "int | None")
             if pc.kind == cindex.TypeKind.VOID:
                 return "c_void_p", "int | None"
