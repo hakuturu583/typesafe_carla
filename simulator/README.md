@@ -16,7 +16,8 @@ vehicle model reduced to one axis ([Vehicle dynamics](#vehicle-dynamics)).
 |---|---|
 | Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), CARLA's towns (`Town01_Opt` … `Town15`, downloaded once), content packs' maps, any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` ([Maps](#maps)) |
 | Height | Every vehicle and walker is draped on the road surface (elevation, superelevation, lane heights); vehicles pitch with the grade, and gravity acts along it |
-| Vehicles | CARLA 1.0's powertrain and brakes per blueprint (torque curve, automatic gearbox, engine braking, brake torque, grip, drag) and a kinematic bicycle about the actor's origin ([Vehicle dynamics](#vehicle-dynamics)); `VehicleControl` and Ackermann control; lights, doors; `get_physics_control` returns CARLA 1.0's physics control of the blueprint (wheel `location`s in world metres, as CARLA 1.0 reports them). The blueprint library is CARLA 1.0's vehicles and pedestrians (`vehicle.mini.cooper`, `walker.pedestrian.0015` … `0052`), with the boxes CARLA reports; `--legacy-blueprints` adds the 0.9.x names |
+| Vehicles | CARLA 1.0's powertrain and brakes per blueprint (torque curve, automatic gearbox, engine braking, brake torque, grip, drag) and a kinematic bicycle about the actor's origin ([Vehicle dynamics](#vehicle-dynamics)); `VehicleControl` and Ackermann control; lights, doors; `get_physics_control` returns CARLA 1.0's physics control of the blueprint (wheel `location`s in world metres, as CARLA 1.0 reports them). The blueprint library is CARLA 1.0's vehicles, pedestrians and props (`vehicle.mini.cooper`, `walker.pedestrian.0015` … `0052`, `static.prop.constructioncone`, [Props](#props)), with the boxes CARLA reports; `--legacy-blueprints` adds the 0.9.x names |
+| Props | CARLA 1.0's `static.prop.*` blueprints, with its attributes, as static obstacles: a prop stands where it is put, a vehicle or walker that runs into it is stopped there (and its collision sensor reports the prop), and the obstacle sensor sees it unless `only_dynamics` ([Props](#props)) |
 | Crashes | Two bodies collide once their boxes overlap 0.08 m (a pedestrian 0.25 m), as CARLA 1.0 reports a collision once their meshes touch; they then go on as a perfectly inelastic crash leaves them (momentum kept) |
 | Traffic Manager | Works unchanged (it runs in the client): lane following, traffic lights, collision avoidance |
 | Walkers | `WalkerControl`, and server-side navigation for `controller.ai.walker` (start/go_to_location/set_max_speed/stop, random sidewalk destinations) |
@@ -56,6 +57,36 @@ blueprint's wheelbase and rear axle (its wheels' positions), maximum
 steering angle and steering curve; the wheels follow the rate-limited input
 at once, linearly (CARLA 1.0's steering curve). A blueprint CARLA 1.0 lacks
 (the 0.9.x names) keeps the generic model.
+
+## Props
+
+The library holds CARLA 1.0's 82 props (`static.prop.advertisement` …
+`static.prop.warningconstruction`), with the attributes CARLA 1.0 lists for
+them (`base_type`, `size`, `subtype`, `mesh_path`, `role_name`, …; its
+`Docs/bp_library.md`), in `data/carla-1.0-props.json`, written by
+`tools/carla_props.py`. `static.prop.mesh`, which spawns any mesh by its
+`mesh_path`, is not there: mini-carla reads no meshes, so spawning it fails
+as an unknown blueprint, as does any prop CARLA 1.0 lacks
+(`static.prop.box01`, ue5-dev's).
+
+As CARLA spawns a prop without physics, a prop stands where it is put, at
+rest (it is not put on the ground). It is a static obstacle:
+
+- a vehicle or walker that runs into it is stopped where the tick began, as
+  at a wall, however it is driven, and its collision sensor reports the prop;
+  two props never collide, and a body is not spawned into a prop;
+- the obstacle sensor sees it, unless `only_dynamics`;
+- its semantic tag is CARLA's tagger's, from its mesh's folder: `Dynamic`
+  (21) for `/Game/Carla/Static/Dynamic/...`, else `Static` (20);
+- it is a static actor: `get_static_actors` lists it, and ue58-dev's world
+  snapshot leaves it out (spawning, moving or destroying one bumps the static
+  version, so clients refetch them); CARLA 1.0's snapshot carries it;
+- the recorder records it as an `Other` actor.
+
+Its box stands on its origin. The boxes are **estimated** from each prop's
+`subtype` and `size` (`"box": "estimated"` in the data): CARLA lists no
+sizes. `tools/carla_props.py --port 2000` measures them on a running CARLA
+1.0 (`"box": "measured"`), and a later `--bp-library` run keeps them.
 
 ## Running
 

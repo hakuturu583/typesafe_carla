@@ -1,0 +1,5909 @@
+{
+ "carla": "1.0",
+ "props": {
+  "static.prop.advertisement": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/Materials/Billboard/SM_Billboard2.SM_Billboard2"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/Materials/Billboard/SM_Billboard2.SM_Billboard2"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.advertisement"
+     ],
+     "type": "string",
+     "value": "static.prop.advertisement"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.advertisement"
+     ],
+     "type": "string",
+     "value": "static.prop.advertisement"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "signs"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.atm": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_Atm.SM_Atm"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_Atm.SM_Atm"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.atm"
+     ],
+     "type": "string",
+     "value": "static.prop.atm"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.atm"
+     ],
+     "type": "string",
+     "value": "static.prop.atm"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "utilities"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.barbeque": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Barbecue.SM_Barbecue"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Barbecue.SM_Barbecue"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.barbeque"
+     ],
+     "type": "string",
+     "value": "static.prop.barbeque"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.barbeque"
+     ],
+     "type": "string",
+     "value": "static.prop.barbeque"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "other"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.barrel": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Barrel.SM_Barrel"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Barrel.SM_Barrel"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.barrel"
+     ],
+     "type": "string",
+     "value": "static.prop.barrel"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.barrel"
+     ],
+     "type": "string",
+     "value": "static.prop.barrel"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "barrels"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.bench01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_Bench01.SM_Bench01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_Bench01.SM_Bench01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.bench01"
+     ],
+     "type": "string",
+     "value": "static.prop.bench01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.bench01"
+     ],
+     "type": "string",
+     "value": "static.prop.bench01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "benches"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.bench02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_Bench02.SM_Bench02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_Bench02.SM_Bench02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.bench02"
+     ],
+     "type": "string",
+     "value": "static.prop.bench02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.bench02"
+     ],
+     "type": "string",
+     "value": "static.prop.bench02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "benches"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.bikehelmet": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_bikehelmet.SM_bikehelmet"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_bikehelmet.SM_bikehelmet"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.bikehelmet"
+     ],
+     "type": "string",
+     "value": "static.prop.bikehelmet"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.bikehelmet"
+     ],
+     "type": "string",
+     "value": "static.prop.bikehelmet"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "clothing"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.briefcase": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Briefcase.SM_Briefcase"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Briefcase.SM_Briefcase"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.briefcase"
+     ],
+     "type": "string",
+     "value": "static.prop.briefcase"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.briefcase"
+     ],
+     "type": "string",
+     "value": "static.prop.briefcase"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "cases"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.brokentile01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile01.SM_BrokenTile01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile01.SM_BrokenTile01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile01"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile01"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.brokentile02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile02.SM_BrokenTile02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile02.SM_BrokenTile02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile02"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile02"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.brokentile03": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile03.SM_BrokenTile03"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile03.SM_BrokenTile03"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile03"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile03"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile03"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile03"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.brokentile04": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile04.SM_BrokenTile04"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile04.SM_BrokenTile04"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile04"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile04"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.brokentile04"
+     ],
+     "type": "string",
+     "value": "static.prop.brokentile04"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.busstop": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/Materials/BusStop/SM_BusStop.SM_BusStop"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/Materials/BusStop/SM_BusStop.SM_BusStop"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.busstop"
+     ],
+     "type": "string",
+     "value": "static.prop.busstop"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.busstop"
+     ],
+     "type": "string",
+     "value": "static.prop.busstop"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "big"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "transport"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    1.2
+   ],
+   "extent": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  "static.prop.calibrator": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "utility"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/Materials/Calibrator/SM_calibration.SM_calibration"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/Materials/Calibrator/SM_calibration.SM_calibration"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.calibrator"
+     ],
+     "type": "string",
+     "value": "static.prop.calibrator"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.calibrator"
+     ],
+     "type": "string",
+     "value": "static.prop.calibrator"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "calibration"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.chainbarrier": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_ChainBarrier.SM_ChainBarrier"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_ChainBarrier.SM_ChainBarrier"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.chainbarrier"
+     ],
+     "type": "string",
+     "value": "static.prop.chainbarrier"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.chainbarrier"
+     ],
+     "type": "string",
+     "value": "static.prop.chainbarrier"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "barriers"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.5
+   ],
+   "extent": [
+    0.9,
+    0.25,
+    0.5
+   ]
+  },
+  "static.prop.chainbarrierend": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_ChainBarrierEnd.SM_ChainBarrierEnd"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_ChainBarrierEnd.SM_ChainBarrierEnd"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.chainbarrierend"
+     ],
+     "type": "string",
+     "value": "static.prop.chainbarrierend"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.chainbarrierend"
+     ],
+     "type": "string",
+     "value": "static.prop.chainbarrierend"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "barriers"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.5
+   ],
+   "extent": [
+    0.9,
+    0.25,
+    0.5
+   ]
+  },
+  "static.prop.colacan": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_ColaCan.SM_ColaCan"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_ColaCan.SM_ColaCan"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.colacan"
+     ],
+     "type": "string",
+     "value": "static.prop.colacan"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.colacan"
+     ],
+     "type": "string",
+     "value": "static.prop.colacan"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.constructioncone": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/Construction/SM_ConstructionCone.SM_ConstructionCone"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/Construction/SM_ConstructionCone.SM_ConstructionCone"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.constructioncone"
+     ],
+     "type": "string",
+     "value": "static.prop.constructioncone"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.constructioncone"
+     ],
+     "type": "string",
+     "value": "static.prop.constructioncone"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "cones"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.36
+   ],
+   "extent": [
+    0.18,
+    0.18,
+    0.36
+   ]
+  },
+  "static.prop.container": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/Construction/SM_DebrisContainer.SM_DebrisContainer"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/Construction/SM_DebrisContainer.SM_DebrisContainer"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.container"
+     ],
+     "type": "string",
+     "value": "static.prop.container"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.container"
+     ],
+     "type": "string",
+     "value": "static.prop.container"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.creasedbox01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_CreasedBox01.SM_CreasedBox01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_CreasedBox01.SM_CreasedBox01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.creasedbox01"
+     ],
+     "type": "string",
+     "value": "static.prop.creasedbox01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.creasedbox01"
+     ],
+     "type": "string",
+     "value": "static.prop.creasedbox01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "boxes"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.dirtdebris01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Other/SM_DirtDebris01.SM_DirtDebris01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Other/SM_DirtDebris01.SM_DirtDebris01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dirtdebris01"
+     ],
+     "type": "string",
+     "value": "static.prop.dirtdebris01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dirtdebris01"
+     ],
+     "type": "string",
+     "value": "static.prop.dirtdebris01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.dirtdebris02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Other/SM_DirtDebris02.SM_DirtDebris02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Other/SM_DirtDebris02.SM_DirtDebris02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dirtdebris02"
+     ],
+     "type": "string",
+     "value": "static.prop.dirtdebris02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dirtdebris02"
+     ],
+     "type": "string",
+     "value": "static.prop.dirtdebris02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.dirtdebris03": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Other/SM_DirtDebris03.SM_DirtDebris03"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Other/SM_DirtDebris03.SM_DirtDebris03"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dirtdebris03"
+     ],
+     "type": "string",
+     "value": "static.prop.dirtdebris03"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dirtdebris03"
+     ],
+     "type": "string",
+     "value": "static.prop.dirtdebris03"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "debris"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.doghouse": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_DogHouse.SM_DogHouse"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_DogHouse.SM_DogHouse"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.doghouse"
+     ],
+     "type": "string",
+     "value": "static.prop.doghouse"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.doghouse"
+     ],
+     "type": "string",
+     "value": "static.prop.doghouse"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "other"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.dumpster": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Dumpster.SM_Dumpster"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Dumpster.SM_Dumpster"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dumpster"
+     ],
+     "type": "string",
+     "value": "static.prop.dumpster"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dumpster"
+     ],
+     "type": "string",
+     "value": "static.prop.dumpster"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.dumpster02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Dumpster02.SM_Dumpster02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Dumpster02.SM_Dumpster02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dumpster02"
+     ],
+     "type": "string",
+     "value": "static.prop.dumpster02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.dumpster02"
+     ],
+     "type": "string",
+     "value": "static.prop.dumpster02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.fountain": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_Fountain.SM_Fountain"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_Fountain.SM_Fountain"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.fountain"
+     ],
+     "type": "string",
+     "value": "static.prop.fountain"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.fountain"
+     ],
+     "type": "string",
+     "value": "static.prop.fountain"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "big"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "monuments"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    1.2
+   ],
+   "extent": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  "static.prop.garbage01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage01.SM_Garbage01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage01.SM_Garbage01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage01"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage01"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.garbage02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage02.SM_Garbage02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage02.SM_Garbage02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage02"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage02"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.garbage03": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage03.SM_Garbage03"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage03.SM_Garbage03"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage03"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage03"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage03"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage03"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.garbage04": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage04.SM_Garbage04"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage04.SM_Garbage04"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage04"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage04"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage04"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage04"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.garbage05": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage05.SM_Garbage05"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage05.SM_Garbage05"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage05"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage05"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage05"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage05"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.garbage06": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage06.SM_Garbage06"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage06.SM_Garbage06"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage06"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage06"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.garbage06"
+     ],
+     "type": "string",
+     "value": "static.prop.garbage06"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.gnome": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Gnome.SM_Gnome"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Gnome.SM_Gnome"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.gnome"
+     ],
+     "type": "string",
+     "value": "static.prop.gnome"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.gnome"
+     ],
+     "type": "string",
+     "value": "static.prop.gnome"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "other"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.guitarcase": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_GuitarCase.SM_GuitarCase"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_GuitarCase.SM_GuitarCase"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.guitarcase"
+     ],
+     "type": "string",
+     "value": "static.prop.guitarcase"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.guitarcase"
+     ],
+     "type": "string",
+     "value": "static.prop.guitarcase"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "cases"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.haybale": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/Farm/SM_hayBale.SM_hayBale"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/Farm/SM_hayBale.SM_hayBale"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.haybale"
+     ],
+     "type": "string",
+     "value": "static.prop.haybale"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.haybale"
+     ],
+     "type": "string",
+     "value": "static.prop.haybale"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "other"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.kiosk_01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Building/SpecialBuildings/00_LegacyAssets/Kiosk/SM_Kiosk01.SM_Kiosk01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Building/SpecialBuildings/00_LegacyAssets/Kiosk/SM_Kiosk01.SM_Kiosk01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.kiosk_01"
+     ],
+     "type": "string",
+     "value": "static.prop.kiosk_01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.kiosk_01"
+     ],
+     "type": "string",
+     "value": "static.prop.kiosk_01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "commercial"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.mailbox": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_MailBox.SM_MailBox"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_MailBox.SM_MailBox"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.mailbox"
+     ],
+     "type": "string",
+     "value": "static.prop.mailbox"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.mailbox"
+     ],
+     "type": "string",
+     "value": "static.prop.mailbox"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "utilities"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.maptable": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_MapTable.SM_MapTable"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_MapTable.SM_MapTable"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.maptable"
+     ],
+     "type": "string",
+     "value": "static.prop.maptable"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.maptable"
+     ],
+     "type": "string",
+     "value": "static.prop.maptable"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "monuments"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.mobile": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Mobile.SM_Mobile"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Mobile.SM_Mobile"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.mobile"
+     ],
+     "type": "string",
+     "value": "static.prop.mobile"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.mobile"
+     ],
+     "type": "string",
+     "value": "static.prop.mobile"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "tiny"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal_effects"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "extent": [
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "static.prop.motorhelmet": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/Sm_Motorhelmet.Sm_Motorhelmet"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/Sm_Motorhelmet.Sm_Motorhelmet"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.motorhelmet"
+     ],
+     "type": "string",
+     "value": "static.prop.motorhelmet"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.motorhelmet"
+     ],
+     "type": "string",
+     "value": "static.prop.motorhelmet"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "clothing"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.pergola": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Pergola.SM_Pergola"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Pergola.SM_Pergola"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.pergola"
+     ],
+     "type": "string",
+     "value": "static.prop.pergola"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.pergola"
+     ],
+     "type": "string",
+     "value": "static.prop.pergola"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "big"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "furniture"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    1.2
+   ],
+   "extent": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  "static.prop.plantpot01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_Plantpot01.SM_Plantpot01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_Plantpot01.SM_Plantpot01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot01"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot01"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plantpot02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_PlantPot02.SM_PlantPot02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_PlantPot02.SM_PlantPot02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot02"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot02"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plantpot03": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_PlantPot03.SM_PlantPot03"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_PlantPot03.SM_PlantPot03"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot03"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot03"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot03"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot03"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plantpot04": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_PlantPot04.SM_PlantPot04"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_PlantPot04.SM_PlantPot04"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot04"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot04"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot04"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot04"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plantpot05": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot05.SM_PlantPot05"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot05.SM_PlantPot05"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot05"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot05"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot05"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot05"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plantpot06": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot06.SM_PlantPot06"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot06.SM_PlantPot06"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot06"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot06"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot06"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot06"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plantpot07": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot07.SM_PlantPot07"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot07.SM_PlantPot07"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot07"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot07"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plantpot07"
+     ],
+     "type": "string",
+     "value": "static.prop.plantpot07"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "plantpots"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plasticbag": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_PlasticBag.SM_PlasticBag"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_PlasticBag.SM_PlasticBag"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plasticbag"
+     ],
+     "type": "string",
+     "value": "static.prop.plasticbag"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plasticbag"
+     ],
+     "type": "string",
+     "value": "static.prop.plasticbag"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bags"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plasticchair": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_PlasticChair.SM_PlasticChair"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_PlasticChair.SM_PlasticChair"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plasticchair"
+     ],
+     "type": "string",
+     "value": "static.prop.plasticchair"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plasticchair"
+     ],
+     "type": "string",
+     "value": "static.prop.plasticchair"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "furniture"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.plastictable": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_PlasticTable.SM_PlasticTable"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_PlasticTable.SM_PlasticTable"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plastictable"
+     ],
+     "type": "string",
+     "value": "static.prop.plastictable"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.plastictable"
+     ],
+     "type": "string",
+     "value": "static.prop.plastictable"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "furniture"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.platformgarbage01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlatformGarbage01.SM_PlatformGarbage01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlatformGarbage01.SM_PlatformGarbage01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.platformgarbage01"
+     ],
+     "type": "string",
+     "value": "static.prop.platformgarbage01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.platformgarbage01"
+     ],
+     "type": "string",
+     "value": "static.prop.platformgarbage01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "platforms"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.purse": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Purse.SM_Purse"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Purse.SM_Purse"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.purse"
+     ],
+     "type": "string",
+     "value": "static.prop.purse"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.purse"
+     ],
+     "type": "string",
+     "value": "static.prop.purse"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal_effects"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.recyclecardboard": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Cardboard.SM_Recycle_Cardboard"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Cardboard.SM_Recycle_Cardboard"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recyclecardboard"
+     ],
+     "type": "string",
+     "value": "static.prop.recyclecardboard"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recyclecardboard"
+     ],
+     "type": "string",
+     "value": "static.prop.recyclecardboard"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.recycleglass": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_RecycleGlass.SM_RecycleGlass"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_RecycleGlass.SM_RecycleGlass"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recycleglass"
+     ],
+     "type": "string",
+     "value": "static.prop.recycleglass"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recycleglass"
+     ],
+     "type": "string",
+     "value": "static.prop.recycleglass"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.recycleorganic": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Organic.SM_Recycle_Organic"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Organic.SM_Recycle_Organic"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recycleorganic"
+     ],
+     "type": "string",
+     "value": "static.prop.recycleorganic"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recycleorganic"
+     ],
+     "type": "string",
+     "value": "static.prop.recycleorganic"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.recycleplastic": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "containers"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Plastic.SM_Recycle_Plastic"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Plastic.SM_Recycle_Plastic"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recycleplastic"
+     ],
+     "type": "string",
+     "value": "static.prop.recycleplastic"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.recycleplastic"
+     ],
+     "type": "string",
+     "value": "static.prop.recycleplastic"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bins"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.shoppingbag": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppingBag.SM_ShoppingBag"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppingBag.SM_ShoppingBag"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.shoppingbag"
+     ],
+     "type": "string",
+     "value": "static.prop.shoppingbag"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.shoppingbag"
+     ],
+     "type": "string",
+     "value": "static.prop.shoppingbag"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bags"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.shoppingcart": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppinCart_Opt.SM_ShoppinCart_Opt"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppinCart_Opt.SM_ShoppinCart_Opt"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.shoppingcart"
+     ],
+     "type": "string",
+     "value": "static.prop.shoppingcart"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.shoppingcart"
+     ],
+     "type": "string",
+     "value": "static.prop.shoppingcart"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "carts"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.shoppingtrolley": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppingTrolley.SM_ShoppingTrolley"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppingTrolley.SM_ShoppingTrolley"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.shoppingtrolley"
+     ],
+     "type": "string",
+     "value": "static.prop.shoppingtrolley"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.shoppingtrolley"
+     ],
+     "type": "string",
+     "value": "static.prop.shoppingtrolley"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "carts"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.streetbarrier": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_StreetBarrier.SM_StreetBarrier"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_StreetBarrier.SM_StreetBarrier"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetbarrier"
+     ],
+     "type": "string",
+     "value": "static.prop.streetbarrier"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetbarrier"
+     ],
+     "type": "string",
+     "value": "static.prop.streetbarrier"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "barriers"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.5
+   ],
+   "extent": [
+    0.9,
+    0.25,
+    0.5
+   ]
+  },
+  "static.prop.streetfountain": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetFountain.SM_StreetFountain"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetFountain.SM_StreetFountain"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetfountain"
+     ],
+     "type": "string",
+     "value": "static.prop.streetfountain"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetfountain"
+     ],
+     "type": "string",
+     "value": "static.prop.streetfountain"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "utilities"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.streetsign": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD02.SM_StreetAD02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD02.SM_StreetAD02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetsign"
+     ],
+     "type": "string",
+     "value": "static.prop.streetsign"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetsign"
+     ],
+     "type": "string",
+     "value": "static.prop.streetsign"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "signs"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.streetsign01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD01.SM_StreetAD01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD01.SM_StreetAD01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetsign01"
+     ],
+     "type": "string",
+     "value": "static.prop.streetsign01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetsign01"
+     ],
+     "type": "string",
+     "value": "static.prop.streetsign01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "signs"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.streetsign04": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD04.SM_StreetAD04"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD04.SM_StreetAD04"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetsign04"
+     ],
+     "type": "string",
+     "value": "static.prop.streetsign04"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.streetsign04"
+     ],
+     "type": "string",
+     "value": "static.prop.streetsign04"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "signs"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.swing": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_Swing.SM_Swing"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_Swing.SM_Swing"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.swing"
+     ],
+     "type": "string",
+     "value": "static.prop.swing"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.swing"
+     ],
+     "type": "string",
+     "value": "static.prop.swing"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "furniture"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.swingcouch": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_SwingCouch.SM_SwingCouch"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_SwingCouch.SM_SwingCouch"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.swingcouch"
+     ],
+     "type": "string",
+     "value": "static.prop.swingcouch"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.swingcouch"
+     ],
+     "type": "string",
+     "value": "static.prop.swingcouch"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "furniture"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.trafficcone01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_01.SM_TrafficCones_01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_01.SM_TrafficCones_01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trafficcone01"
+     ],
+     "type": "string",
+     "value": "static.prop.trafficcone01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trafficcone01"
+     ],
+     "type": "string",
+     "value": "static.prop.trafficcone01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "cones"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.36
+   ],
+   "extent": [
+    0.18,
+    0.18,
+    0.36
+   ]
+  },
+  "static.prop.trafficcone02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_02.SM_TrafficCones_02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_02.SM_TrafficCones_02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trafficcone02"
+     ],
+     "type": "string",
+     "value": "static.prop.trafficcone02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trafficcone02"
+     ],
+     "type": "string",
+     "value": "static.prop.trafficcone02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "cones"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.36
+   ],
+   "extent": [
+    0.18,
+    0.18,
+    0.36
+   ]
+  },
+  "static.prop.trafficwarning": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_03.SM_TrafficCones_03"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_03.SM_TrafficCones_03"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trafficwarning"
+     ],
+     "type": "string",
+     "value": "static.prop.trafficwarning"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trafficwarning"
+     ],
+     "type": "string",
+     "value": "static.prop.trafficwarning"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "big"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "signs"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    1.2
+   ],
+   "extent": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  "static.prop.trampoline": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "park_garden"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Trampoline.SM_Trampoline"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Trampoline.SM_Trampoline"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trampoline"
+     ],
+     "type": "string",
+     "value": "static.prop.trampoline"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trampoline"
+     ],
+     "type": "string",
+     "value": "static.prop.trampoline"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "big"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "furniture"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    1.2
+   ],
+   "extent": [
+    1.2,
+    1.2,
+    1.2
+   ]
+  },
+  "static.prop.trashbag": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_TrasdhBag.SM_TrasdhBag"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_TrasdhBag.SM_TrasdhBag"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashbag"
+     ],
+     "type": "string",
+     "value": "static.prop.trashbag"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashbag"
+     ],
+     "type": "string",
+     "value": "static.prop.trashbag"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "bags"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.trashcan01": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_TrashCan01.SM_TrashCan01"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_TrashCan01.SM_TrashCan01"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan01"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan01"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan01"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan01"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "trash_cans"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.trashcan02": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Other/SM_TrashCan02.SM_TrashCan02"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Other/SM_TrashCan02.SM_TrashCan02"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan02"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan02"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan02"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan02"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "trash_cans"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.trashcan03": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_TrashCan03.SM_TrashCan03"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_TrashCan03.SM_TrashCan03"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan03"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan03"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan03"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan03"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "trash_cans"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.trashcan04": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Other/SM_trashCan04.SM_trashCan04"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Other/SM_trashCan04.SM_trashCan04"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan04"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan04"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan04"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan04"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "trash_cans"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.trashcan05": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "garbage"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/SM_Trashcan05.SM_Trashcan05"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/SM_Trashcan05.SM_Trashcan05"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan05"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan05"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.trashcan05"
+     ],
+     "type": "string",
+     "value": "static.prop.trashcan05"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "trash_cans"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.travelcase": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "personal"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_TravelCase.SM_TravelCase"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_TravelCase.SM_TravelCase"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.travelcase"
+     ],
+     "type": "string",
+     "value": "static.prop.travelcase"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.travelcase"
+     ],
+     "type": "string",
+     "value": "static.prop.travelcase"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "small"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "cases"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.4
+   ],
+   "extent": [
+    0.3,
+    0.3,
+    0.4
+   ]
+  },
+  "static.prop.vendingmachine": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "sidewalk"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Static/00_LegacyAssets/SM_CarlaCola.SM_CarlaCola"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Static/00_LegacyAssets/SM_CarlaCola.SM_CarlaCola"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.vendingmachine"
+     ],
+     "type": "string",
+     "value": "static.prop.vendingmachine"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.vendingmachine"
+     ],
+     "type": "string",
+     "value": "static.prop.vendingmachine"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "utilities"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.warningaccident": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_WarningAccident.SM_WarningAccident"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_WarningAccident.SM_WarningAccident"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.warningaccident"
+     ],
+     "type": "string",
+     "value": "static.prop.warningaccident"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.warningaccident"
+     ],
+     "type": "string",
+     "value": "static.prop.warningaccident"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "signs"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "extent": [
+    0.6,
+    0.6,
+    0.75
+   ]
+  },
+  "static.prop.warningconstruction": {
+   "attributes": [
+    {
+     "id": "base_type",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "road"
+    },
+    {
+     "id": "mesh_path",
+     "modifiable": true,
+     "recommended": [
+      "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_WarningConstruction.SM_WarningConstruction"
+     ],
+     "type": "string",
+     "value": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_WarningConstruction.SM_WarningConstruction"
+    },
+    {
+     "id": "role_name",
+     "modifiable": true,
+     "recommended": [
+      "prop"
+     ],
+     "type": "string",
+     "value": "prop"
+    },
+    {
+     "id": "ros_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.warningconstruction"
+     ],
+     "type": "string",
+     "value": "static.prop.warningconstruction"
+    },
+    {
+     "id": "ros_topic_name",
+     "modifiable": true,
+     "recommended": [
+      "static.prop.warningconstruction"
+     ],
+     "type": "string",
+     "value": "static.prop.warningconstruction"
+    },
+    {
+     "id": "size",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "medium"
+    },
+    {
+     "id": "subtype",
+     "modifiable": false,
+     "recommended": [],
+     "type": "string",
+     "value": "construction"
+    }
+   ],
+   "box": "estimated",
+   "centre": [
+    0.0,
+    0.0,
+    0.65
+   ],
+   "extent": [
+    0.4,
+    0.6,
+    0.65
+   ]
+  }
+ }
+}

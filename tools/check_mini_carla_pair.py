@@ -12,7 +12,8 @@ its own under a timeout (a client of another ref waits for a world it cannot
 read), goes through what a run does: the versions, the world and its
 settings, the map and its waypoints, the blueprints, spawning a vehicle and
 driving it, the world snapshot (actors, traffic lights), a sensor's stream,
-and destroying what it spawned.
+a prop (a static actor on ue58-dev: listed by ``get_actors``, though the
+snapshot leaves it out) and destroying what it spawned.
 
 ``--for-wheel`` picks the ref from the installed typesafe-carla: ue58-dev,
 mini-carla's default, when the wheel carries it; else the wheel's default
@@ -82,13 +83,21 @@ def client(host: str, port: int) -> dict[str, object]:
     assert ego.id in [a.id for a in actors], "the vehicle is not among the world's actors"
     lights = actors.filter("traffic.traffic_light*")
 
+    # A prop, which ue58-dev serves as a static actor.
+    props = library.filter("static.prop.*")
+    assert len(props) > 0, "no prop blueprints"
+    cone = world.spawn_actor(library.find("static.prop.constructioncone"), spawn_points[-1])
+    world.tick()
+    assert cone.id in [a.id for a in world.get_actors()], "the prop is not among the world's actors"
+    assert cone.bounding_box.extent.z > 0.0, "the prop has no box"
+
     waypoint = carla_map.get_waypoint(after)
     assert waypoint is not None, "no waypoint at the vehicle"
     geo = carla_map.transform_to_geolocation(after)
 
     gnss.stop()
     assert hits, "the GNSS sensor sent nothing in 40 ticks"
-    for actor in (gnss, ego):
+    for actor in (gnss, cone, ego):
         assert actor.destroy(), f"could not destroy {actor.type_id}"
     world.tick()
     assert ego.id not in [a.id for a in world.get_actors()], "the vehicle is still there after destroy"
@@ -101,6 +110,7 @@ def client(host: str, port: int) -> dict[str, object]:
         "map": carla_map.name,
         "spawn_points": len(spawn_points),
         "vehicle_blueprints": len(vehicles),
+        "prop_blueprints": len(props),
         "traffic_lights": len(lights),
         "moved_m": round(moved, 3),
         "speed_mps": round(speed, 3),

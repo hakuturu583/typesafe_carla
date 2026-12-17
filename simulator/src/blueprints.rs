@@ -4,6 +4,7 @@ use crate::msg::{attr_type as at, b, list, s, u, Vec3};
 use crate::powertrain::carla_blueprints;
 use rmpv::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 
 /// Whether the library keeps the CARLA 0.9.x names beside CARLA UE5's own
 /// (`--legacy-blueprints`). Without them it is CARLA 1.0's: clients that
@@ -17,7 +18,7 @@ pub fn set_legacy(legacy: bool) {
 
 #[derive(Clone, Debug)]
 pub struct AttrDef {
-    pub id: &'static str,
+    pub id: String,
     pub ty: u8,
     pub value: String,
     pub recommended: Vec<String>,
@@ -27,7 +28,7 @@ pub struct AttrDef {
 impl AttrDef {
     fn to_value(&self) -> Value {
         Value::Array(vec![
-            s(self.id),
+            s(&self.id),
             u(self.ty as u64),
             s(&self.value),
             list(&self.recommended, |x| s(x)),
@@ -47,6 +48,8 @@ pub enum BpKind {
     Gnss,
     Imu,
     LaneInvasion,
+    /// A prop (`static.prop.*`): a static obstacle, standing where it is put.
+    Prop,
     /// Needs a renderer (cameras, lidars, radar): spawning it fails.
     Rendering,
 }
@@ -108,14 +111,102 @@ impl Blueprint {
                 _ => 14,
             },
             BpKind::Walker => 12,
+            BpKind::Prop => prop_tag(&self.attrs),
             _ => 0,
         }
     }
 }
 
+/// A prop's semantic tag, as CARLA's tagger reads it from the folder of its
+/// mesh (`/Game/Carla/Static/<Label>/...`): `Dynamic` (21) or `Static` (20).
+fn prop_tag(attrs: &[AttrDef]) -> u8 {
+    let mesh = attrs
+        .iter()
+        .find(|a| a.id == "mesh_path")
+        .map(|a| a.value.as_str())
+        .unwrap_or("");
+    if mesh.contains("/Static/Dynamic/") {
+        21
+    } else {
+        20
+    }
+}
+
+/// CARLA 1.0's props (`data/carla-1.0-props.json`, `tools/carla_props.py`):
+/// their attributes as CARLA lists them, and their boxes.
+fn carla_props() -> &'static serde_json::Value {
+    static DATA: OnceLock<serde_json::Value> = OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!("../data/carla-1.0-props.json"))
+            .expect("data/carla-1.0-props.json")
+    })
+}
+
+fn json_v3(j: &serde_json::Value) -> Option<Vec3> {
+    let a = j.as_array()?;
+    Some(Vec3::new(
+        a.first()?.as_f64()? as f32,
+        a.get(1)?.as_f64()? as f32,
+        a.get(2)?.as_f64()? as f32,
+    ))
+}
+
+/// The props' blueprints.
+fn props() -> Vec<Blueprint> {
+    let Some(props) = carla_props()["props"].as_object() else {
+        return Vec::new();
+    };
+    props
+        .iter()
+        .map(|(id, entry)| {
+            let attrs = entry["attributes"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|a| {
+                            let ty = match a["type"].as_str()? {
+                                "bool" => at::BOOL,
+                                "int" => at::INT,
+                                "float" => at::FLOAT,
+                                "rgb" => at::RGB,
+                                _ => at::STRING,
+                            };
+                            Some(AttrDef {
+                                id: a["id"].as_str()?.to_string(),
+                                ty,
+                                value: a["value"].as_str()?.to_string(),
+                                recommended: a["recommended"]
+                                    .as_array()
+                                    .map(|r| {
+                                        r.iter()
+                                            .filter_map(|x| x.as_str().map(str::to_string))
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
+                                modifiable: a["modifiable"].as_bool().unwrap_or(false),
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let extent = json_v3(&entry["extent"]).unwrap_or(Vec3::new(0.3, 0.3, 0.4));
+            Blueprint {
+                id: id.clone(),
+                tags: id.replace('.', ","),
+                kind: BpKind::Prop,
+                extent,
+                centre: json_v3(&entry["centre"]).unwrap_or(Vec3::new(0.0, 0.0, extent.z)),
+                wheels: 0,
+                base_type: "",
+                attrs,
+            }
+        })
+        .collect()
+}
+
 fn a(id: &'static str, ty: u8, value: &str, modifiable: bool) -> AttrDef {
     AttrDef {
-        id,
+        id: id.to_string(),
         ty,
         value: value.to_string(),
         recommended: vec![],
@@ -125,7 +216,7 @@ fn a(id: &'static str, ty: u8, value: &str, modifiable: bool) -> AttrDef {
 
 fn rec(id: &'static str, ty: u8, values: &[&str]) -> AttrDef {
     AttrDef {
-        id,
+        id: id.to_string(),
         ty,
         value: values[0].to_string(),
         recommended: values.iter().map(|x| x.to_string()).collect(),
@@ -675,6 +766,7 @@ fn library_with(legacy: bool) -> Vec<Blueprint> {
             ],
         ));
     }
+    out.extend(props());
     carla_boxes(&mut out);
     if !legacy {
         out.retain(|bp| match bp.kind {
@@ -694,14 +786,7 @@ fn is_carla_ue5(id: &str) -> bool {
 /// Gives the vehicles and pedestrians CARLA 1.0 has the boxes it reports.
 fn carla_boxes(out: &mut [Blueprint]) {
     let data = carla_blueprints();
-    let v3 = |j: &serde_json::Value| -> Option<Vec3> {
-        let a = j.as_array()?;
-        Some(Vec3::new(
-            a.first()?.as_f64()? as f32,
-            a.get(1)?.as_f64()? as f32,
-            a.get(2)?.as_f64()? as f32,
-        ))
-    };
+    let v3 = json_v3;
     for bp in out {
         let entry = match bp.kind {
             BpKind::Vehicle => data["vehicles"].get(&bp.id),
@@ -732,6 +817,47 @@ mod tests {
         // CARLA 1.0's box.
         let bike = find("vehicle.gazelle.omafiets").unwrap();
         assert_eq!((bike.extent.y, bike.centre.z), (0.33, 0.895));
+    }
+
+    #[test]
+    fn library_has_carla_1_0s_props() {
+        for legacy in [false, true] {
+            let lib = library_with(legacy);
+            let props: Vec<&Blueprint> = lib.iter().filter(|b| b.kind == BpKind::Prop).collect();
+            assert_eq!(props.len(), 82);
+            assert!(props.iter().all(|b| b.id.starts_with("static.prop.")));
+            // The framework's work-zone props.
+            for id in [
+                "static.prop.constructioncone",
+                "static.prop.streetbarrier",
+                "static.prop.warningconstruction",
+                "static.prop.trafficcone01",
+                "static.prop.barrel",
+            ] {
+                let bp = props.iter().find(|b| b.id == id).expect(id);
+                assert!(bp.extent.x > 0.0 && bp.extent.z > 0.0, "{id}");
+                assert_eq!(bp.centre.z, bp.extent.z, "{id} stands on its origin");
+            }
+            // Any mesh: mini-carla reads none, so it has no box for one.
+            assert!(lib.iter().all(|b| b.id != "static.prop.mesh"));
+        }
+        let lib = library_with(false);
+        let cone = lib
+            .iter()
+            .find(|b| b.id == "static.prop.constructioncone")
+            .unwrap();
+        // CARLA's tagger: /Game/Carla/Static/Dynamic/... is Dynamic.
+        assert_eq!(cone.semantic_tag(), 21);
+        let attr = |id: &str| {
+            cone.attrs
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| a.value.as_str())
+        };
+        assert_eq!(
+            (attr("role_name"), attr("subtype"), attr("size")),
+            (Some("prop"), Some("cones"), Some("small"))
+        );
     }
 
     #[test]

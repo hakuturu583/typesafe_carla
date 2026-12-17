@@ -211,6 +211,9 @@ pub enum Kind {
     TrafficSign(usize),
     Sensor(SensorModel),
     WalkerController,
+    /// A prop (`static.prop.*`): it stands where it is put, and stops what
+    /// runs into it.
+    Prop,
 }
 
 #[derive(Clone, Debug)]
@@ -244,6 +247,19 @@ impl Actor {
     }
     pub fn is_body(&self) -> bool {
         matches!(self.kind, Kind::Vehicle(_) | Kind::Walker(_))
+    }
+    pub fn is_prop(&self) -> bool {
+        matches!(self.kind, Kind::Prop)
+    }
+    /// What ue58-dev's `get_static_actors` serves, and its per-tick world
+    /// snapshot leaves out: the actors that cannot move (the map's traffic
+    /// lights and signs, and props).
+    pub fn is_static_actor(&self) -> bool {
+        self.is_static() || self.is_prop()
+    }
+    /// Takes part in the collision pass: a body, or a prop it can run into.
+    pub fn is_solid(&self) -> bool {
+        self.is_body() || self.is_prop()
     }
     /// The name `get_actor_name` and the level queries report.
     pub fn name(&self) -> String {
@@ -1288,6 +1304,7 @@ impl World {
                 ..Default::default()
             }),
             BpKind::WalkerController => Kind::WalkerController,
+            BpKind::Prop => Kind::Prop,
             k => Kind::Sensor(SensorModel {
                 kind: k,
                 tick: desc.attr_f32("sensor_tick").unwrap_or(0.0),
@@ -1323,6 +1340,17 @@ impl World {
                 };
                 actor.tags = vec![12];
             }
+            // CARLA spawns a prop without physics: it stays where it is put.
+            Kind::Prop => {
+                actor.bbox = BoundingBox {
+                    location: bp.centre,
+                    extent: bp.extent,
+                    rotation: Rotation::default(),
+                };
+                actor.tags = vec![bp.semantic_tag()];
+                actor.physics = false;
+                actor.gravity = false;
+            }
             _ => {}
         }
         // A rendering sensor gets a stream too, so that `listen` works; nothing
@@ -1342,7 +1370,7 @@ impl World {
             if let Some(other) = self
                 .actors
                 .values()
-                .find(|o| o.is_body() && o.collisions && Footprint::of(o).overlaps(&me))
+                .find(|o| o.is_solid() && o.collisions && Footprint::of(o).overlaps(&me))
             {
                 return Err(format!(
                     "Spawn failed because of collision at spawn position (with actor {})",
@@ -1351,7 +1379,11 @@ impl World {
             }
         }
         let id = actor.id;
+        let static_actor = actor.is_static_actor();
         self.actors.insert(id, actor);
+        if static_actor {
+            self.bump_static_version();
+        }
         self.record(|r, w| {
             r.add_actor(w, &w.actors[&id], tf);
             if parent != 0 {
@@ -1365,6 +1397,9 @@ impl World {
         match self.actors.get(&id) {
             Some(a) if !a.is_static() && !matches!(a.kind, Kind::Spectator) => {}
             _ => return false,
+        }
+        if self.actors[&id].is_prop() {
+            self.bump_static_version();
         }
         self.record(|r, _| r.del_actor(id));
         if let Some(stream) = self.actors.remove(&id).and_then(|a| a.stream) {
@@ -1642,7 +1677,7 @@ impl World {
         let mut bodies: Vec<Footprint> = self
             .actors
             .values()
-            .filter(|a| a.is_body() && a.collisions)
+            .filter(|a| a.is_solid() && a.collisions)
             .map(Footprint::of)
             .collect();
         bodies.sort_by(|a, b| (a.c[0] - a.r).total_cmp(&(b.c[0] - b.r)));
@@ -1652,11 +1687,21 @@ impl World {
             .filter(|a| matches!(a.kind, Kind::Walker(_)))
             .map(|a| a.id)
             .collect();
+        let prop: HashSet<ActorId> = self
+            .actors
+            .values()
+            .filter(|a| a.is_prop())
+            .map(|a| a.id)
+            .collect();
         let mut now = HashSet::new();
         for (i, a) in bodies.iter().enumerate() {
             for b in &bodies[i + 1..] {
                 if b.c[0] - b.r > a.c[0] + a.r {
                     break;
+                }
+                // Props stand still: two never run into each other.
+                if prop.contains(&a.id) && prop.contains(&b.id) {
+                    continue;
                 }
                 let pair = (a.id.min(b.id), a.id.max(b.id));
                 // Contact once the boxes overlap as deep as CARLA's meshes
@@ -1694,12 +1739,17 @@ impl World {
     /// Two bodies in contact that close on each other go on as a perfectly
     /// inelastic crash leaves them: the vehicles at the pair's common
     /// velocity, which momentum keeps, so one pushes the other rather than
-    /// drive through it.
+    /// drive through it. What runs into a prop is blocked (`block`).
     fn press(&mut self, x: ActorId, y: ActorId) {
         let (ax, ay) = (&self.actors[&x], &self.actors[&y]);
         let gap = ay.tf.location.sub(&ax.tf.location);
         let closing = ay.vel.sub(&ax.vel);
         if gap.x * closing.x + gap.y * closing.y >= 0.0 {
+            return;
+        }
+        if ax.is_prop() || ay.is_prop() {
+            let mover = if ax.is_prop() { y } else { x };
+            self.block(mover);
             return;
         }
         let mass = |a: &Actor| match &a.kind {
@@ -1721,6 +1771,22 @@ impl World {
                 v.accel = 0.0;
                 a.vel = fwd.scale(speed);
             }
+        }
+    }
+
+    /// A body that runs into a prop is stopped where the step began, as at a
+    /// wall: the prop does not move (CARLA spawns it without physics), and
+    /// the body does not go on into it, however it is driven.
+    fn block(&mut self, id: ActorId) {
+        let dt = self.last_dt as f32;
+        let a = self.actors.get_mut(&id).unwrap();
+        a.tf.location.x -= a.vel.x * dt;
+        a.tf.location.y -= a.vel.y * dt;
+        a.vel = Vec3::ZERO;
+        a.acc = Vec3::ZERO;
+        if let Kind::Vehicle(v) = &mut a.kind {
+            v.set_speed(0.0);
+            v.accel = 0.0;
         }
     }
 
@@ -1806,7 +1872,8 @@ impl World {
                     for o in self.actors.values() {
                         if o.id == a.parent
                             || o.id == a.id
-                            || !(o.is_body() || (o.is_static() && !m.only_dynamics))
+                            || !(o.is_body()
+                                || ((o.is_static() || o.is_prop()) && !m.only_dynamics))
                         {
                             continue;
                         }
@@ -1858,7 +1925,7 @@ impl World {
         let records: Vec<&Actor> = self
             .actors
             .values()
-            .filter(|a| legacy || !a.is_static())
+            .filter(|a| legacy || !a.is_static_actor())
             .collect();
         let header = if legacy { 36 } else { 40 };
         let mut buf = sensor_header(
@@ -2325,6 +2392,127 @@ mod tests {
             w.tick();
         }
         assert!(w.actors[&wid].tf.location.x > x0 + 1.0);
+    }
+
+    #[test]
+    fn a_prop_stands_and_stops_what_runs_into_it() {
+        let mut w = world();
+        let car_at = Transform {
+            location: Vec3::new(30.0, 1.75, 0.0),
+            rotation: Rotation::default(),
+        };
+        let car = w.spawn(desc("vehicle.ue4.audi.tt"), car_at, 0).unwrap();
+        let collision = w
+            .spawn(desc("sensor.other.collision"), Transform::default(), car)
+            .unwrap();
+        let cone_at = |x: f32, y: f32| Transform {
+            location: Vec3::new(x, y, w.ground_z(x, y, 0.0) + 0.05),
+            rotation: Rotation::default(),
+        };
+        let (here, beside) = (cone_at(45.0, 1.75), cone_at(45.2, 1.75));
+        let before = (
+            w.snapshot_as(0.05, false).len(),
+            w.snapshot_as(0.05, true).len(),
+        );
+        let version = w.static_version;
+        let cone = w
+            .spawn(desc("static.prop.constructioncone"), here, 0)
+            .unwrap();
+        // Two props may stand together; they never collide.
+        let other = w
+            .spawn(desc("static.prop.constructioncone"), beside, 0)
+            .unwrap();
+        assert_eq!(
+            w.static_version,
+            version + 2,
+            "clients refetch the static actors"
+        );
+        assert_eq!(w.actors[&cone].tags, vec![21]);
+        assert_eq!(
+            w.actors[&cone].bbox.location.z,
+            w.actors[&cone].bbox.extent.z
+        );
+        // A body is not spawned into a prop.
+        assert!(w
+            .spawn(desc("walker.pedestrian.0015"), here, 0)
+            .unwrap_err()
+            .contains("collision"));
+        // Not the level's (it can be destroyed), but a static actor, which
+        // ue58-dev's snapshot leaves out and CARLA 1.0's carries.
+        assert!(!w.actors[&cone].is_static() && w.actors[&cone].is_static_actor());
+        let size = |w: &World, legacy: bool| w.snapshot_as(0.05, legacy).len();
+        assert_eq!(size(&w, false), before.0);
+        assert_eq!(size(&w, true), before.1 + 2 * ACTOR_STATE_SIZE);
+        if let Kind::Vehicle(v) = &mut w.actors.get_mut(&car).unwrap().kind {
+            v.control.throttle = 1.0;
+        }
+        let stream = w.actors[&collision].stream.unwrap();
+        w.streams.open_replayed(stream);
+        w.take_outbox();
+        let mut hit = false;
+        for _ in 0..120 {
+            w.tick();
+            hit |= w.take_outbox().iter().any(|(s, _)| *s == stream);
+        }
+        assert!(hit, "the collision sensor reports the cone");
+        assert!(w.contacts.contains(&(car, cone)));
+        assert!(!w.contacts.contains(&(cone, other)));
+        // The car is stopped at the cone (within a tick's travel), and stays
+        // there at full throttle; the cone stands.
+        let x = w.actors[&car].tf.location.x;
+        let front = x + w.actors[&car].bbox.extent.x;
+        assert!(front < 46.0, "{front}");
+        for _ in 0..40 {
+            w.tick();
+        }
+        assert!((w.actors[&car].tf.location.x - x).abs() < 0.05);
+        assert_eq!(w.actors[&cone].tf.location, here.location);
+        assert_eq!(w.actors[&cone].vel, Vec3::ZERO);
+        // Taken away, it frees the road.
+        assert!(w.destroy(cone));
+        assert_eq!(w.static_version, version + 3);
+        assert!(!w.contacts.iter().any(|&(a, b)| a == cone || b == cone));
+    }
+
+    #[test]
+    fn the_obstacle_sensor_sees_a_prop_unless_only_dynamics() {
+        for (only_dynamics, seen) in [("false", true), ("true", false)] {
+            let mut w = world();
+            let car_at = Transform {
+                location: Vec3::new(30.0, 1.75, 0.0),
+                rotation: Rotation::default(),
+            };
+            let car = w.spawn(desc("vehicle.ue4.audi.tt"), car_at, 0).unwrap();
+            let mut d = desc("sensor.other.obstacle");
+            d.attributes.push(AttributeValue {
+                id: "distance".into(),
+                ty: crate::msg::attr_type::FLOAT,
+                value: "20".into(),
+            });
+            d.attributes.push(AttributeValue {
+                id: "only_dynamics".into(),
+                ty: crate::msg::attr_type::BOOL,
+                value: only_dynamics.into(),
+            });
+            let at = Transform {
+                location: Vec3::new(2.5, 0.0, 1.0),
+                rotation: Rotation::default(),
+            };
+            let sensor = w.spawn(d, at, car).unwrap();
+            let z = w.ground_z(40.0, 1.75, 0.0);
+            let barrier = Transform {
+                location: Vec3::new(40.0, 1.75, z),
+                rotation: Rotation::default(),
+            };
+            w.spawn(desc("static.prop.streetbarrier"), barrier, 0)
+                .unwrap();
+            let stream = w.actors[&sensor].stream.unwrap();
+            w.streams.open_replayed(stream);
+            w.take_outbox();
+            w.tick();
+            let got = w.take_outbox().iter().any(|(s, _)| *s == stream);
+            assert_eq!(got, seen, "only_dynamics={only_dynamics}");
+        }
     }
 
     /// An Audi A2 (front 1.86 m ahead of its centre) heading east towards
