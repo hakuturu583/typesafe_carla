@@ -16,9 +16,29 @@ from typing import Any, ClassVar, TypeVar
 __all__ = ["_Enum", "_Flag", "_finish"]
 
 
+def _member_str(member: IntEnum | IntFlag) -> str:
+    """The member's name, as the Python API prints it ("Red", not "0" or
+    "TrafficLightState.Red"); a combination of flags that has no name of its
+    own prints its value."""
+    name = member.name
+    return name if name else str(int(member))
+
+
+def _member_format(member: IntEnum | IntFlag, spec: str) -> str:
+    """f"{member}" is str(member); a format spec formats the value
+    (f"{member:d}", f"{member:03}"), as an int's."""
+    return str(member) if not spec else format(int(member), spec)
+
+
 class _Enum(IntEnum):
     names: ClassVar[dict[str, Any]]
     values: ClassVar[dict[int, Any]]
+
+    def __str__(self) -> str:
+        return _member_str(self)
+
+    def __format__(self, format_spec: str) -> str:
+        return _member_format(self, format_spec)
 
 
 class _Flag(IntFlag):
@@ -26,6 +46,12 @@ class _Flag(IntFlag):
 
     names: ClassVar[dict[str, Any]]
     values: ClassVar[dict[int, Any]]
+
+    def __str__(self) -> str:
+        return _member_str(self)
+
+    def __format__(self, format_spec: str) -> str:
+        return _member_format(self, format_spec)
 
 
 _E = TypeVar("_E", bound=type[_Enum] | type[_Flag])

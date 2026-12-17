@@ -84,18 +84,25 @@ uv run ty check --error deprecated main.py
   not).
 - **Using a `None` lookup result** raises `AttributeError`, as in Python
   (Codon: `ValueError`, "optional unpack failed").
-- **Enumerations are `IntEnum`s** (`IntFlag` for the bit flags). On Python
-  3.11+ `str(member)` is its value (`"2"`, where Codon and the official API
-  give `"RL"`): use `.name`. A value outside the enumeration
-  (`carla.VehicleDoor(4)`) raises `ValueError`.
+- **Enumerations are `IntEnum`s** (`IntFlag` for the bit flags).
+  `str(member)` and f-strings still give the member's name (`"RL"`), as
+  before and as in the official API (a format spec such as `:d` formats the
+  value). A value outside the enumeration (`carla.VehicleDoor(4)`) now
+  raises `ValueError`; Codon and the official API accepted it.
 - **`==` between unrelated types** answers `False`, as in the official API
   (Codon: a compile error).
 - **Vector variables rebind.** `loc = loc + offset` makes `loc` a `Vector3D`
   and `loc /= k` works, as in the official API (Codon: compile errors). Pass
   it where a `Location` is expected and it converts with a warning, as
   before.
-- **`raw_data`** is a `memoryview`: unlike Codon's `RawData`, it is not
-  hashable.
+- **`raw_data`** is a read-only `memoryview` of the measurement's buffer
+  (Codon: a `RawData` view): writing through it raises `TypeError`, and
+  unlike `RawData` it is not hashable.
+- **`listen()` callbacks get the measurement's own class** (`Image`,
+  `IMUMeasurement`, ...), as in the official API; Codon passed a
+  `SensorData`. Every measurement class derives from `SensorData`, so
+  `data.as_image()` keeps working, and a callback is still typed
+  `Callable[[SensorData], object]`.
 - **The GIL** is released around every native call (`ctypes`), as before
   with the CPython package; `TYPESAFE_CARLA_HOLD_GIL=1` still keeps it held.
   `attach_current_thread()` / `detach_current_thread()` do nothing.

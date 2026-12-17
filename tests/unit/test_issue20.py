@@ -46,6 +46,14 @@ assert int(carla.VehicleWheelLocation.BR_Wheel) == 3
 assert carla.VehicleWheelLocation.names["FL_Wheel"] == carla.VehicleWheelLocation.FL_Wheel
 assert carla.VehicleWheelLocation.BR_Wheel.name == "BR_Wheel"
 assert carla.VehicleDoor.RL.name == "RL"
+# str() and f-strings give the member's name, as the Python API's enums do
+# (not IntEnum's "2"); a format spec formats the value.
+assert str(carla.VehicleDoor.RL) == "RL" and f"{carla.VehicleDoor.RL}" == "RL"
+assert f"{carla.VehicleDoor.RL:d}" == "2" and f"{carla.VehicleDoor.RL:03}" == "002"
+assert str(carla.VehicleWheelLocation.BR_Wheel) == "BR_Wheel"
+assert str(carla.TrafficLightState.Red) == "Red" and "%s" % carla.TrafficLightState.Green == "Green"
+assert str(carla.VehicleLightState.NONE) == "NONE" and f"{carla.MapLayer.All}" == "All"
+assert str(carla.VehicleLightState.Position | carla.VehicleLightState.LowBeam) == "3"
 # IntEnums: a value outside the enumeration is a ValueError.
 try:
     carla.VehicleDoor(4)

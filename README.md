@@ -169,7 +169,8 @@ Notes on Milestone 4:
   `names` (member name → member) and `values` (value → member; where members
   share a value, the last one declared, e.g. `LaneMarkingColor.values[0]` is
   `White`). The integer enumerations (`TrafficLightState`, `LaneType`,
-  `CityObjectLabel`, ...) are `IntEnum` classes (`IntFlag` for the bit flags),
+  `CityObjectLabel`, ...) are `IntEnum` classes (`IntFlag` for the bit flags;
+  `str()` gives the member's name, as in the Python API),
   so `names` / `values` come from one shared implementation (`_enum.py`); a
   misspelt member is a type error (`Class TrafficLightState has no attribute
   Purple`). `names` and `values` are class attributes, as in the Python API.
@@ -184,8 +185,8 @@ Notes on issue #20 (Vehicle and Walker API gaps):
   `int(carla.VehicleDoor.All)` gives the value. `VehicleDoor` has the Python API's
   members (`FL`, `FR`, `RL`, `RR`, `All`); LibCarla's `Hood` and `Trunk` have no named
   members, as in the Python API, and `carla.VehicleDoor(4)` raises `ValueError` (the Python API
-  accepts any int there). As `IntEnum`s, members print as their value with `str()` on Python
-  3.11+ (`str(carla.VehicleDoor.RL)` is `"2"`, the Python API's is `"RL"`); use `.name`.
+  accepts any int there). `str()` and f-strings give the member's name, as in the Python API
+  (`str(carla.VehicleDoor.RL)` is `"RL"`); a format spec formats the value (`f"{door:d}"`).
 - **Depends on the LibCarla version.** `Vehicle.get_telemetry_data()` and
   `Vehicle.get_vehicle_bone_world_transforms()` call LibCarla methods that ue5-dev has
   and CARLA 0.10.0 does not. Built against LibCarla 0.10.0, they raise `CarlaError`
