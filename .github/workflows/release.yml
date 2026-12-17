@@ -650,7 +650,7 @@ jobs:
           python -m venv /tmp/pair
           /tmp/pair/bin/pip install tsc/*.whl mc/*.whl
           cd /tmp
-          /tmp/pair/bin/python "$GITHUB_WORKSPACE/tools/check_mini_carla_pair.py"
+          /tmp/pair/bin/python "$GITHUB_WORKSPACE/tools/check_mini_carla_pair.py" --for-wheel
 
   publish:
     name: publish typesafe-carla to ${{ needs.resolve.outputs.index }}
@@ -814,7 +814,7 @@ jobs:
           done
           # The two packages as the index serves them talk to each other.
           unset TYPESAFE_CARLA_CARLA_REF
-          /tmp/user/bin/python "$GITHUB_WORKSPACE/tools/check_mini_carla_pair.py"
+          /tmp/user/bin/python "$GITHUB_WORKSPACE/tools/check_mini_carla_pair.py" --for-wheel
 
   # Last: the GitHub release appears only once the packages are on PyPI. The
   # auto-release path drafted it in `release`; a hand-cut tag gets one here.

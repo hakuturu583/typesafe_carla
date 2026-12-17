@@ -1,6 +1,7 @@
 """Checks that mini-carla and typesafe_carla of one release talk to each other.
 
     python tools/check_mini_carla_pair.py [--carla-ref REF] [--timeout SECONDS]
+    python tools/check_mini_carla_pair.py --for-wheel [--timeout SECONDS]
 
 Run with both packages installed (the release's wheels, or the ones an index
 serves). mini-carla is started with its own defaults: no ``--carla-ref`` and
@@ -12,6 +13,12 @@ read), goes through what a run does: the versions, the world and its
 settings, the map and its waypoints, the blueprints, spawning a vehicle and
 driving it, the world snapshot (actors, traffic lights), a sensor's stream,
 and destroying what it spawned.
+
+``--for-wheel`` picks the ref from the installed typesafe-carla: ue58-dev,
+mini-carla's default, when the wheel carries it; else the wheel's default
+ref, which mini-carla is then told with ``--carla-ref`` (a release of other
+refs only, e.g. a single-ref tag). A ref mini-carla does not know is reported
+and skipped.
 
 Exits non-zero, saying what failed. Used by the release workflow before the
 packages are published and again once they are on the index.
@@ -27,6 +34,8 @@ import sys
 
 DEFAULT_REF = "ue58-dev"
 REF_ENV = "TYPESAFE_CARLA_CARLA_REF"
+#: The refs mini-carla's --carla-ref accepts (simulator/src/odr.rs).
+KNOWN_REFS = ("ue58-dev", "1.0", "ue5-dev", "0.10.0")
 
 
 def client(host: str, port: int) -> dict[str, object]:
@@ -106,6 +115,9 @@ def main() -> int:
     ap.add_argument(
         "--carla-ref", default=DEFAULT_REF, help=f"the client's CARLA ref (default {DEFAULT_REF})"
     )
+    ap.add_argument(
+        "--for-wheel", action="store_true", help="pick the ref from the refs the installed wheel carries"
+    )
     ap.add_argument("--timeout", type=float, default=300.0, help="seconds the client may take")
     ap.add_argument("--client", nargs=2, metavar=("HOST", "PORT"), help=argparse.SUPPRESS)
     a = ap.parse_args()
@@ -125,18 +137,33 @@ def main() -> int:
         )
         return 1
 
+    client_ref = a.carla_ref
+    server_args: list[str] = []
+    if a.for_wheel:
+        from typesafe_carla import paths
+
+        carried = list(paths.carla_refs())
+        if DEFAULT_REF not in carried:
+            client_ref = carried[0]
+            if client_ref not in KNOWN_REFS:
+                print(f"the wheel carries {', '.join(carried)}, none of which mini-carla follows: skipped")
+                return 0
+            server_args = ["--carla-ref", client_ref]
+
     # mini-carla's own default ref: nothing in its environment picks one.
     server_env = {k: v for k, v in os.environ.items() if k != REF_ENV}
     saved = os.environ.copy()
     os.environ.clear()
     os.environ.update(server_env)
     try:
-        sim = mini_carla.Simulator(port=0, sync=True, fixed_delta=0.05, auto_build=False).start()
+        sim = mini_carla.Simulator(
+            port=0, sync=True, fixed_delta=0.05, auto_build=False, extra_args=server_args
+        ).start()
     finally:
         os.environ.clear()
         os.environ.update(saved)
     try:
-        env = dict(os.environ, **{REF_ENV: a.carla_ref})
+        env = dict(os.environ, **{REF_ENV: client_ref})
         try:
             done = subprocess.run(
                 [sys.executable, os.path.abspath(__file__), "--client", "127.0.0.1", str(sim.port)],
@@ -147,8 +174,8 @@ def main() -> int:
             )
         except subprocess.TimeoutExpired:
             print(
-                f"the {a.carla_ref} client of typesafe-carla {typesafe_carla.__version__} did not finish in "
-                f"{a.timeout:.0f} s against mini-carla {mini_carla.__version__} (default ref)",
+                f"the {client_ref} client of typesafe-carla {typesafe_carla.__version__} did not finish in "
+                f"{a.timeout:.0f} s against mini-carla {mini_carla.__version__} ({' '.join(server_args) or 'default ref'})",
                 file=sys.stderr,
             )
             print(sim.read_log()[-4000:], file=sys.stderr)
@@ -161,8 +188,8 @@ def main() -> int:
         return 1
     print(done.stdout.strip())
     print(
-        f"mini-carla {mini_carla.__version__} (default ref) and typesafe-carla "
-        f"{typesafe_carla.__version__} ({a.carla_ref} client): OK"
+        f"mini-carla {mini_carla.__version__} ({' '.join(server_args) or 'default ref'}) and typesafe-carla "
+        f"{typesafe_carla.__version__} ({client_ref} client): OK"
     )
     return 0
 
