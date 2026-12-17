@@ -3,19 +3,19 @@
 `import typesafe_carla.carla as carla` in a browser (Pyodide), with the
 production client underneath: LibCarla's own client and typesafe_carla's C
 ABI shim, compiled with Emscripten, talking to a mini-carla linked into the
-same WebAssembly module. Status: **prototype** -- the native stack below the
-Python layer is the production code; the Python layer is a stand-in for the
-end-to-end slice (see "Python layer").
+same WebAssembly module. The Python layer is the typed package itself
+(`python/typesafe_carla/carla`, over the C ABI through ctypes), unchanged.
 
 ```
-Python (Pyodide)   typesafe_carla.carla          prototype: python/carla_prototype.py
-                        │                         target: pycarla's _runtime.py + _spec.json
+Python (Pyodide)   typesafe_carla.carla          python/typesafe_carla/carla (ctypes)
+                        │
                         ▼
 CPython extension  _native.cpython-314-wasm32-emscripten.so   (one side module)
   ext/_native.c         │  C ABI (native/include/typesafe_carla/ffi.h), unchanged
   native/src/*.cpp      ▼  the shim, unchanged
   LibCarla client       │  carla::client / road / opendrive / geom ..., unchanged
-                        │    + pyodide/carla-patches (wasm32: size_t is 32 bits)
+                        │    + pyodide/carla-patches (wasm32 widths, no threads)
+                        │    + LIBCARLA_TM_SINGLE_THREADED (cmake/carla-patches/0004)
   transport/            ▼  carla/rpc/Client.h, carla/streaming/Client.h shadowed:
                         │    msgpack-rpc bytes and stream payloads, in-process
   simulator/capi (Rust) ▼  mc_inproc_call -> mini_carla::rpc::dispatch (the TCP
@@ -40,16 +40,81 @@ release fixes its Emscripten, Python and wheel platform).
 
 ```sh
 npm install pyodide@314.0.8
-node pyodide/tests/smoke.mjs dist-pyodide/*.whl         # the slice, in Pyodide
+pip download --no-deps -d wheels typing_extensions    # no micropip network in Node
+node pyodide/tests/smoke.mjs dist-pyodide/*.whl --with wheels/typing_extensions-*.whl
+#   [--env NAME=VALUE]... [script.py]: another script (default: tests/slice.py)
 python pyodide/tests/compare_native.py --wheel dist-pyodide/*.whl \
     --mini-carla simulator/target/release/mini-carla \
-    --python <python with typesafe-carla> --node-modules node_modules
+    --python <python with typesafe-carla> --node-modules node_modules \
+    --with wheels/typing_extensions-*.whl [--fixture]
 ```
 
-`tests/slice.py` is run unchanged by both clients: natively (the CPython
-package over TCP to the `mini-carla` executable) and in Pyodide
-(in-process). `compare_native.py` requires the two results to be equal; they
-are, to the last bit (positions, waypoint `s`).
+`compare_native.py` runs two scripts unchanged with both clients: natively
+(the CPython package over TCP to a fresh `mini-carla --sync --fixed-delta
+0.05`) and in Pyodide (in-process).
+
+- `tests/slice.py`, the end-to-end slice: the results are equal, to the last
+  bit.
+- `tests/parity/trace.py`, the wide trace (every recorded section), compared
+  by `tests/parity/compare.py --pyodide`. The comparison is exact except
+  where the two builds differ by construction; each exception is listed in
+  `compare.py` with why:
+  - `UNORDERED`: lists LibCarla builds by iterating `std::unordered_map`s
+    (topology, `generate_waypoints`, landmarks, crosswalks). Emscripten's
+    libc++ and glibc's libstdc++ order buckets differently, so the same
+    items come in another order: compared as multisets.
+  - `LIBM_TOLERANCE`: floats derived from libm, in the simulated state of
+    moving actors (vehicle and walker motion, sensor readings of a moving
+    vehicle). mini-carla calls the C library's `sin`, `cos`, `atan2`, ...:
+    glibc natively, musl in Emscripten, which round some results
+    differently in the last bit. Allowed: 4 units in the last place of the
+    value's precision (float32 for CARLA's float fields). Observed (CARLA
+    1.0): at most 2 float32 ulps.
+  Sensor messages are compared for the frames both runs received (natively
+  a stream connects asynchronously, so the first frame varies).
+
+`pyodide/tests/in_process.py` (run with `smoke.mjs`) checks the in-process
+simulator below.
+
+## The in-process simulator
+
+There is no `mini-carla` process to launch in Pyodide. A launcher -- such
+as autoware_carla_scenario's -- finds the in-process one through an entry
+point, the only coupling between the two:
+
+| | |
+|---|---|
+| entry point group | `autoware_carla_scenario.in_process_simulator` |
+| name | `mini_carla` |
+| object | `typesafe_carla.carla.in_process:InProcessSimulator` (a class; `InProcessSimulator(port=2000)`) |
+
+It is registered in `pyproject.toml` and in the Pyodide wheel
+(`build_wheel.py`, `entry_points.txt`). The contract:
+
+```python
+class InProcessSimulator(Protocol):
+    def serve_map(self, name: str, xodr_path: str) -> None: ...
+    def close(self) -> None: ...
+```
+
+- `serve_map(name, xodr_path)` offers the OpenDRIVE file `xodr_path` (a path
+  on Pyodide's virtual file system) as the map `name` and loads it. The
+  last component of `name` is the map's short name (`"Carla/Maps/Town01"`:
+  `Town01`), as `load_world` and `get_available_maps` use it. Calling it
+  again replaces the map (the previous map's actors are gone). A missing
+  file raises `FileNotFoundError`, a file the server cannot load
+  `CarlaError`.
+- After `serve_map`, a plain `carla.Client(host, port)` in the same process
+  connects to it, whatever the port. The world is synchronous
+  (`fixed_delta_seconds` 0.05), as `mini-carla --sync`'s.
+- `close()` stops serving and frees the server once no client holds it; a
+  later client gets a fresh default world (GridTown). Closing again does
+  nothing. It is also a context manager.
+- Natively there is no in-process server: constructing it raises
+  `CarlaError` (launch the executable instead).
+
+Underneath are mini-carla's `mc_inproc_serve_map` and `mc_inproc_stop`
+(`simulator/capi`).
 
 ## The seam
 
@@ -75,24 +140,30 @@ frame's snapshot already in the episode, which is what LibCarla's
 `SynchronizeFrame` waits for; sensor data arrives the same way, and the shim
 queues it for typesafe_carla's dispatch points as it does natively.
 
+Where LibCarla would wait for another thread, `pyodide/carla-patches/0002`
+does the work inline:
+
+- `wait_for_tick()`: an asynchronous world (which nothing ticks in real
+  time) ticks once and the frame is delivered at once
+  (`mc_inproc_await_tick`); a synchronous world, which only a client's
+  `tick()` advances, raises the timeout the wait would end in, at once
+  (natively it blocks until another client ticks).
+- Traffic Manager: built with `LIBCARLA_TM_SINGLE_THREADED`
+  (`cmake/carla-patches/0004`): no RPC server or client and no worker
+  thread; the TM starts synchronous and `World.tick()` steps it. Its
+  episode reset runs inline instead of on a reset thread.
+
 ## Known gaps
 
-- Traffic Manager: `TrafficManagerLocal` runs a worker thread and an rpclib
-  server (`TrafficManagerServer`); neither exists here. The rpclib server and
-  client symbols are left undefined (they abort if reached), so
-  `set_autopilot` / `get_trafficmanager` fail. Needs a single-threaded TM
-  mode (the synchronous-mode step run inline from `tick()`), proposed upstream
-  or as a patch here.
-- `wait_for_tick()` in synchronous mode waits for a tick no one else can
-  make: it times out (natively it blocks until another client ticks).
-- Asynchronous mode: nothing ticks the world in real time; the in-process
-  world is synchronous (as `mini-carla-wasm`'s).
-- Server lifecycle: every `Client(host, port)` reaches the in-process server
-  for that port, made on first use with the executable's defaults
-  (`mc_inproc_start` to choose map, seed, CARLA ref). The `mini_carla`
-  launcher's Pyodide flavour should call it instead of spawning a process.
+- Traffic Manager: asynchronous mode (`set_synchronous_mode(False)`) still
+  starts a worker thread, which fails here. CARLA 0.10.0's TM steps on its
+  worker thread even in synchronous mode, so a 0.10.0 build has no working
+  TM (the release refs ue5-dev, ue58-dev and 1.0 do).
+- V2X: CAM payloads are LibCarla structs copied as bytes, with `long`
+  fields (32 bits on wasm32, 64 natively). mini-carla sends none; a payload
+  from a 64-bit server would be misread.
 - `carla/Version.h`: `build.sh` fetches a commit as the native build does,
-  but applies the wasm32 patch to the work tree first, so the string reads
+  but applies the patches to the work tree first, so the string reads
   `1.0-<hash>-dirty` where the native one reads `1.0-<hash>`. Only the
   version-mismatch warning text differs; computing it before patching (as
   `cmake/FetchCarla.cmake` does) makes it equal.
@@ -101,10 +172,11 @@ queues it for typesafe_carla's dispatch points as it does natively.
 
 Codon cannot target Pyodide: its LLVM is built for the host and NVPTX only,
 and `--pyext` hard-codes a 64-bit CPython ABI (`PyObject` as `{i64, ptr}`),
-while Pyodide is wasm32. So `_carla.so` -- the Codon library compiled as an
-extension -- has no Pyodide build, and the production Python API (pycarla's
-generated `_runtime.py` + `_spec.json` over `_carla`) needs another `_carla`.
+while Pyodide is wasm32. So the Codon-built `_carla.so` has no Pyodide build.
 
-`ctypes` works in Pyodide against this module (checked:
-`ctypes.CDLL(_native.__file__).tsc_client_create(...)`), so the C ABI is
-reachable from Python with the declarations `_ffi.codon` already has.
+`ctypes` works in Pyodide against this module, so the typed package --
+`typesafe_carla.carla` over the C ABI through ctypes (`_loader.py` loads
+`_native*.so` under Emscripten) -- runs unchanged. Its ctypes declarations
+must match the C ABI's widths on wasm32 too (`size_t` and `long` are 32
+bits there): `tests/test_ctypes_widths.py` checks every buffer the package
+passes.
