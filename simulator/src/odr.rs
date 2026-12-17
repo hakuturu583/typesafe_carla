@@ -87,7 +87,13 @@ const SIGNAL_BOX_BACK: f64 = SIGNAL_BOX_HALF_LENGTH + 1.5;
 /// (ue58-dev), rather than by the sign of the signal's `<validity>` lane, as
 /// if right-hand traffic (ue5-dev, CARLA 1.0): on a left-hand-traffic lane
 /// those put it `SIGNAL_BOX_BACK` past the signal, held within the lane.
-static BOXES_BY_DIRECTION: AtomicBool = AtomicBool::new(false);
+static BOXES_BY_DIRECTION: AtomicBool = AtomicBool::new(true);
+
+/// The CARLA ref followed unless [`set_carla_ref`] says otherwise: ue58-dev,
+/// the client autoware_carla_scenario runs mini-carla with. The statics it
+/// sets (`BOXES_BY_DIRECTION`, `world`'s legacy snapshot, `geo`'s mode) start
+/// as this ref's.
+pub const DEFAULT_CARLA_REF: &str = "ue58-dev";
 
 /// The CARLA ref whose behaviour to follow where refs differ
 /// (`BOXES_BY_DIRECTION`, the geolocation: `geo::Mode`). Applies to maps
