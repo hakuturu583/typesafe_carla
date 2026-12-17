@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import traceback
 from collections.abc import Callable
 from typing import Any
@@ -353,6 +354,10 @@ def _sensors() -> Any:
         got[type_id] = []
         s.listen(lambda data, key=type_id: got[key].append(describe(data)))
         sensors.append(s)
+    # Natively each stream connects over its own TCP connection, in the
+    # background: give them time to, or a sensor may miss all 8 frames (no
+    # effect on the simulation; in-process the streams are connected at once).
+    time.sleep(0.5)
     ego.apply_control(carla.VehicleControl(throttle=1.0))
     for _ in range(8):
         world.tick()
