@@ -1,6 +1,6 @@
 # Populate the town: autopilot vehicles under the Traffic Manager and walkers
 # with AI controllers, in synchronous mode. Then remove everything.
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 client.set_timeout(20.0)
@@ -16,7 +16,7 @@ world.apply_settings(settings)
 tm.set_synchronous_mode(True)
 tm.global_percentage_speed_difference(10.0)
 
-spawned = List[int]()
+spawned = []
 try:
     vehicle_bp = lib.filter("vehicle.*")[0]
     batch = [carla.command.SpawnActor(vehicle_bp, p).then(
@@ -27,7 +27,7 @@ try:
             spawned.append(r.actor_id)
 
     walker_bp = lib.filter("walker.pedestrian.*")[0]
-    controllers = List[carla.WalkerAIController]()
+    controllers = []
     for _ in range(5):
         nav = world.get_random_location_from_navigation()
         if nav is None:

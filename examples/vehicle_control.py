@@ -1,5 +1,5 @@
 # Typed control contract: a controller only accepts Vehicle + VehicleControl.
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 def proportional_steer(heading_error_deg: float) -> carla.VehicleControl:
     steer = max(-1.0, min(1.0, heading_error_deg / 45.0))

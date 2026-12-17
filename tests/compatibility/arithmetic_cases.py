@@ -1,9 +1,9 @@
 """Issue #77: arithmetic between the Vector3D family and Vector2D, with the
-official module. Mirrors arithmetic_cases.codon; tests/unit/test_issue77_arithmetic.codon
-embeds this module's result. Offline: no server needed.
+official module. tests/unit/test_issue77_arithmetic.py runs this module with
+typesafe_carla as `carla` and compares with the official module's result. Offline: no server needed.
 
-Issue #81: float32_cases(), quaternion_cases() and rounding_cases() (embedded by
-tests/unit/test_issue81_float32.codon) check float32 storage and arithmetic
+Issue #81: float32_cases(), quaternion_cases() and rounding_cases() (run by
+tests/unit/test_issue81_float32.py) check float32 storage and arithmetic
 on non-dyadic values, printing every float as "%.17g" (exact for a double).
 
 Per case: the result's type and components times 16 (all are dyadic, so
@@ -389,7 +389,7 @@ def derived_cases():
 
 # Issue #90: Quaternion(rotation) and rotator() as LibCarla ue5-dev's
 # Quaternion.h (float32, cosf / sinf / asinf / atan2f). CARLA 0.10.0 has no
-# Quaternion: tests/unit/test_issue90_float32.codon embeds the output of
+# Quaternion: tests/unit/test_issue90_float32.py embeds the output of
 # ue5-dev's own Quaternion.h compiled into a small C++ program, which prints the
 # same table.
 Q_ROTATIONS = ((0.0, 0.0, 0.0), (10.0, 45.0, -20.0), (-33.3, 271.7, 98.6), (89.9, 0.3, 179.9),

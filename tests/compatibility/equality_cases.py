@@ -1,6 +1,6 @@
-"""Issue #70: == / != on the value types, with the official module. Mirrors
-equality_cases.codon; tests/unit/test_issue70_equality.codon embeds this
-module's result. Offline: no server needed."""
+"""Issue #70: == / != on the value types, with the official module.
+tests/unit/test_issue70_equality.py runs this module with typesafe_carla as
+`carla` and compares with the official module's result. Offline: no server needed."""
 import math
 
 import carla
