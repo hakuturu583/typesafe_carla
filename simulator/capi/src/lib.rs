@@ -11,7 +11,7 @@
 //!
 //! A server is keyed by the port a client connects to, and made on first
 //! use: the default world is the executable's (`mini-carla --sync
-//! --fixed-delta 0.05`, GridTown, CARLA ref 1.0), synchronous because
+//! --fixed-delta 0.05`, GridTown, CARLA ref [`DEFAULT_CARLA_REF`]), synchronous because
 //! nothing ticks a world in real time without threads. [`mc_inproc_start`]
 //! makes one with other settings first.
 //!
@@ -50,6 +50,14 @@ fn servers() -> &'static Mutex<Registry> {
     static S: OnceLock<Mutex<Registry>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
+
+/// The CARLA ref a server started without one lays out its world for: the
+/// one the client linked with it speaks, set at build time
+/// (`MINI_CARLA_INPROC_REF`, `pyodide/build.sh --carla-ref`), else 1.0.
+pub const DEFAULT_CARLA_REF: &str = match option_env!("MINI_CARLA_INPROC_REF") {
+    Some(r) => r,
+    None => "1.0",
+};
 
 fn start(
     port: u16,
@@ -109,7 +117,7 @@ pub unsafe extern "C" fn mc_inproc_start(
         port,
         cstr(map, "GridTown"),
         seed,
-        cstr(carla_ref, "1.0"),
+        cstr(carla_ref, DEFAULT_CARLA_REF),
         delta,
     ) {
         Ok(_) => 0,
@@ -141,7 +149,7 @@ pub extern "C" fn mc_inproc_server(port: u16) -> *const c_void {
     };
     let world = match existing {
         Some(w) => w,
-        None => match start(port, "GridTown", 1, "1.0", 0.05) {
+        None => match start(port, "GridTown", 1, DEFAULT_CARLA_REF, 0.05) {
             Ok(w) => w,
             Err(e) => {
                 eprintln!("mini-carla in-process: {e}");
@@ -301,7 +309,7 @@ fn serve_map(port: u16, name: &str, xodr_path: &str) -> Result<(), String> {
     let existing = servers().lock().unwrap().by_port.get(&port).cloned();
     let world = match existing {
         Some(w) => w,
-        None => start(port, "GridTown", 1, "1.0", 0.05)?,
+        None => start(port, "GridTown", 1, DEFAULT_CARLA_REF, 0.05)?,
     };
     let dir = maps_dir(port);
     std::fs::create_dir_all(&dir).map_err(|e| format!("serve_map: {}: {e}", dir.display()))?;
