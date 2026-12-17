@@ -8,7 +8,7 @@
 #
 # VehicleDoor, VehicleWheelLocation and VehicleFailureState are distinct types
 # (as the Python API's enums), so passing a wheel location as a door, or an
-# int as either, is a compile error.
+# int as either, is a type error.
 
 
 from __future__ import annotations
@@ -451,7 +451,7 @@ def _Vehicle__close_door(self: Vehicle, door_idx: VehicleDoor) -> None:
 def _Vehicle__get_failure_state(self: Vehicle) -> VehicleFailureState:
     """From the last tick's snapshot (no RPC).
 
-    A compile error in a program built for CARLA ue58-dev: it dropped the
+    CarlaError with a library built for CARLA ue58-dev: it dropped the
     failure state from the per-tick actor records, and Vehicle's
     GetFailureState with it."""
     carla_api_missing_in("Vehicle.get_failure_state", "ue58-dev")

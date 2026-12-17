@@ -41,7 +41,7 @@ def _cstr(s: str) -> tuple[bytes, int]:
 
 
 def _unwrap(x: _T | None) -> _T:
-    """x, which is not None (as Codon's unwrap())."""
+    """x, which is not None (ValueError otherwise)."""
     if x is None:
         raise ValueError("optional is None")
     return x

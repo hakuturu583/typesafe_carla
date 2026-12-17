@@ -142,7 +142,7 @@ class DebugHelper:
 
     def clear_debug_shape(self) -> None:
         """Removes the persistent shapes (LibCarla ue5-dev and a server with this
-        RPC; a compile error when built for CARLA 0.10.0)."""
+        RPC; CarlaError with a library built for CARLA 0.10.0)."""
         carla_api_missing_in("DebugHelper.clear_debug_shape", "0.10.0")
         _check(tsc_debug_clear_shapes(self._world._h.ptr))
 

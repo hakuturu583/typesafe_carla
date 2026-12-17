@@ -131,10 +131,7 @@ class EnvironmentObject:
     ) -> None:
         self.id = id
         self.name = name
-        # Copies, as the official module stores C++ values (issue #84). Called
-        # here directly, `transform._copy()` fails to compile in Codon 0.19
-        # ("int takes 0 generics": the parameter `type` shadows the builtin
-        # while _copy is realized), so module-level helpers make the copies.
+        # Copies, as the official module stores C++ values (issue #84).
         self._transform = _copy_transform(transform)
         self._bounding_box = _copy_box(bounding_box)
         self.type = type

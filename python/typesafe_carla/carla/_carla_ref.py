@@ -1,8 +1,8 @@
 # The CARLA ref the native library was built from, and the APIs some refs'
 # LibCarla lacks.
 #
-# Codon checked these at compile time, against the ref a program was built
-# for. Here the loaded library's ref decides, when the API is called.
+# The loaded library's ref decides, when the API is called: an API the ref
+# lacks raises CarlaError.
 
 from __future__ import annotations
 

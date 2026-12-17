@@ -1,8 +1,7 @@
 # CARLA ue58-dev's road model: Road, LaneSection and Lane (Map.get_roads(),
 # Waypoint.get_road() ...), as the Python API of that branch. LibCarla
-# ue5-dev and 0.10.0 have none of it: every method is a compile error in a
-# program built for them (carla_api_missing_in, _carla_ref.codon), and
-# CarlaError at run time where nothing is checked (Python, TYPESAFE_CARLA_CHECK_REF=none).
+# ue5-dev and 0.10.0 have none of it: every method raises CarlaError with a
+# native library built for them (carla_api_missing_in, _carla_ref.py).
 
 
 from __future__ import annotations
@@ -540,7 +539,7 @@ class Lane:
         return LaneSection(Handle(out[0]))
 
 
-# Methods returning a later class (Codon: forward references through @extend).
+# Methods returning a class defined later in the module.
 
 
 def _Map__get_roads(self: Map) -> list[Road]:

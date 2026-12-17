@@ -1,9 +1,8 @@
 # Traffic signs and traffic lights.
 #
 # In LibCarla and the Python API, TrafficLight derives from TrafficSign. Here
-# both derive from Actor directly: Codon 0.19 miscompiles a class hierarchy
-# two levels deep (a TrafficLight would read its fields at the wrong offsets
-# in methods inherited from TrafficSign). Both have trigger_volume, and
+# both derive from Actor directly, as in earlier releases of typesafe_carla
+# (isinstance(light, TrafficSign) is False). Both have trigger_volume, and
 # Actor.as_traffic_sign() accepts traffic lights too, so a light converts to a
 # TrafficSign explicitly.
 

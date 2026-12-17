@@ -12,7 +12,7 @@ class AttachmentType(_Enum):
     """How a spawned actor attaches to its parent (carla.AttachmentType), for
     World.spawn_actor / try_spawn_actor's attachment_type.
 
-    A distinct type, as the Python API's enum: passing an int is a compile error.
+    A distinct type, as the Python API's enum: passing an int is a type error.
     """
 
     Rigid = 0

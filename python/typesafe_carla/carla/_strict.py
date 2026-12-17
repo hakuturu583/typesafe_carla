@@ -4,7 +4,7 @@
 # the argument type: `world.get_actor(i).apply_control(...)` on a plain Actor,
 # a Vector3D passed where a Location is expected, ... Each one is declared
 # `@deprecated` (typing_extensions), so a type checker reports every use (ty's
-# `deprecated` rule; make it an error to get Codon's old `--strict`). At run
+# `deprecated` rule; make it an error for a strict check). At run
 # time each prints a warning the first time it is used, and is an error with
 # TYPESAFE_CARLA_STRICT=1.
 

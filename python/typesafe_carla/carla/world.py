@@ -290,7 +290,7 @@ class World:
         lists them as well; get_snapshot() and on_tick() do not.
 
         One RPC, which LibCarla repeats only after the server reports the set
-        changed. A compile error in a program built for a CARLA whose LibCarla
+        changed. CarlaError with a library built for a CARLA whose LibCarla
         has no World::GetStaticActors (0.10.0, ue5-dev, 1.0)."""
         carla_api_missing_in("World.get_static_actors", "0.10.0", "ue5-dev", "1.0")
         out = (c_void_p * (1))()

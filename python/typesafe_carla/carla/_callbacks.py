@@ -474,8 +474,7 @@ def wait_queue_signal(seen: int, timeout: float) -> int:
 
 
 def attach_current_thread() -> bool:
-    """Kept for compatibility (Codon's collector had to know every thread):
-    nothing to do. Returns False."""
+    """Kept for compatibility with earlier releases: nothing to do. Returns False."""
     return False
 
 

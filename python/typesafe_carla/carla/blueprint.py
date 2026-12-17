@@ -103,8 +103,7 @@ class Color:
 
 
 def _no_values() -> list[str]:
-    # Not inline in ActorAttribute.__init__: its parameter `type` shadows the
-    # builtin that List[str] needs in Codon 0.19 (also in an annotation there).
+    # Not inline in ActorAttribute.__init__: its parameter `type` shadows the builtin.
     return []
 
 

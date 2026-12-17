@@ -34,7 +34,7 @@ def _copies(xs: list[_C]) -> list[_C]:
 
 def _fields(obj: object) -> list[str]:
     """obj's fields in declaration order: the `__slots__` of its classes, base
-    classes first (the order Codon's static.vars gave)."""
+    classes first."""
     cls = type(obj)
     cached = _FIELDS.get(cls)
     if cached is None:

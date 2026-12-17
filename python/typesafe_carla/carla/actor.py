@@ -1334,7 +1334,7 @@ class Vehicle(Actor):
     def get_failure_state(self) -> VehicleFailureState:
         """From the last tick's snapshot (no RPC).
 
-        A compile error in a program built for CARLA ue58-dev: it dropped the
+        CarlaError with a library built for CARLA ue58-dev: it dropped the
         failure state from the per-tick actor records, and Vehicle's
         GetFailureState with it."""
         from .vehicle import _Vehicle__get_failure_state

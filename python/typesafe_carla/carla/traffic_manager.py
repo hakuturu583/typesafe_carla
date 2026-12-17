@@ -199,14 +199,14 @@ class TrafficManager:
         _check(tsc_traffic_manager_set_osm_mode(self._h.ptr, int(int(mode_switch))))
 
     def set_respawn_dormant_vehicles(self, mode_switch: bool) -> None:
-        """Not in LibCarla ue58-dev or 1.0 (carla-simulator/carla#10254): a compile
-        error when built for them."""
+        """Not in LibCarla ue58-dev or 1.0 (carla-simulator/carla#10254): CarlaError
+        with a library built for them."""
         carla_api_missing_in("TrafficManager.set_respawn_dormant_vehicles", "ue58-dev", "1.0")
         _check(tsc_traffic_manager_set_respawn_dormant_vehicles(self._h.ptr, int(int(mode_switch))))
 
     def set_boundaries_respawn_dormant_vehicles(self, lower_bound: float, upper_bound: float) -> None:
         """Distances (m) from the hero within which dormant vehicles respawn.
-        Not in LibCarla ue58-dev or 1.0: a compile error when built for them."""
+        Not in LibCarla ue58-dev or 1.0: CarlaError with a library built for them."""
         carla_api_missing_in("TrafficManager.set_boundaries_respawn_dormant_vehicles", "ue58-dev", "1.0")
         _check(
             tsc_traffic_manager_set_boundaries_respawn_dormant_vehicles(self._h.ptr, lower_bound, upper_bound)
@@ -216,12 +216,12 @@ class TrafficManager:
         _check(tsc_traffic_manager_set_hybrid_physics_radius(self._h.ptr, r))
 
     def global_large_vehicle_wide_turn(self, enable: bool) -> None:
-        """Not in LibCarla 0.10.0: a compile error when built for it."""
+        """Not in LibCarla 0.10.0: CarlaError with a library built for it."""
         carla_api_missing_in("TrafficManager.global_large_vehicle_wide_turn", "0.10.0")
         _check(tsc_traffic_manager_set_global_large_vehicle_wide_turn(self._h.ptr, int(int(enable))))
 
     def vehicle_large_vehicle_wide_turn(self, actor: Vehicle, enable: bool) -> None:
-        """Not in LibCarla 0.10.0: a compile error when built for it."""
+        """Not in LibCarla 0.10.0: CarlaError with a library built for it."""
         carla_api_missing_in("TrafficManager.vehicle_large_vehicle_wide_turn", "0.10.0")
         _check(tsc_traffic_manager_set_large_vehicle_wide_turn(self._h.ptr, actor._h.ptr, int(int(enable))))
 

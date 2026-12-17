@@ -232,9 +232,8 @@ class Waypoint:
         self, distance: float, landmark_type: str, stop_at_junction: bool = False
     ) -> list[Landmark]:
         """Landmarks of an OpenDRIVE type (see LandmarkType) up to `distance`
-        meters ahead. (The Python API calls the second parameter `type`, a
-        name Codon 0.19 cannot use for a parameter here; as in
-        Map.get_all_landmarks_of_type, pass it by position.)"""
+        meters ahead. (The Python API calls the second parameter `type`; as
+        in Map.get_all_landmarks_of_type, pass it by position.)"""
         out = (c_void_p * (1))()
         _check(
             tsc_waypoint_get_landmarks_of_type(
@@ -726,7 +725,7 @@ class Landmark:
 
 
 def _take_landmarks(ptr: _cobj) -> list[Landmark]:
-    """Copies a native landmark list into a Codon list and releases it."""
+    """Copies a native landmark list into a Python list and releases it."""
     h = Handle(ptr)
     n = tsc_landmark_list_size(h.ptr)
     out = (CLandmark * (1))()

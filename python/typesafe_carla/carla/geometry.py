@@ -40,7 +40,7 @@ class Vector3D:
     accepted wherever a Vector3D is.
 
     float32, as LibCarla's `float` fields (issue #81): x, y and z hold float32
-    values (in a Codon float), rounded on construction, on assignment and for
+    values (in a Python float), rounded on construction, on assignment and for
     every arithmetic result, so `Vector3D(0.1).x` is 0.10000000149011612 and
     results match the Python API bit for bit.
     """
@@ -50,13 +50,9 @@ class Vector3D:
     _z: float
     __slots__ = ("_x", "_y", "_z")
 
-    # Methods that take another vector use a generic parameter converted by
-    # _upcast_vector: a Vector3D or a Location (or anything else, which fails
-    # with "'T' does not match expected type 'Vector3D'"). A `vector: Vector3D`
-    # annotation, or Location overloads, would break arguments whose type
-    # Codon infers late, e.g. `wp.transform.location` with `wp` an
-    # Optional[Waypoint] ("'Vector3D' does not match expected type 'Location'"),
-    # and overloads across the hierarchy are dispatched as virtual overrides.
+    # Methods that take another vector are typed Vector3D, which a Location
+    # is too, and convert it with _upcast_vector (anything else is a TypeError
+    # at run time).
 
     @overload
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> None: ...
@@ -135,8 +131,7 @@ class Vector3D:
 
     def distance(self, vector: Optional[Vector3D] = None, location: Optional[Vector3D] = None) -> float:
         """Takes `vector` (Vector3D.distance's official name) or `location`
-        (Location.distance's), exactly one. Not a Location override: Codon
-        dispatches that virtually, which rejects keywords."""
+        (Location.distance's), exactly one."""
         if (vector is None) == (location is None):
             raise TypeError("distance() takes exactly one argument: vector or location")
         other = location if vector is None else vector
@@ -170,7 +165,7 @@ class Vector3D:
     # Arithmetic, as the official module (Location and the other subclasses
     # inherit it): binary operators give a Vector3D; `+=`, `-=`, `*=` work in
     # place and keep the left operand's type. No `/=`: `v /= k` rebinds `v` to
-    # the Vector3D `v / k`, so on a subclass variable it is a compile error.
+    # the Vector3D `v / k`, so on a subclass variable it is a type error.
     # The scalar is a C++ `float` in LibCarla, so it is rounded first.
 
     def __add__(self, other: Vector3D) -> Vector3D:
@@ -391,8 +386,8 @@ class Location(Vector3D):
     def __repr__(self) -> str:
         return fmt_fields("Location", self)
 
-    # The in-place operators again, typed: inherited, they are compiled with
-    # self: Vector3D, and `t.location += v` would then not compile.
+    # The in-place operators again, returning the subclass, so that
+    # `t.location += v` type-checks as a Location.
     def __iadd__(self, other: Vector3D) -> Location:
         _add_into(self, other, 1.0)
         return self
@@ -1009,7 +1004,7 @@ def _sinf(x: float) -> float:
 class Quaternion:
     """A rotation as a unit quaternion (x, y, z, w), as carla.Quaternion.
 
-    Pure Codon, following LibCarla ue5-dev's geom::Quaternion (CARLA 0.10.0
+    Pure Python, following LibCarla ue5-dev's geom::Quaternion (CARLA 0.10.0
     has none): internally right-handed; Quaternion(rotation) and rotator()
     negate yaw and roll. Its basis vectors use ue5-dev's rotation convention,
     so with a LibCarla 0.10.0 build they can differ from Rotation's for a
