@@ -19,6 +19,7 @@ void mc_inproc_subscribe(const void *server, uint32_t stream, uint64_t key,
                          void (*cb)(void *ctx, const uint8_t *data, size_t len), void *ctx);
 void mc_inproc_unsubscribe(const void *server, uint32_t stream, uint64_t key);
 int32_t mc_inproc_await_tick(const void *server);
+void mc_inproc_server_release(const void *server);
 }
 
 namespace carla {
@@ -43,6 +44,13 @@ namespace inproc {
       bool delivering = false;
     };
 
+    ServerRef Own(const void *server) {
+      if (server == nullptr) {
+        return nullptr;
+      }
+      return ServerRef(server, [](const void *s) { mc_inproc_server_release(s); });
+    }
+
     State &state() {
       static State *s = new State();  // never destroyed: callbacks may run at exit
       return *s;
@@ -54,13 +62,13 @@ namespace inproc {
 
   } // namespace
 
-  const void *Server(const std::string &, uint16_t port) {
+  ServerRef Server(const std::string &, uint16_t port) {
     // Every host names this process's server for the port.
-    return mc_inproc_server(port);
+    return Own(mc_inproc_server(port));
   }
 
-  const void *ServerForStream(uint16_t stream_port) {
-    return mc_inproc_server_for_stream(stream_port);
+  ServerRef ServerForStream(uint16_t stream_port) {
+    return Own(mc_inproc_server_for_stream(stream_port));
   }
 
   std::string Call(const void *server, const char *data, size_t size) {
@@ -83,11 +91,11 @@ namespace inproc {
       throw std::runtime_error("mini-carla in-process: no port in endpoint " + endpoint);
     }
     const auto port = static_cast<uint16_t>(std::stoul(endpoint.substr(colon + 1)));
-    const void *server = Server(endpoint.substr(0, colon), port);
+    const ServerRef server = Server(endpoint.substr(0, colon), port);
     if (server == nullptr) {
       throw std::runtime_error("mini-carla in-process: no server for " + endpoint);
     }
-    const bool ticked = mc_inproc_await_tick(server) != 0;
+    const bool ticked = mc_inproc_await_tick(server.get()) != 0;
     Deliver();
     return ticked;
   }

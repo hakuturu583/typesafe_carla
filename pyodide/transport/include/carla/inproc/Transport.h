@@ -19,18 +19,24 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace carla {
 class Buffer;
 namespace inproc {
 
+  /// A server reference: it keeps the server's world alive until the last
+  /// copy is destroyed (mini-carla's `mc_inproc_server_release`), so a world
+  /// `mc_inproc_stop` forgot is freed with its last client. Null for none.
+  using ServerRef = std::shared_ptr<const void>;
+
   /// The in-process server a client of `host:port` reaches (mini-carla's
   /// `mc_inproc_server`: made with the default world on first use).
-  const void *Server(const std::string &host, uint16_t port);
+  ServerRef Server(const std::string &host, uint16_t port);
 
   /// The server whose streams have `stream_port` (a stream token's port).
-  const void *ServerForStream(uint16_t stream_port);
+  ServerRef ServerForStream(uint16_t stream_port);
 
   /// Sends one encoded msgpack-rpc message. Returns the encoded response
   /// (empty for a notification). Delivers queued stream messages before it

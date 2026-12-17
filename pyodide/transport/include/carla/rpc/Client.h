@@ -58,7 +58,7 @@ namespace rpc {
       auto call_obj = std::make_tuple(static_cast<uint8_t>(0), idx, function, args_obj);
       clmdep_msgpack::sbuffer buffer;
       clmdep_msgpack::pack(buffer, call_obj);
-      std::string response = inproc::Call(_server, buffer.data(), buffer.size());
+      std::string response = inproc::Call(_server.get(), buffer.data(), buffer.size());
       // [1 (response), msgid, error, result]
       auto handle = clmdep_msgpack::unpack(response.data(), response.size());
       auto &arr = handle.get().via.array;
@@ -74,7 +74,7 @@ namespace rpc {
       return clmdep_msgpack::object_handle(arr.ptr[3], std::move(zone));
     }
 
-    const void *_server;
+    inproc::ServerRef _server;
     int64_t _timeout = 5000;
     int _next_id = 0;
   };

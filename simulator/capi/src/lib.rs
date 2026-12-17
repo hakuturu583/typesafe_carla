@@ -23,7 +23,9 @@
 //! # Safety
 //!
 //! Every function takes pointers from C: `server` is one `mc_inproc_server`
-//! or `mc_inproc_server_for_stream` returned, buffers are valid for their
+//! or `mc_inproc_server_for_stream` returned and not yet given to
+//! `mc_inproc_server_release` (each returned pointer holds the world alive
+//! until it is released once), buffers are valid for their
 //! lengths, strings are NUL-terminated, and `*out` buffers are freed once
 //! with `mc_inproc_free`.
 #![allow(clippy::missing_safety_doc)]
@@ -161,6 +163,16 @@ pub extern "C" fn mc_inproc_server_for_stream(stream_port: u16) -> *const c_void
         }
     }
     std::ptr::null()
+}
+
+/// Releases a server `mc_inproc_server` or `mc_inproc_server_for_stream`
+/// returned (NULL is ignored). A world `mc_inproc_stop` forgot is freed once
+/// every pointer to it is released.
+#[no_mangle]
+pub unsafe extern "C" fn mc_inproc_server_release(server: *const c_void) {
+    if !server.is_null() {
+        Arc::decrement_strong_count(server as *const Mutex<World>);
+    }
 }
 
 unsafe fn world_of(server: *const c_void) -> Shared {
@@ -334,7 +346,8 @@ pub unsafe extern "C" fn mc_inproc_serve_map(
 }
 
 /// Stops the server for `port`: it is forgotten under every port that
-/// reaches it, and freed once no client holds it. Returns 0, or 1 if there
+/// reaches it, and freed once every server pointer to it is released
+/// (`mc_inproc_server_release`). Returns 0, or 1 if there
 /// was none (stopping twice is not an error).
 #[no_mangle]
 pub extern "C" fn mc_inproc_stop(port: u16) -> i32 {
@@ -425,6 +438,26 @@ mod tests {
         assert_eq!(unsafe { mc_inproc_await_tick(s) }, 1);
         assert_eq!(frame(), before + 1);
         assert_eq!(mc_inproc_stop(port), 0);
+    }
+
+    #[test]
+    fn a_stopped_world_is_freed_once_its_pointers_are_released() {
+        let _serial = serial();
+        let port = 42200;
+        let s = mc_inproc_server(port);
+        let stream_port = unsafe { world_of(s).lock().unwrap().stream_port };
+        let t = mc_inproc_server_for_stream(stream_port);
+        assert_eq!(s, t);
+        let weak = Arc::downgrade(&unsafe { world_of(s) });
+        assert_eq!(mc_inproc_stop(port), 0);
+        unsafe { mc_inproc_server_release(s) };
+        assert!(
+            weak.upgrade().is_some(),
+            "the stream's pointer still holds it"
+        );
+        unsafe { mc_inproc_server_release(t) };
+        assert!(weak.upgrade().is_none());
+        unsafe { mc_inproc_server_release(std::ptr::null()) };
     }
 
     fn world_of_available(server: *const c_void) -> Vec<String> {

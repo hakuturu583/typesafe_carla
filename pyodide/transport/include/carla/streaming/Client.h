@@ -37,12 +37,13 @@ namespace streaming {
       uint16_t port;
       std::memcpy(&stream_id, token.data.data(), sizeof(stream_id));
       std::memcpy(&port, token.data.data() + 4, sizeof(port));
-      const void *server = inproc::ServerForStream(port);
+      inproc::ServerRef server = inproc::ServerForStream(port);
       if (server == nullptr) {
         throw std::runtime_error("mini-carla in-process: no server streams on port " + std::to_string(port));
       }
-      auto key = inproc::Subscribe(server, stream_id, std::forward<Functor>(callback));
-      _subscriptions[stream_id] = {server, key};
+      UnSubscribe(token);  // a second subscription to a stream replaces the first
+      auto key = inproc::Subscribe(server.get(), stream_id, std::forward<Functor>(callback));
+      _subscriptions[stream_id] = {std::move(server), key};
     }
 
     void UnSubscribe(const Token &token) {
@@ -50,7 +51,7 @@ namespace streaming {
       std::memcpy(&stream_id, token.data.data(), sizeof(stream_id));
       auto it = _subscriptions.find(stream_id);
       if (it != _subscriptions.end()) {
-        inproc::Unsubscribe(it->second.first, stream_id, it->second.second);
+        inproc::Unsubscribe(it->second.first.get(), stream_id, it->second.second);
         _subscriptions.erase(it);
       }
     }
@@ -61,7 +62,7 @@ namespace streaming {
 
     void Stop() {
       for (auto &s : _subscriptions) {
-        inproc::Unsubscribe(s.second.first, s.first, s.second.second);
+        inproc::Unsubscribe(s.second.first.get(), s.first, s.second.second);
       }
       _subscriptions.clear();
     }
@@ -70,7 +71,7 @@ namespace streaming {
 
     std::string _fallback_address;
 
-    std::map<uint32_t, std::pair<const void *, uint64_t>> _subscriptions;
+    std::map<uint32_t, std::pair<inproc::ServerRef, uint64_t>> _subscriptions;
   };
 
 } // namespace streaming
