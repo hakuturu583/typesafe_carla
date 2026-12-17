@@ -2,7 +2,7 @@
 # LibCarla lacks.
 #
 # The loaded library's ref decides, when the API is called: an API the ref
-# lacks raises CarlaError.
+# lacks raises NotImplementedError.
 
 from __future__ import annotations
 

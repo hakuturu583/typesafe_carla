@@ -1,6 +1,6 @@
 # CARLA ue58-dev's road model: Road, LaneSection and Lane (Map.get_roads(),
 # Waypoint.get_road() ...), as the Python API of that branch. LibCarla
-# ue5-dev and 0.10.0 have none of it: every method raises CarlaError with a
+# ue5-dev and 0.10.0 have none of it: every method raises NotImplementedError with a
 # native library built for them (carla_api_missing_in, _carla_ref.py).
 
 

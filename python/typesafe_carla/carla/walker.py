@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from ctypes import (
+    addressof,
     c_int32,
     c_void_p,
+    create_string_buffer,
 )
 from typing import Optional
 
@@ -250,9 +252,13 @@ class Walker(Actor):
         """Sets the custom pose: each bone's transform relative to its parent."""
         n = len(bones._bone_transforms)
         buf = (CBoneTransform * (n if n > 0 else 1))()
+        names = []  # the name buffers, alive until the call returns
         for i in range(n):
             b = bones._bone_transforms[i]
-            buf[i] = CBoneTransform(*_cstr(b.name), b.transform._to_c())
+            data, size = _cstr(b.name)
+            name = create_string_buffer(data, size or 1)
+            names.append(name)
+            buf[i] = CBoneTransform(addressof(name), size, b.transform._to_c())
         _check(tsc_walker_set_bones(self._h.ptr, buf, n))
 
     def blend_pose(self, blend: float) -> None:

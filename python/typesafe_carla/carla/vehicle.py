@@ -441,17 +441,17 @@ def _Vehicle__apply_ackermann_controller_settings(
 
 
 def _Vehicle__open_door(self: Vehicle, door_idx: VehicleDoor) -> None:
-    _check(tsc_vehicle_open_door(self._h.ptr, _i32(door_idx.value, "door_idx")))
+    _check(tsc_vehicle_open_door(self._h.ptr, _i32(int(door_idx), "door_idx")))
 
 
 def _Vehicle__close_door(self: Vehicle, door_idx: VehicleDoor) -> None:
-    _check(tsc_vehicle_close_door(self._h.ptr, _i32(door_idx.value, "door_idx")))
+    _check(tsc_vehicle_close_door(self._h.ptr, _i32(int(door_idx), "door_idx")))
 
 
 def _Vehicle__get_failure_state(self: Vehicle) -> VehicleFailureState:
     """From the last tick's snapshot (no RPC).
 
-    CarlaError with a library built for CARLA ue58-dev: it dropped the
+    NotImplementedError with a library built for CARLA ue58-dev: it dropped the
     failure state from the per-tick actor records, and Vehicle's
     GetFailureState with it."""
     carla_api_missing_in("Vehicle.get_failure_state", "ue58-dev")
@@ -487,7 +487,7 @@ def _Vehicle__get_telemetry_data(self: Vehicle) -> VehicleTelemetryData:
 def _Vehicle__get_wheel_steer_angle(self: Vehicle, wheel_location: VehicleWheelLocation) -> float:
     """The wheel's physics steering angle, degrees."""
     out = (c_double * (1))()
-    _check(tsc_vehicle_get_wheel_steer_angle(self._h.ptr, _i32(wheel_location.value, "wheel_location"), out))
+    _check(tsc_vehicle_get_wheel_steer_angle(self._h.ptr, _i32(int(wheel_location), "wheel_location"), out))
     return out[0]
 
 
@@ -497,7 +497,7 @@ def _Vehicle__set_wheel_steer_direction(
     """Turns the wheel's bone to `wheel_location` degrees (visual only; the
     physics is unaffected). The names mirror the official binding: it
     leaves the wheel positional-only and calls the angle `wheel_location`."""
-    _check(tsc_vehicle_set_wheel_steer_direction(self._h.ptr, _i32(wheel.value, "wheel"), wheel_location))
+    _check(tsc_vehicle_set_wheel_steer_direction(self._h.ptr, _i32(int(wheel), "wheel"), wheel_location))
 
 
 def _Vehicle__set_wheel_animation_override(self: Vehicle, enabled: bool) -> None:
@@ -518,7 +518,7 @@ def _Vehicle__set_wheel_pitch_angle(
     carla_api_missing_in("Vehicle.set_wheel_pitch_angle", "0.10.0", "ue5-dev")
     _check(
         tsc_vehicle_set_wheel_pitch_angle(
-            self._h.ptr, _i32(wheel_location.value, "wheel_location"), angle_in_deg
+            self._h.ptr, _i32(int(wheel_location), "wheel_location"), angle_in_deg
         )
     )
 
@@ -528,7 +528,7 @@ def _Vehicle__get_wheel_pitch_angle(self: Vehicle, wheel_location: VehicleWheelL
     else the physics' (or, without physics, the visual one)."""
     carla_api_missing_in("Vehicle.get_wheel_pitch_angle", "0.10.0", "ue5-dev")
     out = (c_double * (1))()
-    _check(tsc_vehicle_get_wheel_pitch_angle(self._h.ptr, _i32(wheel_location.value, "wheel_location"), out))
+    _check(tsc_vehicle_get_wheel_pitch_angle(self._h.ptr, _i32(int(wheel_location), "wheel_location"), out))
     return out[0]
 
 
@@ -540,7 +540,7 @@ def _Vehicle__set_wheel_suspension_offset(
     carla_api_missing_in("Vehicle.set_wheel_suspension_offset", "0.10.0", "ue5-dev")
     _check(
         tsc_vehicle_set_wheel_suspension_offset(
-            self._h.ptr, _i32(wheel_location.value, "wheel_location"), offset
+            self._h.ptr, _i32(int(wheel_location), "wheel_location"), offset
         )
     )
 
@@ -550,9 +550,7 @@ def _Vehicle__get_wheel_suspension_offset(self: Vehicle, wheel_location: Vehicle
     carla_api_missing_in("Vehicle.get_wheel_suspension_offset", "0.10.0", "ue5-dev")
     out = (c_double * (1))()
     _check(
-        tsc_vehicle_get_wheel_suspension_offset(
-            self._h.ptr, _i32(wheel_location.value, "wheel_location"), out
-        )
+        tsc_vehicle_get_wheel_suspension_offset(self._h.ptr, _i32(int(wheel_location), "wheel_location"), out)
     )
     return out[0]
 

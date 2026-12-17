@@ -64,12 +64,18 @@ def _value_eq(a: Any, b: Any) -> bool:
 
 def _fields_eq_exact(a: object, b: object) -> bool:
     """Every field, in declaration order, with its own == (a float exactly):
-    the operator== of LibCarla's structs whose fields are doubles."""
+    the operator== of LibCarla's structs whose fields are doubles. Another
+    type is unequal, as the Python API answers."""
+    if type(a) is not type(b):
+        return False
     return all(getattr(a, k) == getattr(b, k) for k in _fields(a))
 
 
 def _fields_eq(a: object, b: object) -> bool:
     """Every field, in declaration order, with _value_eq: the operator== of
     LibCarla's structs whose fields are all float32, ints, bools, strings,
-    lists or other value types."""
+    lists or other value types. Another type is unequal, as the Python API
+    answers."""
+    if type(a) is not type(b):
+        return False
     return all(_value_eq(getattr(a, k), getattr(b, k)) for k in _fields(a))

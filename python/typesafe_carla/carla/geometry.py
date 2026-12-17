@@ -303,19 +303,23 @@ class Vector2D:
     # Arithmetic with another Vector2D and scalars, as Vector3D's (float32).
 
     def __add__(self, other: Vector2D) -> Vector2D:
-        return Vector2D(self._x + other._x, self._y + other._y)
+        o = _vector2d(other)
+        return Vector2D(self._x + o._x, self._y + o._y)
 
     def __sub__(self, other: Vector2D) -> Vector2D:
-        return Vector2D(self._x - other._x, self._y - other._y)
+        o = _vector2d(other)
+        return Vector2D(self._x - o._x, self._y - o._y)
 
     def __iadd__(self, other: Vector2D) -> Vector2D:
-        self.x = self._x + other._x
-        self.y = self._y + other._y
+        o = _vector2d(other)
+        self.x = self._x + o._x
+        self.y = self._y + o._y
         return self
 
     def __isub__(self, other: Vector2D) -> Vector2D:
-        self.x = self._x - other._x
-        self.y = self._y - other._y
+        o = _vector2d(other)
+        self.x = self._x - o._x
+        self.y = self._y - o._y
         return self
 
     def __mul__(self, k: float) -> Vector2D:
@@ -464,6 +468,13 @@ class Acceleration(Vector3D):
     def __imul__(self, k: float) -> Acceleration:
         _scale_into(self, k)
         return self
+
+
+def _vector2d(v: object) -> Vector2D:
+    """`v` as a Vector2D; anything else (a Vector3D too, as in the Python API) is a TypeError."""
+    if not isinstance(v, Vector2D):
+        raise TypeError(f"expected carla.Vector2D, got {type(v).__name__}")
+    return v
 
 
 def _vector_ref(v: Vector3D, what: str) -> Vector3D:

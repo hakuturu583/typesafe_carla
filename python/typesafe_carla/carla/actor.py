@@ -117,6 +117,7 @@ if TYPE_CHECKING:
     from .control import WalkerControl
     from .map import Waypoint
     from .sensor import Sensor, SensorData
+    from .v2x import CustomV2XBytes
     from .traffic_light import TrafficLight, TrafficSign
     from .vehicle import (
         AckermannControllerSettings,
@@ -575,9 +576,13 @@ class Actor:
     # declared here too, @deprecated, so a type checker reports it (ty's
     # `deprecated` rule), with the subclass's signature. At run time it does
     # the checked as_*() conversion (ActorTypeError for another kind), with a
-    # one-time warning (an error with TYPESAFE_CARLA_STRICT=1).
+    # one-time warning (an error with TYPESAFE_CARLA_STRICT=1): compat_shortcut's,
+    # so the decorators pass category=None (no DeprecationWarning besides it).
 
-    @deprecated("Actor.apply_control is a compatibility shortcut: call as_vehicle() or as_walker() first")
+    @deprecated(
+        "Actor.apply_control is a compatibility shortcut: call as_vehicle() or as_walker() first",
+        category=None,
+    )
     def apply_control(self, control: VehicleControl | WalkerControl) -> None:
         from .control import WalkerControl
 
@@ -596,7 +601,7 @@ class Actor:
             )
             self.as_vehicle().apply_control(control)
 
-    @deprecated("Actor.get_control is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.get_control is a compatibility shortcut: call as_vehicle() first", category=None)
     def get_control(self) -> VehicleControl:
         """Vehicles only: the return type cannot depend on the actor kind.
 
@@ -613,7 +618,9 @@ class Actor:
             )
         return self.as_vehicle().get_control()
 
-    @deprecated("Actor.get_physics_control is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.get_physics_control is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def get_physics_control(self) -> VehiclePhysicsControl:
         compat_shortcut(
             "Actor.get_physics_control",
@@ -622,7 +629,9 @@ class Actor:
         )
         return self.as_vehicle().get_physics_control()
 
-    @deprecated("Actor.apply_physics_control is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.apply_physics_control is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def apply_physics_control(self, physics_control: VehiclePhysicsControl) -> None:
         compat_shortcut(
             "Actor.apply_physics_control",
@@ -631,7 +640,7 @@ class Actor:
         )
         return self.as_vehicle().apply_physics_control(physics_control)
 
-    @deprecated("Actor.set_light_state is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.set_light_state is a compatibility shortcut: call as_vehicle() first", category=None)
     def set_light_state(self, light_state: int) -> None:
         compat_shortcut(
             "Actor.set_light_state",
@@ -640,7 +649,7 @@ class Actor:
         )
         return self.as_vehicle().set_light_state(light_state)
 
-    @deprecated("Actor.get_light_state is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.get_light_state is a compatibility shortcut: call as_vehicle() first", category=None)
     def get_light_state(self) -> int:
         compat_shortcut(
             "Actor.get_light_state",
@@ -649,7 +658,7 @@ class Actor:
         )
         return self.as_vehicle().get_light_state()
 
-    @deprecated("Actor.get_speed_limit is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.get_speed_limit is a compatibility shortcut: call as_vehicle() first", category=None)
     def get_speed_limit(self) -> float:
         compat_shortcut(
             "Actor.get_speed_limit",
@@ -658,7 +667,9 @@ class Actor:
         )
         return self.as_vehicle().get_speed_limit()
 
-    @deprecated("Actor.get_traffic_light_state is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.get_traffic_light_state is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def get_traffic_light_state(self) -> int:
         compat_shortcut(
             "Actor.get_traffic_light_state",
@@ -667,7 +678,9 @@ class Actor:
         )
         return self.as_vehicle().get_traffic_light_state()
 
-    @deprecated("Actor.is_at_traffic_light is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.is_at_traffic_light is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def is_at_traffic_light(self) -> bool:
         compat_shortcut(
             "Actor.is_at_traffic_light",
@@ -676,7 +689,7 @@ class Actor:
         )
         return self.as_vehicle().is_at_traffic_light()
 
-    @deprecated("Actor.get_traffic_light is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.get_traffic_light is a compatibility shortcut: call as_vehicle() first", category=None)
     def get_traffic_light(self) -> Optional[TrafficLight]:
         compat_shortcut(
             "Actor.get_traffic_light",
@@ -685,7 +698,7 @@ class Actor:
         )
         return self.as_vehicle().get_traffic_light()
 
-    @deprecated("Actor.set_autopilot is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.set_autopilot is a compatibility shortcut: call as_vehicle() first", category=None)
     def set_autopilot(self, enabled: bool = True, tm_port: int = TM_DEFAULT_PORT) -> None:
         compat_shortcut(
             "Actor.set_autopilot",
@@ -694,7 +707,9 @@ class Actor:
         )
         return self.as_vehicle().set_autopilot(enabled, tm_port)
 
-    @deprecated("Actor.apply_ackermann_control is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.apply_ackermann_control is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def apply_ackermann_control(self, control: VehicleAckermannControl) -> None:
         compat_shortcut(
             "Actor.apply_ackermann_control",
@@ -704,7 +719,8 @@ class Actor:
         return self.as_vehicle().apply_ackermann_control(control)
 
     @deprecated(
-        "Actor.get_ackermann_controller_settings is a compatibility shortcut: call as_vehicle() first"
+        "Actor.get_ackermann_controller_settings is a compatibility shortcut: call as_vehicle() first",
+        category=None,
     )
     def get_ackermann_controller_settings(self) -> AckermannControllerSettings:
         compat_shortcut(
@@ -715,7 +731,8 @@ class Actor:
         return self.as_vehicle().get_ackermann_controller_settings()
 
     @deprecated(
-        "Actor.apply_ackermann_controller_settings is a compatibility shortcut: call as_vehicle() first"
+        "Actor.apply_ackermann_controller_settings is a compatibility shortcut: call as_vehicle() first",
+        category=None,
     )
     def apply_ackermann_controller_settings(self, settings: AckermannControllerSettings) -> None:
         compat_shortcut(
@@ -725,7 +742,7 @@ class Actor:
         )
         return self.as_vehicle().apply_ackermann_controller_settings(settings)
 
-    @deprecated("Actor.open_door is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.open_door is a compatibility shortcut: call as_vehicle() first", category=None)
     def open_door(self, door_idx: VehicleDoor) -> None:
         compat_shortcut(
             "Actor.open_door",
@@ -734,7 +751,7 @@ class Actor:
         )
         return self.as_vehicle().open_door(door_idx)
 
-    @deprecated("Actor.close_door is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.close_door is a compatibility shortcut: call as_vehicle() first", category=None)
     def close_door(self, door_idx: VehicleDoor) -> None:
         compat_shortcut(
             "Actor.close_door",
@@ -743,7 +760,7 @@ class Actor:
         )
         return self.as_vehicle().close_door(door_idx)
 
-    @deprecated("Actor.get_failure_state is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.get_failure_state is a compatibility shortcut: call as_vehicle() first", category=None)
     def get_failure_state(self) -> VehicleFailureState:
         compat_shortcut(
             "Actor.get_failure_state",
@@ -752,7 +769,9 @@ class Actor:
         )
         return self.as_vehicle().get_failure_state()
 
-    @deprecated("Actor.get_telemetry_data is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.get_telemetry_data is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def get_telemetry_data(self) -> VehicleTelemetryData:
         compat_shortcut(
             "Actor.get_telemetry_data",
@@ -761,7 +780,9 @@ class Actor:
         )
         return self.as_vehicle().get_telemetry_data()
 
-    @deprecated("Actor.show_debug_telemetry is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.show_debug_telemetry is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def show_debug_telemetry(self, enabled: bool = True) -> None:
         compat_shortcut(
             "Actor.show_debug_telemetry",
@@ -770,7 +791,9 @@ class Actor:
         )
         return self.as_vehicle().show_debug_telemetry(enabled)
 
-    @deprecated("Actor.get_wheel_steer_angle is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.get_wheel_steer_angle is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def get_wheel_steer_angle(self, wheel_location: VehicleWheelLocation) -> float:
         compat_shortcut(
             "Actor.get_wheel_steer_angle",
@@ -779,7 +802,9 @@ class Actor:
         )
         return self.as_vehicle().get_wheel_steer_angle(wheel_location)
 
-    @deprecated("Actor.set_wheel_steer_direction is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.set_wheel_steer_direction is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def set_wheel_steer_direction(self, wheel: VehicleWheelLocation, wheel_location: float) -> None:
         compat_shortcut(
             "Actor.set_wheel_steer_direction",
@@ -788,7 +813,10 @@ class Actor:
         )
         return self.as_vehicle().set_wheel_steer_direction(wheel, wheel_location)
 
-    @deprecated("Actor.set_wheel_animation_override is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.set_wheel_animation_override is a compatibility shortcut: call as_vehicle() first",
+        category=None,
+    )
     def set_wheel_animation_override(self, enabled: bool) -> None:
         compat_shortcut(
             "Actor.set_wheel_animation_override",
@@ -797,7 +825,9 @@ class Actor:
         )
         return self.as_vehicle().set_wheel_animation_override(enabled)
 
-    @deprecated("Actor.set_wheel_pitch_angle is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.set_wheel_pitch_angle is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def set_wheel_pitch_angle(self, wheel_location: VehicleWheelLocation, angle_in_deg: float) -> None:
         compat_shortcut(
             "Actor.set_wheel_pitch_angle",
@@ -806,7 +836,9 @@ class Actor:
         )
         return self.as_vehicle().set_wheel_pitch_angle(wheel_location, angle_in_deg)
 
-    @deprecated("Actor.get_wheel_pitch_angle is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.get_wheel_pitch_angle is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def get_wheel_pitch_angle(self, wheel_location: VehicleWheelLocation) -> float:
         compat_shortcut(
             "Actor.get_wheel_pitch_angle",
@@ -815,7 +847,10 @@ class Actor:
         )
         return self.as_vehicle().get_wheel_pitch_angle(wheel_location)
 
-    @deprecated("Actor.set_wheel_suspension_offset is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.set_wheel_suspension_offset is a compatibility shortcut: call as_vehicle() first",
+        category=None,
+    )
     def set_wheel_suspension_offset(self, wheel_location: VehicleWheelLocation, offset: float) -> None:
         compat_shortcut(
             "Actor.set_wheel_suspension_offset",
@@ -824,7 +859,10 @@ class Actor:
         )
         return self.as_vehicle().set_wheel_suspension_offset(wheel_location, offset)
 
-    @deprecated("Actor.get_wheel_suspension_offset is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.get_wheel_suspension_offset is a compatibility shortcut: call as_vehicle() first",
+        category=None,
+    )
     def get_wheel_suspension_offset(self, wheel_location: VehicleWheelLocation) -> float:
         compat_shortcut(
             "Actor.get_wheel_suspension_offset",
@@ -834,7 +872,8 @@ class Actor:
         return self.as_vehicle().get_wheel_suspension_offset(wheel_location)
 
     @deprecated(
-        "Actor.get_vehicle_bone_world_transforms is a compatibility shortcut: call as_vehicle() first"
+        "Actor.get_vehicle_bone_world_transforms is a compatibility shortcut: call as_vehicle() first",
+        category=None,
     )
     def get_vehicle_bone_world_transforms(self) -> list[Transform]:
         compat_shortcut(
@@ -844,7 +883,7 @@ class Actor:
         )
         return self.as_vehicle().get_vehicle_bone_world_transforms()
 
-    @deprecated("Actor.enable_carsim is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.enable_carsim is a compatibility shortcut: call as_vehicle() first", category=None)
     def enable_carsim(self, simfile_path: str = "") -> None:
         compat_shortcut(
             "Actor.enable_carsim",
@@ -853,7 +892,7 @@ class Actor:
         )
         return self.as_vehicle().enable_carsim(simfile_path)
 
-    @deprecated("Actor.use_carsim_road is a compatibility shortcut: call as_vehicle() first")
+    @deprecated("Actor.use_carsim_road is a compatibility shortcut: call as_vehicle() first", category=None)
     def use_carsim_road(self, enabled: bool) -> None:
         compat_shortcut(
             "Actor.use_carsim_road",
@@ -862,7 +901,9 @@ class Actor:
         )
         return self.as_vehicle().use_carsim_road(enabled)
 
-    @deprecated("Actor.enable_chrono_physics is a compatibility shortcut: call as_vehicle() first")
+    @deprecated(
+        "Actor.enable_chrono_physics is a compatibility shortcut: call as_vehicle() first", category=None
+    )
     def enable_chrono_physics(
         self,
         max_substeps: int = 30,
@@ -881,21 +922,21 @@ class Actor:
             max_substeps, max_substep_delta_time, vehicle_json, powetrain_json, tire_json, base_json_path
         )
 
-    @deprecated("Actor.get_bones is a compatibility shortcut: call as_walker() first")
+    @deprecated("Actor.get_bones is a compatibility shortcut: call as_walker() first", category=None)
     def get_bones(self) -> WalkerBoneControlOut:
         compat_shortcut(
             "Actor.get_bones", "[tsc-compat] Actor.get_bones() without as_walker()", "call as_walker() first"
         )
         return self.as_walker().get_bones()
 
-    @deprecated("Actor.set_bones is a compatibility shortcut: call as_walker() first")
+    @deprecated("Actor.set_bones is a compatibility shortcut: call as_walker() first", category=None)
     def set_bones(self, bones: WalkerBoneControlIn) -> None:
         compat_shortcut(
             "Actor.set_bones", "[tsc-compat] Actor.set_bones() without as_walker()", "call as_walker() first"
         )
         return self.as_walker().set_bones(bones)
 
-    @deprecated("Actor.blend_pose is a compatibility shortcut: call as_walker() first")
+    @deprecated("Actor.blend_pose is a compatibility shortcut: call as_walker() first", category=None)
     def blend_pose(self, blend: float) -> None:
         compat_shortcut(
             "Actor.blend_pose",
@@ -904,21 +945,23 @@ class Actor:
         )
         return self.as_walker().blend_pose(blend)
 
-    @deprecated("Actor.show_pose is a compatibility shortcut: call as_walker() first")
+    @deprecated("Actor.show_pose is a compatibility shortcut: call as_walker() first", category=None)
     def show_pose(self) -> None:
         compat_shortcut(
             "Actor.show_pose", "[tsc-compat] Actor.show_pose() without as_walker()", "call as_walker() first"
         )
         return self.as_walker().show_pose()
 
-    @deprecated("Actor.hide_pose is a compatibility shortcut: call as_walker() first")
+    @deprecated("Actor.hide_pose is a compatibility shortcut: call as_walker() first", category=None)
     def hide_pose(self) -> None:
         compat_shortcut(
             "Actor.hide_pose", "[tsc-compat] Actor.hide_pose() without as_walker()", "call as_walker() first"
         )
         return self.as_walker().hide_pose()
 
-    @deprecated("Actor.get_pose_from_animation is a compatibility shortcut: call as_walker() first")
+    @deprecated(
+        "Actor.get_pose_from_animation is a compatibility shortcut: call as_walker() first", category=None
+    )
     def get_pose_from_animation(self) -> None:
         compat_shortcut(
             "Actor.get_pose_from_animation",
@@ -927,7 +970,9 @@ class Actor:
         )
         return self.as_walker().get_pose_from_animation()
 
-    @deprecated("Actor.start is a compatibility shortcut: call as_walker_ai_controller() first")
+    @deprecated(
+        "Actor.start is a compatibility shortcut: call as_walker_ai_controller() first", category=None
+    )
     def start(self) -> None:
         compat_shortcut(
             "Actor.start",
@@ -936,7 +981,10 @@ class Actor:
         )
         return self.as_walker_ai_controller().start()
 
-    @deprecated("Actor.go_to_location is a compatibility shortcut: call as_walker_ai_controller() first")
+    @deprecated(
+        "Actor.go_to_location is a compatibility shortcut: call as_walker_ai_controller() first",
+        category=None,
+    )
     def go_to_location(self, destination: Vector3D) -> None:
         compat_shortcut(
             "Actor.go_to_location",
@@ -945,7 +993,9 @@ class Actor:
         )
         return self.as_walker_ai_controller().go_to_location(destination)
 
-    @deprecated("Actor.set_max_speed is a compatibility shortcut: call as_walker_ai_controller() first")
+    @deprecated(
+        "Actor.set_max_speed is a compatibility shortcut: call as_walker_ai_controller() first", category=None
+    )
     def set_max_speed(self, speed: float) -> None:
         compat_shortcut(
             "Actor.set_max_speed",
@@ -954,7 +1004,7 @@ class Actor:
         )
         return self.as_walker_ai_controller().set_max_speed(speed)
 
-    @deprecated("Actor.get_state is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated("Actor.get_state is a compatibility shortcut: call as_traffic_light() first", category=None)
     def get_state(self) -> int:
         compat_shortcut(
             "Actor.get_state",
@@ -964,7 +1014,7 @@ class Actor:
         return self.as_traffic_light().get_state()
 
     @property
-    @deprecated("Actor.state is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated("Actor.state is a compatibility shortcut: call as_traffic_light() first", category=None)
     def state(self) -> int:
         compat_shortcut(
             "Actor.state",
@@ -973,7 +1023,7 @@ class Actor:
         )
         return self.as_traffic_light().state
 
-    @deprecated("Actor.set_state is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated("Actor.set_state is a compatibility shortcut: call as_traffic_light() first", category=None)
     def set_state(self, state: int) -> None:
         compat_shortcut(
             "Actor.set_state",
@@ -982,7 +1032,9 @@ class Actor:
         )
         return self.as_traffic_light().set_state(state)
 
-    @deprecated("Actor.get_green_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_green_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_green_time(self) -> float:
         compat_shortcut(
             "Actor.get_green_time",
@@ -991,7 +1043,9 @@ class Actor:
         )
         return self.as_traffic_light().get_green_time()
 
-    @deprecated("Actor.set_green_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.set_green_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def set_green_time(self, green_time: float) -> None:
         compat_shortcut(
             "Actor.set_green_time",
@@ -1000,7 +1054,9 @@ class Actor:
         )
         return self.as_traffic_light().set_green_time(green_time)
 
-    @deprecated("Actor.get_yellow_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_yellow_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_yellow_time(self) -> float:
         compat_shortcut(
             "Actor.get_yellow_time",
@@ -1009,7 +1065,9 @@ class Actor:
         )
         return self.as_traffic_light().get_yellow_time()
 
-    @deprecated("Actor.set_yellow_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.set_yellow_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def set_yellow_time(self, yellow_time: float) -> None:
         compat_shortcut(
             "Actor.set_yellow_time",
@@ -1018,7 +1076,9 @@ class Actor:
         )
         return self.as_traffic_light().set_yellow_time(yellow_time)
 
-    @deprecated("Actor.get_red_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_red_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_red_time(self) -> float:
         compat_shortcut(
             "Actor.get_red_time",
@@ -1027,7 +1087,9 @@ class Actor:
         )
         return self.as_traffic_light().get_red_time()
 
-    @deprecated("Actor.set_red_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.set_red_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def set_red_time(self, red_time: float) -> None:
         compat_shortcut(
             "Actor.set_red_time",
@@ -1036,7 +1098,9 @@ class Actor:
         )
         return self.as_traffic_light().set_red_time(red_time)
 
-    @deprecated("Actor.get_elapsed_time is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_elapsed_time is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_elapsed_time(self) -> float:
         compat_shortcut(
             "Actor.get_elapsed_time",
@@ -1045,7 +1109,7 @@ class Actor:
         )
         return self.as_traffic_light().get_elapsed_time()
 
-    @deprecated("Actor.freeze is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated("Actor.freeze is a compatibility shortcut: call as_traffic_light() first", category=None)
     def freeze(self, freeze: bool) -> None:
         compat_shortcut(
             "Actor.freeze",
@@ -1054,7 +1118,7 @@ class Actor:
         )
         return self.as_traffic_light().freeze(freeze)
 
-    @deprecated("Actor.is_frozen is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated("Actor.is_frozen is a compatibility shortcut: call as_traffic_light() first", category=None)
     def is_frozen(self) -> bool:
         compat_shortcut(
             "Actor.is_frozen",
@@ -1063,7 +1127,9 @@ class Actor:
         )
         return self.as_traffic_light().is_frozen()
 
-    @deprecated("Actor.get_pole_index is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_pole_index is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_pole_index(self) -> int:
         compat_shortcut(
             "Actor.get_pole_index",
@@ -1072,7 +1138,7 @@ class Actor:
         )
         return self.as_traffic_light().get_pole_index()
 
-    @deprecated("Actor.reset_group is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated("Actor.reset_group is a compatibility shortcut: call as_traffic_light() first", category=None)
     def reset_group(self) -> None:
         compat_shortcut(
             "Actor.reset_group",
@@ -1081,7 +1147,9 @@ class Actor:
         )
         return self.as_traffic_light().reset_group()
 
-    @deprecated("Actor.get_opendrive_id is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_opendrive_id is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_opendrive_id(self) -> str:
         compat_shortcut(
             "Actor.get_opendrive_id",
@@ -1091,7 +1159,8 @@ class Actor:
         return self.as_traffic_light().get_opendrive_id()
 
     @deprecated(
-        "Actor.get_affected_lane_waypoints is a compatibility shortcut: call as_traffic_light() first"
+        "Actor.get_affected_lane_waypoints is a compatibility shortcut: call as_traffic_light() first",
+        category=None,
     )
     def get_affected_lane_waypoints(self) -> list[Waypoint]:
         compat_shortcut(
@@ -1101,7 +1170,9 @@ class Actor:
         )
         return self.as_traffic_light().get_affected_lane_waypoints()
 
-    @deprecated("Actor.get_stop_waypoints is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_stop_waypoints is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_stop_waypoints(self) -> list[Waypoint]:
         compat_shortcut(
             "Actor.get_stop_waypoints",
@@ -1110,7 +1181,10 @@ class Actor:
         )
         return self.as_traffic_light().get_stop_waypoints()
 
-    @deprecated("Actor.get_group_traffic_lights is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_group_traffic_lights is a compatibility shortcut: call as_traffic_light() first",
+        category=None,
+    )
     def get_group_traffic_lights(self) -> list[TrafficLight]:
         compat_shortcut(
             "Actor.get_group_traffic_lights",
@@ -1119,7 +1193,9 @@ class Actor:
         )
         return self.as_traffic_light().get_group_traffic_lights()
 
-    @deprecated("Actor.get_light_boxes is a compatibility shortcut: call as_traffic_light() first")
+    @deprecated(
+        "Actor.get_light_boxes is a compatibility shortcut: call as_traffic_light() first", category=None
+    )
     def get_light_boxes(self) -> list[BoundingBox]:
         compat_shortcut(
             "Actor.get_light_boxes",
@@ -1129,7 +1205,9 @@ class Actor:
         return self.as_traffic_light().get_light_boxes()
 
     @property
-    @deprecated("Actor.trigger_volume is a compatibility shortcut: call as_traffic_sign() first")
+    @deprecated(
+        "Actor.trigger_volume is a compatibility shortcut: call as_traffic_sign() first", category=None
+    )
     def trigger_volume(self) -> BoundingBox:
         compat_shortcut(
             "Actor.trigger_volume",
@@ -1138,7 +1216,7 @@ class Actor:
         )
         return self.as_traffic_sign().trigger_volume
 
-    @deprecated("Actor.listen is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.listen is a compatibility shortcut: call as_sensor() first", category=None)
     def listen(
         self, callback: Optional[Callable[[SensorData], object]] = None, queue_size: Optional[int] = None
     ) -> None:
@@ -1148,7 +1226,7 @@ class Actor:
         return self.as_sensor().listen(callback, queue_size)
 
     @property
-    @deprecated("Actor.is_listening is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.is_listening is a compatibility shortcut: call as_sensor() first", category=None)
     def is_listening(self) -> bool:
         compat_shortcut(
             "Actor.is_listening",
@@ -1158,7 +1236,7 @@ class Actor:
         return self.as_sensor().is_listening
 
     @property
-    @deprecated("Actor.dropped_count is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.dropped_count is a compatibility shortcut: call as_sensor() first", category=None)
     def dropped_count(self) -> int:
         compat_shortcut(
             "Actor.dropped_count",
@@ -1167,14 +1245,14 @@ class Actor:
         )
         return self.as_sensor().dropped_count
 
-    @deprecated("Actor.poll is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.poll is a compatibility shortcut: call as_sensor() first", category=None)
     def poll(self) -> Optional[SensorData]:
         compat_shortcut(
             "Actor.poll", "[tsc-compat] Actor.poll() without as_sensor()", "call as_sensor() first"
         )
         return self.as_sensor().poll()
 
-    @deprecated("Actor.wait_for_data is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.wait_for_data is a compatibility shortcut: call as_sensor() first", category=None)
     def wait_for_data(self, seconds: float = 10.0) -> SensorData:
         compat_shortcut(
             "Actor.wait_for_data",
@@ -1183,7 +1261,7 @@ class Actor:
         )
         return self.as_sensor().wait_for_data(seconds)
 
-    @deprecated("Actor.enable_for_ros is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.enable_for_ros is a compatibility shortcut: call as_sensor() first", category=None)
     def enable_for_ros(self) -> None:
         compat_shortcut(
             "Actor.enable_for_ros",
@@ -1192,7 +1270,7 @@ class Actor:
         )
         return self.as_sensor().enable_for_ros()
 
-    @deprecated("Actor.disable_for_ros is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.disable_for_ros is a compatibility shortcut: call as_sensor() first", category=None)
     def disable_for_ros(self) -> None:
         compat_shortcut(
             "Actor.disable_for_ros",
@@ -1201,7 +1279,7 @@ class Actor:
         )
         return self.as_sensor().disable_for_ros()
 
-    @deprecated("Actor.is_enabled_for_ros is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.is_enabled_for_ros is a compatibility shortcut: call as_sensor() first", category=None)
     def is_enabled_for_ros(self) -> bool:
         compat_shortcut(
             "Actor.is_enabled_for_ros",
@@ -1210,7 +1288,7 @@ class Actor:
         )
         return self.as_sensor().is_enabled_for_ros()
 
-    @deprecated("Actor.listen_to_gbuffer is a compatibility shortcut: call as_sensor() first")
+    @deprecated("Actor.listen_to_gbuffer is a compatibility shortcut: call as_sensor() first", category=None)
     def listen_to_gbuffer(self, gbuffer_id: int, callback: Callable[[SensorData], object]) -> None:
         compat_shortcut(
             "Actor.listen_to_gbuffer",
@@ -1219,7 +1297,9 @@ class Actor:
         )
         return self.as_sensor().listen_to_gbuffer(gbuffer_id, callback)
 
-    @deprecated("Actor.is_listening_gbuffer is a compatibility shortcut: call as_sensor() first")
+    @deprecated(
+        "Actor.is_listening_gbuffer is a compatibility shortcut: call as_sensor() first", category=None
+    )
     def is_listening_gbuffer(self, gbuffer_id: int) -> bool:
         compat_shortcut(
             "Actor.is_listening_gbuffer",
@@ -1228,7 +1308,30 @@ class Actor:
         )
         return self.as_sensor().is_listening_gbuffer(gbuffer_id)
 
-    @deprecated("Actor.stop is a compatibility shortcut: call as_sensor() or as_walker_ai_controller() first")
+    @deprecated("Actor.stop_gbuffer is a compatibility shortcut: call as_sensor() first", category=None)
+    def stop_gbuffer(self, gbuffer_id: int) -> None:
+        compat_shortcut(
+            "Actor.stop_gbuffer",
+            "[tsc-compat] Actor.stop_gbuffer() without as_sensor()",
+            "call as_sensor() first",
+        )
+        self.as_sensor().stop_gbuffer(gbuffer_id)
+
+    # Sensor: V2X (issue #42)
+
+    @deprecated("Actor.send is a compatibility shortcut: call as_sensor() first", category=None)
+    def send(self, message: CustomV2XBytes | str) -> None:
+        compat_shortcut(
+            "Actor.send",
+            "[tsc-compat] Actor.send() without as_sensor()",
+            "call as_sensor() first",
+        )
+        self.as_sensor().send(message)
+
+    @deprecated(
+        "Actor.stop is a compatibility shortcut: call as_sensor() or as_walker_ai_controller() first",
+        category=None,
+    )
     def stop(self) -> None:
         """Sensor.stop() or WalkerAIController.stop(), whichever this actor is."""
         compat_shortcut(
@@ -1334,7 +1437,7 @@ class Vehicle(Actor):
     def get_failure_state(self) -> VehicleFailureState:
         """From the last tick's snapshot (no RPC).
 
-        CarlaError with a library built for CARLA ue58-dev: it dropped the
+        NotImplementedError with a library built for CARLA ue58-dev: it dropped the
         failure state from the per-tick actor records, and Vehicle's
         GetFailureState with it."""
         from .vehicle import _Vehicle__get_failure_state

@@ -63,7 +63,6 @@ CRadar = tsc_radar_t  # noqa: F405
 CSemanticLidarDetection = tsc_semantic_lidar_detection_t  # noqa: F405
 CSemanticLidar = tsc_semantic_lidar_t  # noqa: F405
 CDvs = tsc_dvs_t  # noqa: F405
-COpticalFlowPixel = tsc_vector2d_t  # noqa: F405
 COpticalFlow = tsc_optical_flow_t  # noqa: F405
 CItsHeader = tsc_its_header_t  # noqa: F405
 CItsValue = tsc_its_value_t  # noqa: F405
@@ -114,6 +113,14 @@ class CLidarPoint(Structure):
     z: float
     intensity: float
     _fields_ = [("x", c_float), ("y", c_float), ("z", c_float), ("intensity", c_float)]
+
+
+class COpticalFlowPixel(Structure):
+    """One optical flow pixel: tsc_optical_flow_t.pixels holds {float x, y}."""
+
+    x: float
+    y: float
+    _fields_ = [("x", c_float), ("y", c_float)]
 
 
 # --- Helpers --------------------------------------------------------------------

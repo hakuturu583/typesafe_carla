@@ -404,7 +404,7 @@ class _ArrayMeasurement(Generic[_C, _E]):
     @property
     def raw_data(self) -> memoryview:
         """The bytes as a read-only memoryview (the Python API's property)."""
-        return memoryview(_byte_view(self._items)).toreadonly()
+        return memoryview(_byte_view(self._items)).cast("B").toreadonly()
 
     def raw_data_ptr(self) -> Array[c_uint8]:
         """Zero-copy view of the bytes, valid while this measurement is alive."""
