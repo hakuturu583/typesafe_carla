@@ -652,11 +652,13 @@ Deliberate differences, all in favour of static checking:
   `CarlaError` for another attribute type, and so does truthiness:
   `if attribute:` raises for an attribute that is not a bool (check an
   `Optional[ActorAttribute]` with `is None`).
-* **Sensor callbacks run at dispatch points by default, not on CARLA's
-  threads** (see the callback thread below for the Python API's model).
-  `sensor.listen(lambda data: ...)` works, but the callback receives a
-  `SensorData` (convert it with `as_image()` etc.; a callback typed
-  `(image: carla.Image)` is a type error). Without the callback thread
+* **Sensor callbacks never run on CARLA's threads.**
+  `sensor.listen(lambda data: ...)` works, and, as in the Python API, the
+  callback receives the measurement's own class (`Image`,
+  `IMUMeasurement`, ...), a `SensorData` subclass. Statically it is typed
+  `SensorData`: narrow it with `as_image()` & co. (which also work on the
+  converted object) or `isinstance`; a callback typed `(image: carla.Image)`
+  is a type error. Without the callback thread
   (below) it runs on the program's own thread: inside `World.tick()`, `World.wait_for_tick()`,
   `Client.apply_batch_sync(..., do_tick=True)` (after the server has
   answered), `Client.apply_batch(..., do_tick=True)` (right after sending: it
@@ -921,9 +923,8 @@ Deliberate differences, all in favour of static checking:
     sensors on the same `channel_id`. Receivers within `filter_distance` get
     everything at the transmit power (no path-loss model).
   - **G-buffer textures (issue #33).** `Sensor.listen_to_gbuffer(gbuffer_id,
-    callback)` works like `listen(callback)`: the callback receives a
-    `SensorData` (`as_image()`) at the dispatch points, on the program's
-    thread. Only RGB cameras serve G-buffers: another sensor raises
+    callback)` works like `listen(callback)`: the callback receives an
+    `Image` (typed `SensorData`). Only RGB cameras serve G-buffers: another sensor raises
     `CarlaError` (LibCarla logs a warning and delivers nothing). As in
     LibCarla, `is_listening` becomes `True`, and
     `stop()` leaves the G-buffer streams running; `stop_gbuffer(id)`,

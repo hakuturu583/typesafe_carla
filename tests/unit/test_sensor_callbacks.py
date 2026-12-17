@@ -304,7 +304,30 @@ def test_destroy_through_any_handle():
     assert not twin.has_callback and not twin.is_listening
     assert s4.destroy()
 
+def test_callbacks_get_the_concrete_class():
+    """As in the Python API, a callback gets an Image, a GnssMeasurement, ...:
+    a SensorData subclass, so as_*() still works on it."""
+    camera = spawn(cam_bp)
+    gnss = spawn(lib.find("sensor.other.gnss"))
+    imu = spawn(lib.find("sensor.other.imu"))
+    got: dict[str, list[carla.SensorData]] = {"cam": [], "gnss": [], "imu": []}
+    camera.listen(lambda data: got["cam"].append(data))
+    gnss.listen(lambda data: got["gnss"].append(data))
+    imu.listen(lambda data: got["imu"].append(data))
+    world.tick()
+    for s in (camera, gnss, imu):
+        s.stop()
+    image, fix, motion = got["cam"][0], got["gnss"][0], got["imu"][0]
+    assert type(image) is carla.Image and type(fix) is carla.GnssMeasurement
+    assert type(motion) is carla.IMUMeasurement
+    assert isinstance(image, carla.SensorData) and image.type == carla.SensorDataType.Image
+    assert image.width == 8 and image.as_image().width == 8 and len(image.raw_data) == 8 * 4 * 4
+    assert fix.as_gnss().altitude == fix.altitude and fix.frame == motion.frame
+    for s in (camera, gnss, imu):
+        assert s.destroy()
+
 test_callbacks_run_at_tick()
+test_callbacks_get_the_concrete_class()
 test_unbounded_queue_and_order()
 test_bounded_callback_queue()
 test_exception_propagates()

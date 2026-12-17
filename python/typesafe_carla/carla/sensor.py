@@ -270,6 +270,13 @@ class SensorData:
         return _SensorData__as_custom_v2x_event(self)
 
 
+def _adopt(m: _Measurement | _ArrayMeasurement[Any, Any], data: SensorData) -> None:
+    """Makes the typed measurement `m` a view of `data`: it shares its handle."""
+    m.data = data
+    m._h = data._h
+    m._info = data._info
+
+
 def _event_actor(fn: Callable[[_cobj, Any], int], data: SensorData) -> Optional[Actor]:
     """Calls a generated tsc_<event>_get_(other_)actor function."""
     out = (c_void_p * 1)()
@@ -294,8 +301,10 @@ def _other_actor_str(a: Optional[Actor]) -> str:
     return str(a) if a is not None else "nullptr"
 
 
-class _Measurement:
-    """A typed view of a SensorData, which it keeps alive."""
+class _Measurement(SensorData):
+    """A typed view of a SensorData, which it keeps alive. It is a SensorData
+    itself, as in the Python API (carla.Image derives from carla.SensorData),
+    sharing the measurement's handle."""
 
     data: SensorData
     __slots__ = ("data",)
@@ -348,11 +357,12 @@ def _byte_view(items: Array[Any]) -> Array[c_uint8]:
     return view
 
 
-class _ArrayMeasurement(Generic[_C, _E]):
+class _ArrayMeasurement(SensorData, Generic[_C, _E]):
     """A measurement that is an array of _C in LibCarla's buffer, viewed
     without copying (design section 16): valid while the measurement is
     alive. Subclasses define _item(_C) (the Python-API element, _E), _element
-    (its inverse, for __setitem__) and _WHAT."""
+    (its inverse, for __setitem__) and _WHAT. A SensorData itself, as
+    _Measurement."""
 
     _WHAT: ClassVar[str] = "item"
     data: SensorData
@@ -457,7 +467,7 @@ class Image(_ArrayMeasurement[_CBgra, Color]):
     __slots__ = ("_c",)
 
     def __init__(self, data: SensorData, c: CImage) -> None:
-        self.data = data
+        _adopt(self, data)
         self._c = c
         self._count = int(c.width) * int(c.height)
         self._items = _view(_CBgra, c.data, self._count, data)
@@ -558,7 +568,7 @@ class LidarMeasurement(_ArrayMeasurement[CLidarPoint, LidarDetection]):
     __slots__ = ("_c",)
 
     def __init__(self, data: SensorData, c: CLidar) -> None:
-        self.data = data
+        _adopt(self, data)
         self._c = c
         self._count = int(c.point_count)
         self._items = _view(CLidarPoint, c.points, self._count, data)
@@ -649,7 +659,7 @@ class SemanticLidarMeasurement(_ArrayMeasurement[CSemanticLidarDetection, Semant
     __slots__ = ("_c",)
 
     def __init__(self, data: SensorData, c: CSemanticLidar) -> None:
-        self.data = data
+        _adopt(self, data)
         self._c = c
         self._count = int(c.point_count)
         self._items = _view(CSemanticLidarDetection, c.points, self._count, data)
@@ -749,7 +759,7 @@ class RadarMeasurement(_ArrayMeasurement[CRadarDetection, RadarDetection]):
     __slots__ = ()
 
     def __init__(self, data: SensorData, c: CRadar) -> None:
-        self.data = data
+        _adopt(self, data)
         self._count = int(c.detection_count)
         self._items = _view(CRadarDetection, c.detections, self._count, data)
 
@@ -807,7 +817,7 @@ class DVSEventArray(_ArrayMeasurement[_CDvsEvent, DVSEvent]):
     __slots__ = ("_c",)
 
     def __init__(self, data: SensorData, c: CDvs) -> None:
-        self.data = data
+        _adopt(self, data)
         self._c = c
         self._count = int(c.event_count)
         self._items = _view(_CDvsEvent, c.events, self._count, data)
@@ -1006,7 +1016,7 @@ class OpticalFlowImage(_ArrayMeasurement[COpticalFlowPixel, OpticalFlowPixel]):
     __slots__ = ("_c",)
 
     def __init__(self, data: SensorData, c: COpticalFlow) -> None:
-        self.data = data
+        _adopt(self, data)
         self._c = c
         self._count = int(c.pixel_count)
         self._items = _view(COpticalFlowPixel, c.pixels, self._count, data)
@@ -1048,7 +1058,7 @@ class GnssMeasurement(_Measurement):
     __slots__ = ("latitude", "longitude", "altitude")
 
     def __init__(self, data: SensorData, c: CGnss) -> None:
-        self.data = data
+        _adopt(self, data)
         self.latitude = c.latitude
         self.longitude = c.longitude
         self.altitude = c.altitude
@@ -1067,7 +1077,7 @@ class IMUMeasurement(_Measurement):
     __slots__ = ("_accelerometer", "_gyroscope", "compass")
 
     def __init__(self, data: SensorData, c: CImu) -> None:
-        self.data = data
+        _adopt(self, data)
         self._accelerometer = Vector3D._from_c(c.accelerometer)
         self._gyroscope = Vector3D._from_c(c.gyroscope)
         self.compass = c.compass
@@ -1095,7 +1105,7 @@ class CollisionEvent(_Measurement):
     __slots__ = ("actor_id", "other_actor_id", "_normal_impulse")
 
     def __init__(self, data: SensorData, c: CCollision) -> None:
-        self.data = data
+        _adopt(self, data)
         self.actor_id = int(c.actor_id)
         self.other_actor_id = int(c.other_actor_id)
         self._normal_impulse = Vector3D._from_c(c.normal_impulse)
@@ -1124,7 +1134,7 @@ class ObstacleDetectionEvent(_Measurement):
     __slots__ = ("distance",)
 
     def __init__(self, data: SensorData, distance: float) -> None:
-        self.data = data
+        _adopt(self, data)
         self.distance = distance
 
     @property
@@ -1146,7 +1156,7 @@ class LaneInvasionEvent(_Measurement):
     __slots__ = ("crossed_lane_markings",)
 
     def __init__(self, data: SensorData, markings: list[LaneMarking]) -> None:
-        self.data = data
+        _adopt(self, data)
         self.crossed_lane_markings = markings
 
     @property
@@ -1169,9 +1179,43 @@ def _sensor_callback(callback: Callable[[SensorData], object]) -> Callable[[int]
     """Adapts a callback taking a SensorData to the registry's raw handles."""
 
     def run(data: int) -> None:
-        callback(SensorData(Handle(data)))
+        callback(_concrete(SensorData(Handle(data))))
 
     return run
+
+
+def _concrete(data: SensorData) -> SensorData:
+    """The measurement as its own class (Image, IMUMeasurement, ...), as the
+    Python API hands it to a listen() callback; a kind without one stays a
+    SensorData."""
+    t = data.type
+    if t == SensorDataType.Image:
+        return data.as_image()
+    if t == SensorDataType.Lidar:
+        return data.as_lidar()
+    if t == SensorDataType.Gnss:
+        return data.as_gnss()
+    if t == SensorDataType.Imu:
+        return data.as_imu()
+    if t == SensorDataType.Collision:
+        return data.as_collision()
+    if t == SensorDataType.Radar:
+        return data.as_radar()
+    if t == SensorDataType.SemanticLidar:
+        return data.as_semantic_lidar()
+    if t == SensorDataType.LaneInvasion:
+        return data.as_lane_invasion()
+    if t == SensorDataType.Obstacle:
+        return data.as_obstacle()
+    if t == SensorDataType.DVS:
+        return data.as_dvs()
+    if t == SensorDataType.OpticalFlow:
+        return data.as_optical_flow()
+    if t == SensorDataType.CAM:
+        return data.as_cam_event()
+    if t == SensorDataType.CustomV2X:
+        return data.as_custom_v2x_event()
+    return data
 
 
 class Sensor(Actor):

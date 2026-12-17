@@ -737,7 +737,9 @@ LibCarla thread ──▶ native queue ──push──▶ queue signal (counter
 
 The callback type is `Callable[[SensorData], object]`. Functions, bound
 methods, lambdas and closures are all accepted. A callback with the wrong
-signature is a type error.
+signature is a type error. At run time the callback gets the measurement's
+own class (`Image`, `IMUMeasurement`, ...), as in the Python API; every
+measurement class derives from `SensorData` and shares its handle.
 
 ## 16. Zero-copy sensor data
 

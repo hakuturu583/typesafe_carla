@@ -63,7 +63,7 @@ from ._fmt import fmt_f32
 from ._rt import _cobj
 from .errors import CarlaError, _check, _normalize_index, _u8
 from .map import _read_buffer
-from .sensor import SensorData, _Measurement
+from .sensor import SensorData, _adopt, _Measurement
 
 if TYPE_CHECKING:
     from .sensor import Sensor
@@ -618,7 +618,7 @@ class _V2XEvent(_Measurement, Generic[_M]):
     __slots__ = ("_count",)
 
     def __init__(self, data: SensorData, count: int) -> None:
-        self.data = data
+        _adopt(self, data)
         self._count = count
 
     def _message(self, i: int, /) -> _M:
