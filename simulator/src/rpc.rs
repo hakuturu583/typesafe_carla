@@ -38,51 +38,60 @@ pub fn publish(streams: &Streams, outbox: Vec<(u32, crate::stream::Message)>) {
 
 fn connection(world: Shared, conn: TcpStream, verbose: bool) -> Result<(), String> {
     conn.set_nodelay(true).ok();
-    let streams = world.lock().unwrap().streams.clone();
     let mut reader = BufReader::new(conn.try_clone().map_err(|e| e.to_string())?);
     let mut writer = BufWriter::new(conn);
     loop {
         let msg = rmpv::decode::read_value(&mut reader).map_err(|e| e.to_string())?;
-        let Value::Array(mut items) = msg else {
-            return Err("a message is not an array".into());
-        };
-        let (msgid, method, params) = match (items.first().and_then(|k| k.as_u64()), items.len()) {
-            (Some(0), 4..) => (
-                Some(items[1].clone()),
-                2,
-                std::mem::replace(&mut items[3], Value::Nil),
-            ),
-            (Some(2), 3..) => (None, 1, std::mem::replace(&mut items[2], Value::Nil)),
-            _ => return Err(format!("unexpected message {}", Value::Array(items))),
-        };
-        let method = items[method].as_str().ok_or("the method is not a string")?;
-        let params = match params {
-            Value::Array(a) => a,
-            other => vec![other],
-        };
-        // Drop the Metadata argument LibCarla prepends.
-        let args = params.get(1..).unwrap_or(&[]);
-        let (result, outbox) = {
-            let mut w = world.lock().unwrap();
-            let result = handle(&mut w, method, args);
-            (result, w.take_outbox())
-        };
-        publish(&streams, outbox);
-        if verbose {
-            match &result {
-                Ok(_) => eprintln!("[rpc] {method}"),
-                Err(e) => eprintln!("[rpc] {method}: error: {e}"),
-            }
-        }
-        if let Some(id) = msgid {
-            let resp = match result {
-                Ok(v) => Value::Array(vec![u(1), id, Value::Nil, v]),
-                Err(e) => Value::Array(vec![u(1), id, Value::from(e), Value::Nil]),
-            };
+        if let Some(resp) = dispatch(&world, msg, verbose)? {
             rmpv::encode::write_value(&mut writer, &resp).map_err(|e| e.to_string())?;
             writer.flush().map_err(|e| e.to_string())?;
         }
     }
+}
+
+/// Handles one msgpack-rpc message from a client -- a request
+/// `[0, msgid, method, params]` or a notification `[2, method, params]` --
+/// and returns the response to send (`[1, msgid, error, result]`; None for a
+/// notification). What the call queued for the streams is published after
+/// the world lock is released, before the response is returned. The TCP
+/// server (`connection`) and in-process clients (`capi/`) both go through
+/// here, so they see the same server.
+pub fn dispatch(world: &Shared, msg: Value, verbose: bool) -> Result<Option<Value>, String> {
+    let Value::Array(mut items) = msg else {
+        return Err("a message is not an array".into());
+    };
+    let (msgid, method, params) = match (items.first().and_then(|k| k.as_u64()), items.len()) {
+        (Some(0), 4..) => (
+            Some(items[1].clone()),
+            2,
+            std::mem::replace(&mut items[3], Value::Nil),
+        ),
+        (Some(2), 3..) => (None, 1, std::mem::replace(&mut items[2], Value::Nil)),
+        _ => return Err(format!("unexpected message {}", Value::Array(items))),
+    };
+    let method = items[method].as_str().ok_or("the method is not a string")?;
+    let params = match params {
+        Value::Array(a) => a,
+        other => vec![other],
+    };
+    // Drop the Metadata argument LibCarla prepends.
+    let args = params.get(1..).unwrap_or(&[]);
+    let (result, outbox, streams) = {
+        let mut w = world.lock().unwrap();
+        let result = handle(&mut w, method, args);
+        (result, w.take_outbox(), w.streams.clone())
+    };
+    publish(&streams, outbox);
+    if verbose {
+        match &result {
+            Ok(_) => eprintln!("[rpc] {method}"),
+            Err(e) => eprintln!("[rpc] {method}: error: {e}"),
+        }
+    }
+    Ok(msgid.map(|id| match result {
+        Ok(v) => Value::Array(vec![u(1), id, Value::Nil, v]),
+        Err(e) => Value::Array(vec![u(1), id, Value::from(e), Value::Nil]),
+    }))
 }
 
 fn arg(args: &[Value], k: usize) -> Result<&Value, String> {

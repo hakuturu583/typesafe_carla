@@ -9,7 +9,8 @@ see), and mini-carla's, which is released with the same version:
 `simulator/Cargo.toml` (the crate, and through maturin the wheel), its entry
 in `simulator/Cargo.lock`, and its Python launcher's `__version__` -- and
 mini-carla-wasm's (`simulator/wasm/Cargo.toml`, the same lock file), the
-browser build of the same simulator. The
+browser build of the same simulator, and mini-carla-capi's
+(`simulator/capi/Cargo.toml`), its in-process C ABI. The
 toolchain's version (`toolchain/pyproject.toml`) follows Codon instead and is
 never touched here. The auto-release job calls this rather than editing by hand.
 
@@ -44,6 +45,11 @@ VERSIONS = (
     (
         Path("simulator/Cargo.lock"),
         re.compile(r'(name = "mini-carla-wasm"\nversion = )"([^"]+)"'),
+    ),
+    (Path("simulator/capi/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
+    (
+        Path("simulator/Cargo.lock"),
+        re.compile(r'(name = "mini-carla-capi"\nversion = )"([^"]+)"'),
     ),
 )
 VERSION_FILES = tuple(rel for rel, _ in VERSIONS)

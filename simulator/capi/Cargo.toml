@@ -1,0 +1,15 @@
+[package]
+name = "mini-carla-capi"
+# Kept equal to mini-carla's (tools/bump_version.py).
+version = "0.15.2"
+edition = "2021"
+description = "mini-carla in-process: a C ABI over the mini-carla server, for a LibCarla client linked into the same process (typesafe_carla's WebAssembly build)"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+mini-carla = { path = "..", default-features = false }
+rmpv = "1"

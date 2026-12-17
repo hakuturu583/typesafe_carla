@@ -289,6 +289,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mini-carla-capi"
+version = "0.15.2"
+dependencies = [
+ "mini-carla",
+ "rmpv",
+]
+
+[[package]]
 name = "mini-carla-wasm"
 version = "0.15.2"
 dependencies = [
