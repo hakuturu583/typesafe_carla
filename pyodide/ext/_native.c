@@ -12,11 +12,15 @@
 
 /* simulator/capi/src/lib.rs */
 extern int32_t mc_inproc_start(uint16_t, const char *, uint64_t, const char *, double, uint8_t **, size_t *);
+extern int32_t mc_inproc_serve_map(uint16_t, const char *, const char *, uint8_t **, size_t *);
+extern int32_t mc_inproc_stop(uint16_t);
 extern void mc_inproc_free(uint8_t *, size_t);
 
 /* Referenced, so the linker keeps them; ctypes looks them up by name. */
 __attribute__((used)) static const void *const kInProcessApi[] = {
     (const void *)mc_inproc_start,
+    (const void *)mc_inproc_serve_map,
+    (const void *)mc_inproc_stop,
     (const void *)mc_inproc_free,
 };
 

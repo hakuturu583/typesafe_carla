@@ -169,6 +169,8 @@ jobs:
           node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl \
             "$GITHUB_WORKSPACE"/tests/parity/trace.py > trace-pyodide.json
           grep -q '^{' trace-pyodide.json
+          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl \
+            "$GITHUB_WORKSPACE"/pyodide/tests/in_process.py
       - uses: actions/upload-artifact@v4
         with:
           name: typesafe-carla-pyodide

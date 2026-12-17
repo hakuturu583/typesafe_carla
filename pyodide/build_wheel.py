@@ -30,7 +30,11 @@ PY = "cp314"
 # (actor.py: typing_extensions.deprecated), as METADATA lines.
 REQUIRES = ["typing-extensions>=4.5"]
 # Entry points the package registers (pyproject.toml [project.entry-points]).
-ENTRY_POINTS: dict[str, dict[str, str]] = {}
+ENTRY_POINTS: dict[str, dict[str, str]] = {
+    "autoware_carla_scenario.in_process_simulator": {
+        "mini_carla": "typesafe_carla.carla.in_process:InProcessSimulator",
+    },
+}
 
 
 def package_files() -> dict[str, bytes]:
