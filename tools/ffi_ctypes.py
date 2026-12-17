@@ -195,7 +195,7 @@ class Gen:
                 if not decl.is_definition():
                     continue  # opaque handle: a c_void_p
                 if under.kind == cindex.TypeKind.ELABORATED and under.get_named_type().kind == cindex.TypeKind.TYPEDEF:
-                    self.aliases.append(f"{name} = {under.get_named_type().get_declaration().spelling}")
+                    types.append(f"{name} = {under.get_named_type().get_declaration().spelling}\n")
                     self.structs[name] = name
                     continue
                 types += self.record(name, decl)
@@ -233,7 +233,6 @@ from typing import Any
 
 from ._loader import function as _fn
 
-__all__: list[str] = []  # internal: import names explicitly
 _unused = (Array, _Pointer, Any, c_bool, c_byte, c_char, c_char_p, c_double, c_float, c_int, c_int8,
            c_int16, c_int32, c_int64, c_long, c_longlong, c_short, c_size_t, c_ssize_t, c_ubyte,
            c_uint, c_uint8, c_uint16, c_uint32, c_uint64, c_ulong, c_ulonglong, c_ushort, c_void_p,
