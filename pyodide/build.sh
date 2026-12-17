@@ -92,6 +92,28 @@ fetch_branch() {  # name, repository, ref
 fetch_branch rpclib https://github.com/carla-simulator/rpclib.git "$rpclib_tag"
 fetch_branch recastnavigation https://github.com/carla-simulator/recastnavigation.git "$recast_tag"
 
+# pugixml: vendored in LibCarla up to CARLA 1.0; ue58-dev fetches it (the
+# release archive and SHA-256 its CMake/Dependencies.cmake names).
+pugixml_args=()
+if [[ ! -f $carla/LibCarla/source/third-party/pugixml/pugixml.hpp ]]; then
+  pugi_url=$(grep -o 'https://github.com/zeux/pugixml/archive/refs/tags/v[0-9.]*\.tar\.gz' "$carla/CMake/Dependencies.cmake" | head -1)
+  pugi_sha=$(awk '/==== PUGIXML ====/{p=1} p && /URL_HASH SHA256=/{sub(/.*SHA256=/, ""); print; exit}' "$carla/CMake/Dependencies.cmake")
+  pugi_tag=${pugi_url##*/}; pugi_tag=${pugi_tag%.tar.gz}
+  pugixml=$deps/pugixml-${pugi_tag#v}
+  if [[ ! -f $pugixml/src/pugixml.hpp ]]; then
+    if curl -fsSL -o "$deps/pugixml.tar.gz" "$pugi_url"; then
+      echo "$pugi_sha  $deps/pugixml.tar.gz" | sha256sum -c - >/dev/null
+      tar -xzf "$deps/pugixml.tar.gz" -C "$deps"
+      rm "$deps/pugixml.tar.gz"
+    else
+      # Where archive downloads are blocked (cmake's PREFER_CLONE): the tag.
+      git clone -q --depth 1 -b "$pugi_tag" https://github.com/zeux/pugixml.git "$pugixml"
+    fi
+  fi
+  echo "pugixml $pugi_tag"
+  pugixml_args=(-DTSC_PUGIXML_DIR="$pugixml")
+fi
+
 # --- mini-carla in-process (Rust, wasm32-unknown-emscripten, PIC) -------------
 rs_target=$work/target-rs
 # MINI_CARLA_INPROC_REF: the ref a server started without one lays out its
@@ -119,7 +141,7 @@ build=$work/build-$carla_ref
 emcmake cmake -G Ninja -S "$here" -B "$build" -DCMAKE_BUILD_TYPE=Release \
   -DTSC_CARLA_DIR="$carla" -DTSC_CARLA_REF="$carla_ref" -DTSC_BOOST_DIR="$boost" \
   -DTSC_RPCLIB_DIR="$deps/rpclib" -DTSC_RECAST_DIR="$deps/recastnavigation" \
-  -DTSC_MINI_CARLA_CAPI="$capi" -DTSC_PYTHON_INCLUDE="$pyinc" \
+  -DTSC_MINI_CARLA_CAPI="$capi" -DTSC_PYTHON_INCLUDE="$pyinc" "${pugixml_args[@]}" \
   -DTSC_EXT_SUFFIX=".cpython-${PYODIDE_PYTHON/./}-wasm32-emscripten.so"
 cmake --build "$build"
 python3 "$here/build_wheel.py" "$build" "$out"

@@ -38,7 +38,9 @@ run in Pyodide is the run natively on `mini-carla --carla-ref` that ref.
 It fetches what the native build fetches: CARLA at the commit
 `tools/resolve_carla_ref.sh` resolves, with `cmake/carla-patches` and
 `pyodide/carla-patches`, and Boost, rpclib and Recast at the versions CARLA's
-`CMake/Options.cmake` names. Toolchain versions are `versions.env` (a Pyodide
+`CMake/Options.cmake` names, and pugixml at the release ue58-dev's
+`CMake/Dependencies.cmake` names (up to 1.0 LibCarla vendors it; a clone of
+its tag where archive downloads are blocked). Toolchain versions are `versions.env` (a Pyodide
 release fixes its Emscripten, Python and wheel platform).
 
 ## Test
