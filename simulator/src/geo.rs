@@ -56,8 +56,9 @@ impl Mode {
     }
 }
 
-/// The ref maps loaded from now on follow (1.0 unless told otherwise).
-static MODE: AtomicU8 = AtomicU8::new(3);
+/// The ref maps loaded from now on follow (`odr::DEFAULT_CARLA_REF`,
+/// ue58-dev, unless told otherwise).
+static MODE: AtomicU8 = AtomicU8::new(2);
 
 pub fn set_mode(mode: Mode) {
     MODE.store(mode.code(), Ordering::Relaxed);

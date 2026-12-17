@@ -53,10 +53,11 @@ fn servers() -> &'static Mutex<Registry> {
 
 /// The CARLA ref a server started without one lays out its world for: the
 /// one the client linked with it speaks, set at build time
-/// (`MINI_CARLA_INPROC_REF`, `pyodide/build.sh --carla-ref`), else 1.0.
+/// (`MINI_CARLA_INPROC_REF`, `pyodide/build.sh --carla-ref`), else
+/// mini-carla's own default (`odr::DEFAULT_CARLA_REF`, ue58-dev).
 pub const DEFAULT_CARLA_REF: &str = match option_env!("MINI_CARLA_INPROC_REF") {
     Some(r) => r,
-    None => "1.0",
+    None => mini_carla::odr::DEFAULT_CARLA_REF,
 };
 
 fn start(

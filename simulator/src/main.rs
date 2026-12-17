@@ -50,7 +50,7 @@ and cached ($MINI_CARLA_CACHE_DIR, default ~/.cache/mini-carla;
 MINI_CARLA_OFFLINE=1 forbids downloading). --fetch-carla-maps downloads the
 given towns (all without names) and exits.
 
---carla-ref (default $TYPESAFE_CARLA_CARLA_REF, else 1.0) picks the CARLA
+--carla-ref (default $TYPESAFE_CARLA_CARLA_REF, else ue58-dev) picks the CARLA
 release whose behaviour is followed where they differ: where a signal's
 trigger box goes on a left-hand-traffic lane, and how the GNSS sensor
 projects a location (the handedness of y; 0.10.0's Mercator), and the world
@@ -233,7 +233,7 @@ fn main() {
         .clone()
         .or_else(|| std::env::var("TYPESAFE_CARLA_CARLA_REF").ok())
         .filter(|r| !r.is_empty())
-        .unwrap_or_else(|| "1.0".to_string());
+        .unwrap_or_else(|| odr::DEFAULT_CARLA_REF.to_string());
     if let Err(e) = odr::set_carla_ref(&carla_ref) {
         eprintln!("{e}");
         std::process::exit(2);
