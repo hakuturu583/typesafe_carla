@@ -6,9 +6,11 @@
 # patches in pyodide/carla-patches), and LibCarla's dependencies at the
 # versions CARLA's CMake/Options.cmake names.
 #
-#   pyodide/build.sh [--carla-ref 1.0] [--carla-commit SHA] [--work DIR] [--out DIR]
+#   pyodide/build.sh [--carla-ref REF] [--carla-commit SHA] [--work DIR] [--out DIR]
 #
-# --carla-ref names the CARLA ref the library is built as (its LibCarla API);
+# --carla-ref names the CARLA ref the library is built as (its LibCarla API,
+# and the layout its in-process mini-carla starts its world with; default
+# $PYODIDE_CARLA_REF);
 # the sources are that ref's commit now, or --carla-commit's (a release passes
 # the commit it resolved, so the wheel's sources do not move with the ref).
 #
@@ -22,7 +24,7 @@ root=$(cd "$here/.." && pwd)
 # shellcheck source=versions.env
 source "$here/versions.env"
 
-carla_ref=1.0
+carla_ref=$PYODIDE_CARLA_REF
 carla_commit=
 work=${TSC_PYODIDE_WORK:-$root/build-pyodide-work}
 out=$root/dist-pyodide
@@ -92,7 +94,10 @@ fetch_branch recastnavigation https://github.com/carla-simulator/recastnavigatio
 
 # --- mini-carla in-process (Rust, wasm32-unknown-emscripten, PIC) -------------
 rs_target=$work/target-rs
+# MINI_CARLA_INPROC_REF: the ref a server started without one lays out its
+# world for (the one the client below speaks).
 CARGO_TARGET_DIR=$rs_target RUSTFLAGS="-C relocation-model=pic -C panic=abort" \
+  MINI_CARLA_INPROC_REF=$carla_ref \
   cargo "+$RUST_TOOLCHAIN" build --manifest-path "$root/simulator/Cargo.toml" \
   -p mini-carla-capi --target wasm32-unknown-emscripten --release
 capi=$rs_target/wasm32-unknown-emscripten/release/libmini_carla_capi.a

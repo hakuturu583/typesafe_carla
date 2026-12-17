@@ -5,7 +5,8 @@
         [--with <pure-Python wheel>]... [--fixture]
 
 Each script is run unchanged by both clients: natively (typesafe_carla.carla
-over TCP to a fresh `mini-carla --sync --fixed-delta 0.05`, CARLA ref 1.0)
+over TCP to a fresh `mini-carla --sync --fixed-delta 0.05`, both as the
+ref the Pyodide wheel is built for, versions.env's PYODIDE_CARLA_REF)
 and in Pyodide under Node (smoke.mjs: the same package over the in-process
 mini-carla). The scripts:
 
@@ -16,7 +17,7 @@ mini-carla). The scripts:
   unordered maps, and the floats derived from libm: compare.py's UNORDERED
   and LIBM_TOLERANCE, each with why).
 
---fixture also compares the native trace with the recorded one,
+--fixture also compares a native trace as CARLA 1.0 with the recorded one,
 tests/parity/fixtures/trace_1.0.json (the Codon-built package, 0.15.2;
 compare.py's INTENDED lists the differences made on purpose). `--with` names
 wheels Pyodide needs besides the package (typing-extensions; there is no
@@ -43,6 +44,17 @@ sys.path.insert(0, str(PARITY))
 from compare import compare  # noqa: E402
 
 FIXTURE = PARITY / "fixtures/trace_1.0.json"
+FIXTURE_REF = "1.0"
+
+
+def pyodide_carla_ref() -> str:
+    """The CARLA ref the Pyodide wheel is built for (versions.env)."""
+    for line in (HERE.parent / "versions.env").read_text().splitlines():
+        if line.startswith("PYODIDE_CARLA_REF="):
+            return line.split("=", 1)[1].strip()
+    raise SystemExit("pyodide/versions.env: no PYODIDE_CARLA_REF")
+
+
 # script -> (host variable, port variable)
 SCRIPTS = {
     HERE / "slice.py": ("TSC_SLICE_HOST", "TSC_SLICE_PORT"),
@@ -71,11 +83,11 @@ def last_json(text: str, what: str) -> Any:
     raise SystemExit(f"{what}: no result in:\n{text[-4000:]}")
 
 
-def run_native(script: Path, mini_carla: str, python: str) -> Any:
+def run_native(script: Path, mini_carla: str, python: str, carla_ref: str) -> Any:
     host_var, port_var = SCRIPTS[script]
     port = free_port()
     server = subprocess.Popen(
-        [mini_carla, "--port", str(port), "--sync", "--fixed-delta", "0.05"],
+        [mini_carla, "--port", str(port), "--sync", "--fixed-delta", "0.05", "--carla-ref", carla_ref],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
@@ -87,9 +99,10 @@ def run_native(script: Path, mini_carla: str, python: str) -> Any:
                 break
             except OSError:
                 time.sleep(0.05)
-        # The native wheel carries a library per CARLA ref; mini-carla speaks 1.0 by default.
-        env = dict(os.environ, **{host_var: "127.0.0.1", port_var: str(port)})
-        env.setdefault("TYPESAFE_CARLA_CARLA_REF", "1.0")
+        # The native wheel carries a library per CARLA ref: the one mini-carla lays its world out for.
+        env = dict(
+            os.environ, **{host_var: "127.0.0.1", port_var: str(port), "TYPESAFE_CARLA_CARLA_REF": carla_ref}
+        )
         done = subprocess.run([python, str(script)], env=env, capture_output=True, text=True, timeout=600)
     finally:
         server.terminate()
@@ -137,9 +150,10 @@ def main() -> int:
     )
     a = ap.parse_args()
 
+    ref = pyodide_carla_ref()
     bad = 0
     for script in SCRIPTS:
-        native = run_native(script, a.mini_carla, a.python)
+        native = run_native(script, a.mini_carla, a.python, ref)
         browser = run_pyodide(script, a.wheel, a.extra, a.node_modules)
         if script.name == "slice.py":
             print("== slice.py")
@@ -151,8 +165,12 @@ def main() -> int:
             continue
         bad += report(f"{script.name}: native vs pyodide", *compare(native, browser, pyodide=True))
         if a.fixture:
+            as_fixture = (
+                native if ref == FIXTURE_REF else run_native(script, a.mini_carla, a.python, FIXTURE_REF)
+            )
             bad += report(
-                f"{script.name}: {FIXTURE.name} vs native", *compare(json.loads(FIXTURE.read_text()), native)
+                f"{script.name}: {FIXTURE.name} vs native",
+                *compare(json.loads(FIXTURE.read_text()), as_fixture),
             )
     print("equivalent" if bad == 0 else f"{bad} unexpected difference(s) in all")
     return 1 if bad else 0

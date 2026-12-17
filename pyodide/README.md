@@ -27,10 +27,15 @@ CPython extension  _native.cpython-314-wasm32-emscripten.so   (one side module)
 ```sh
 source <emsdk>/emsdk_env.sh            # Emscripten $EMSCRIPTEN_VERSION (versions.env)
 rustup toolchain install 1.93.0 --target wasm32-unknown-emscripten
-pyodide/build.sh --carla-ref 1.0       # -> dist-pyodide/typesafe_carla-<v>-cp314-cp314-pyemscripten_2026_0_wasm32.whl
+pyodide/build.sh                        # -> dist-pyodide/typesafe_carla-<v>-cp314-cp314-pyemscripten_2026_0_wasm32.whl
 ```
 
-`build.sh` fetches what the native build fetches: CARLA at the commit
+`build.sh` builds the CARLA ref `versions.env`'s `PYODIDE_CARLA_REF` names
+(ue58-dev, the client autoware_carla_scenario runs mini-carla with;
+`--carla-ref` another), and its in-process mini-carla starts its world laid out
+for that ref (`MINI_CARLA_INPROC_REF`, the capi's `DEFAULT_CARLA_REF`), so a
+run in Pyodide is the run natively on `mini-carla --carla-ref` that ref.
+It fetches what the native build fetches: CARLA at the commit
 `tools/resolve_carla_ref.sh` resolves, with `cmake/carla-patches` and
 `pyodide/carla-patches`, and Boost, rpclib and Recast at the versions CARLA's
 `CMake/Options.cmake` names. Toolchain versions are `versions.env` (a Pyodide
