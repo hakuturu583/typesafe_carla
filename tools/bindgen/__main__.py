@@ -33,7 +33,7 @@ def generate(check: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.bindgen", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    g = sub.add_parser("generate", help="write the generated code (bindings/*.yaml -> C, C++, Codon)")
+    g = sub.add_parser("generate", help="write the generated code (bindings/*.yaml -> C, C++)")
     g.add_argument("--check", action="store_true", help="fail if a generated file is out of date")
     for name, text in (("validate", "check the spec against the LibCarla headers of a build"),
                        ("coverage", "report which LibCarla methods the shim calls")):

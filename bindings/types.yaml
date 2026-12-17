@@ -1,8 +1,7 @@
 # Value types the binding generator knows (tools/bindgen).
 #
 #   c          C ABI type. `struct` types cross by pointer (const T * in,
-#              T * out); Codon passes an @tuple by value as separate scalars.
-#   codon      the matching Codon FFI type
+#              T * out).
 #   to_carla   C++ expression converting the C value `{}` for LibCarla
 #              (`{name}` is the parameter name); default: `{}`
 #   from_carla C++ expression converting the LibCarla value `{}` to C;
@@ -10,8 +9,8 @@
 #   invalid    a C value the conversion rejects (tests/native/test_generated.c
 #              passes it next to a NULL handle); default: 0
 #   c_param    C parameter(s) when not the default `c name` (input) or
-#              `c *name` (output); `{name}` is the parameter name. codon and
-#              invalid then list one value per C parameter.
+#              `c *name` (output); `{name}` is the parameter name. invalid
+#              then lists one value per C parameter.
 #   assign     an output written by a statement instead of `*out = ...`
 #              (`{out}` is the output name)
 #   require    for `assign`: the C parameters checked non-NULL before the
@@ -21,123 +20,103 @@
 
 bool:
   c: int32_t
-  codon: i32
   to_carla: "{} != 0"
   from_carla: "{} ? 1 : 0"
   cpp: ["bool"]
 uint16:
   c: uint16_t
-  codon: u16
   cpp: ["unsigned short", "uint16_t"]
 uint32:
   c: uint32_t
-  codon: u32
   cpp: ["unsigned int", "uint32_t"]
 # A GBufferTextureID (issue #33): below TSC_GBUFFER_TEXTURE_COUNT.
 gbuffer_id:
   c: uint32_t
-  codon: u32
   to_carla: "check_gbuffer_id({})"
   invalid: 13
   cpp: ["unsigned int", "uint32_t"]
 uint64:
   c: uint64_t
-  codon: u64
   cpp: ["unsigned long( long)?", "uint64_t"]
 double:
   c: double
-  codon: float
   cpp: ["float", "double"]
 # double / bool written by a statement: the output of an `optional` method,
 # whose result reaches the caller through TSC_CALL_OPTIONAL_THEN.
 double_out:
   c: double
-  codon: float
   assign: "*{out} = {}"
   cpp: ["float", "double"]
 bool_out:
   c: int32_t
-  codon: i32
   assign: "*{out} = {} ? 1 : 0"
   cpp: ["bool"]
-int32_out: {c: int32_t, codon: i32, assign: "*{out} = {}", cpp: ["int", "int32_t"]}
-uint32_out: {c: uint32_t, codon: u32, assign: "*{out} = {}", cpp: ["unsigned int", "uint32_t"]}
+int32_out: {c: int32_t, assign: "*{out} = {}", cpp: ["int", "int32_t"]}
+uint32_out: {c: uint32_t, assign: "*{out} = {}", cpp: ["unsigned int", "uint32_t"]}
 uint64_out:
   c: uint64_t
-  codon: u64
   assign: "*{out} = {}"
   cpp: ["unsigned long( long)?", "uint64_t"]
 lane_type_out:
   c: int32_t
-  codon: i32
   assign: "*{out} = static_cast<int32_t>({})"
   cpp: ["carla::road::Lane::LaneType"]
 transform_out:
   c: tsc_transform_t
   struct: true
-  codon: CTransform
   assign: "*{out} = from_carla({})"
   cpp: ["carla::geom::Transform"]
 # A finite float; NaN and infinities are rejected.
 finite:
   c: double
-  codon: float
   to_carla: 'check_finite({}, "{name}")'
   invalid: NAN
   cpp: ["float"]
 # A finite, non-negative float (durations, distances, speeds).
 non_negative:
   c: double
-  codon: float
   to_carla: 'check_non_negative({}, "{name}")'
   invalid: NAN
   cpp: ["float"]
 vector3d:
   c: tsc_vector3d_t
   struct: true
-  codon: CVector3D
   to_carla: "to_carla_vector({})"
   from_carla: "from_carla({})"
   cpp: ["carla::geom::Vector3D"]
 location:
   c: tsc_location_t
   struct: true
-  codon: CVector3D
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::geom::Location"]
 transform:
   c: tsc_transform_t
   struct: true
-  codon: CTransform
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::geom::Transform"]
 bounding_box:
   c: tsc_bounding_box_t
   struct: true
-  codon: CBoundingBox
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::geom::BoundingBox"]
 string:
   c: tsc_string_t
   struct: true
-  codon: CString
   # Output only: the caller frees it with tsc_string_free.
   assign: "string_assign({out}, {})"
   cpp: ["std::(__cxx11::)?basic_string<char.*>"]
 # VehicleLightState bit flags.
 vehicle_light_state:
   c: uint32_t
-  codon: u32
   to_carla: "static_cast<carla::client::Vehicle::LightState>({})"
   from_carla: "static_cast<uint32_t>({})"
   cpp: ["carla::rpc::VehicleLightState::LightState"]
 # tsc_traffic_light_state_t; out-of-range values are rejected.
 traffic_light_state:
   c: int32_t
-  codon: i32
   to_carla: "to_light_state({})"
   invalid: 99
   from_carla: "static_cast<int32_t>({})"
@@ -151,12 +130,10 @@ vehicle:
 # --- #22 ---
 int32:
   c: int32_t
-  codon: i32
   cpp: ["int", "int32_t"]
 # A non-negative, finite search distance in meters (LibCarla takes a double).
 distance:
   c: double
-  codon: float
   to_carla: 'check_search_distance({}, "{name}")'
   invalid: NAN
   cpp: ["double"]
@@ -164,20 +141,17 @@ distance:
 string_in:
   c: const char *
   c_param: "const char *{name}, size_t {name}_len"
-  codon: "cobj, int"
   to_carla: 'to_string({name}, {name}_len, "{name}")'
   invalid: "NULL, 1"
   cpp: ["std::(__cxx11::)?basic_string<char.*>"]
 geo_location:
   c: tsc_geo_location_t
   struct: true
-  codon: CGeoLocation
   from_carla: "from_carla({})"
   cpp: ["carla::geom::GeoLocation"]
 # LaneMarking::LaneChange flags.
 lane_change:
   c: int32_t
-  codon: i32
   from_carla: "static_cast<int32_t>({})"
   cpp: ["carla::road::element::LaneMarking::LaneChange"]
 # A landmark handle argument (tsc_landmark_handle_t).
@@ -212,7 +186,6 @@ traffic_light_list:
 bounding_box_buffer:
   c: tsc_bounding_box_t
   c_param: "tsc_bounding_box_t *{name}, size_t capacity, size_t *{name}_count"
-  codon: "Ptr[CBoundingBox], int, Ptr[int]"
   assign: "copy_out({}, {out}, capacity, {out}_count)"
   require: ["{out}_count"]
   invalid: "NULL, 0, NULL"
@@ -220,7 +193,6 @@ bounding_box_buffer:
 lane_validity_buffer:
   c: tsc_lane_validity_t
   c_param: "tsc_lane_validity_t *{name}, size_t capacity, size_t *{name}_count"
-  codon: "Ptr[CLaneValidity], int, Ptr[int]"
   assign: "copy_out({}, {out}, capacity, {out}_count)"
   require: ["{out}_count"]
   invalid: "NULL, 0, NULL"
@@ -229,7 +201,6 @@ lane_validity_buffer:
 optional_lane_marking:
   c: tsc_lane_marking_t
   c_param: "int32_t *has_value, tsc_lane_marking_t *{name}"
-  codon: "Ptr[i32], Ptr[CLaneMarking]"
   assign: "assign_optional({}, has_value, {out})"
   require: [has_value, "{out}"]
   invalid: "NULL, NULL"
@@ -238,34 +209,29 @@ optional_lane_marking:
 vehicle_ackermann_control:
   c: tsc_vehicle_ackermann_control_t
   struct: true
-  codon: CVehicleAckermannControl
   to_carla: "to_carla({})"
   cpp: ["carla::rpc::VehicleAckermannControl"]
 ackermann_controller_settings:
   c: tsc_ackermann_controller_settings_t
   struct: true
-  codon: CAckermannControllerSettings
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::rpc::AckermannControllerSettings"]
 # tsc_attachment_type_t; out-of-range values are rejected.
 attachment_type:
   c: int32_t
-  codon: i32
   to_carla: 'to_enum<carla::rpc::AttachmentType>({}, TSC_ATTACHMENT_RIGID, TSC_ATTACHMENT_SPRING_ARM_GHOST, "attachment type")'
   invalid: 99
   cpp: ["carla::rpc::AttachmentType"]
 # tsc_vehicle_door_t; out-of-range values are rejected.
 vehicle_door:
   c: int32_t
-  codon: i32
   to_carla: 'to_enum<carla::rpc::VehicleDoor>({}, TSC_VEHICLE_DOOR_FL, TSC_VEHICLE_DOOR_ALL, "vehicle door")'
   invalid: 99
   cpp: ["carla::rpc::VehicleDoor"]
 # tsc_vehicle_wheel_location_t; out-of-range values are rejected.
 vehicle_wheel_location:
   c: int32_t
-  codon: i32
   to_carla: 'to_enum<carla::rpc::VehicleWheelLocation>({}, TSC_WHEEL_FL, TSC_WHEEL_BR, "wheel location")'
   invalid: 99
   cpp: ["carla::rpc::VehicleWheelLocation"]
@@ -274,14 +240,12 @@ vehicle_wheel_location:
 # failure state of the per-tick actor records).
 vehicle_failure_state:
   c: int32_t
-  codon: i32
   assign: "*{out} = static_cast<int32_t>({})"
   cpp: ["carla::rpc::VehicleFailureState"]
 # Output buffer of transforms, two-call pattern (see bounding_box_buffer).
 transform_buffer:
   c: tsc_transform_t
   c_param: "tsc_transform_t *{name}, size_t capacity, size_t *{name}_count"
-  codon: "Ptr[CTransform], int, Ptr[int]"
   assign: "copy_out({}, {out}, capacity, {out}_count)"
   require: ["{out}_count"]
   invalid: "NULL, 0, NULL"
@@ -297,7 +261,6 @@ actor:
 location_path:
   c: tsc_location_t
   c_param: "const tsc_location_t *{name}, size_t count"
-  codon: "Ptr[CVector3D], int"
   to_carla: 'to_path({name}, count, "{name}")'
   invalid: "NULL, 1"
   cpp: ["std::vector<carla::geom::Location.*>"]
@@ -305,7 +268,6 @@ location_path:
 road_option_route:
   c: uint8_t
   c_param: "const uint8_t *{name}, size_t count"
-  codon: "Ptr[u8], int"
   to_carla: 'to_route({name}, count, "{name}")'
   invalid: "NULL, 1"
   cpp: ["std::vector<unsigned char.*>"]
@@ -313,7 +275,6 @@ road_option_route:
 string_list:
   c: tsc_string_list_t
   struct: true
-  codon: CStringList
   assign: "string_list_assign({out}, {})"
   cpp: ["std::vector<std::(__cxx11::)?basic_string<char.*>.*>"]
 # --- #19 ---
@@ -321,13 +282,11 @@ string_list:
 location_as_vector3d:
   c: tsc_location_t
   struct: true
-  codon: CVector3D
   to_carla: "to_carla({})"
   cpp: ["carla::geom::Vector3D"]
 # tsc_actor_state_t (output only).
 actor_state:
   c: int32_t
-  codon: i32
   from_carla: "static_cast<int32_t>({})"
   cpp: ["carla::rpc::ActorState"]
 # A new actor handle of the most derived kind, owned by the caller; NULL when
@@ -340,7 +299,6 @@ actor_handle:
 # tsc_material_parameter_t; out-of-range values are rejected.
 material_parameter:
   c: int32_t
-  codon: i32
   to_carla: "to_material_parameter({})"
   invalid: 99
   cpp: ["carla::rpc::MaterialParameter"]
@@ -348,13 +306,11 @@ material_parameter:
 texture_color:
   c: tsc_texture_color_t
   struct: true
-  codon: CTextureColor
   to_carla: 'to_carla_texture(&{}, "{name}")'
   cpp: ["carla::rpc::Texture<carla::sensor::data::Color>"]
 texture_float_color:
   c: tsc_texture_float_color_t
   struct: true
-  codon: CTextureFloatColor
   to_carla: 'to_carla_texture(&{}, "{name}")'
   cpp: ["carla::rpc::Texture<carla::rpc::FloatColor>"]
 # A list of output transforms; the caller frees it with tsc_transform_list_free
@@ -362,14 +318,12 @@ texture_float_color:
 transform_list:
   c: tsc_transform_list_t
   struct: true
-  codon: CTransformList
   assign: "transform_list_assign({out}, {})"
   cpp: ["std::vector<carla::geom::Transform.*>"]
 # Output buffer of uint8 values, two-call pattern (see bounding_box_buffer).
 uint8_buffer:
   c: uint8_t
   c_param: "uint8_t *{name}, size_t capacity, size_t *{name}_count"
-  codon: "Ptr[u8], int, Ptr[int]"
   assign: "copy_out({}, {out}, capacity, {out}_count)"
   require: ["{out}_count"]
   invalid: "NULL, 0, NULL"
@@ -378,20 +332,17 @@ uint8_buffer:
 # rpc::MapLayer bit flags (uint16_t): any combination is valid.
 map_layer:
   c: uint16_t
-  codon: u16
   to_carla: "static_cast<carla::rpc::MapLayer>({})"
   cpp: ["carla::rpc::MapLayer"]
 # A CityObjectLabel tag in [0, 255] (LibCarla takes a uint8_t).
 city_object_label:
   c: int32_t
-  codon: i32
   to_carla: 'check_u8({}, "{name}")'
   invalid: 999
   cpp: ["unsigned char", "uint8_t"]
 # tsc_light_group_t; out-of-range values are rejected.
 light_group:
   c: int32_t
-  codon: i32
   to_carla: 'to_enum<carla::rpc::LightState::LightGroup>({}, TSC_LIGHT_GROUP_NONE, TSC_LIGHT_GROUP_OTHER, "light group")'
   invalid: 99
   cpp: ["carla::rpc::LightState::LightGroup"]
@@ -405,7 +356,6 @@ waypoint:
 uint64_array:
   c: uint64_t
   c_param: "const uint64_t *{name}, size_t count"
-  codon: "Ptr[u64], int"
   to_carla: 'to_vector({name}, count, "{name}")'
   invalid: "NULL, 1"
   cpp: ["std::vector<unsigned long.*>"]
@@ -413,7 +363,6 @@ uint64_array:
 uint32_array:
   c: uint32_t
   c_param: "const uint32_t *{name}, size_t count"
-  codon: "Ptr[u32], int"
   to_carla: 'to_vector({name}, count, "{name}")'
   invalid: "NULL, 1"
   cpp: ["std::vector<unsigned int.*>"]
@@ -421,7 +370,6 @@ uint32_array:
 name_list:
   c: tsc_string_t
   c_param: "const tsc_string_t *{name}, size_t count"
-  codon: "Ptr[CString], int"
   to_carla: 'to_names({name}, count, "{name}")'
   invalid: "NULL, 1"
   cpp: ["std::vector<std::(__cxx11::)?basic_string<char.*>.*>"]
@@ -447,38 +395,32 @@ actor_traffic_light_list:
 vehicle_light_state_list:
   c: tsc_vehicle_light_state_list_t
   struct: true
-  codon: CVehicleLightStateList
   assign: "vehicle_light_state_list_assign({out}, {})"
   cpp: ["std::vector<std::pair<unsigned int, unsigned int>.*"]
 bounding_box_list:
   c: tsc_bounding_box_list_t
   struct: true
-  codon: CBoundingBoxList
   assign: "bounding_box_list_assign({out}, {})"
   cpp: ["std::vector<carla::geom::BoundingBox.*"]
 environment_object_list:
   c: tsc_environment_object_list_t
   struct: true
-  codon: CEnvironmentObjectList
   assign: "environment_object_list_assign({out}, {})"
   cpp: ["std::vector<carla::rpc::EnvironmentObject.*"]
 labelled_point_list:
   c: tsc_labelled_point_list_t
   struct: true
-  codon: CLabelledPointList
   assign: "labelled_point_list_assign({out}, {})"
   cpp: ["std::vector<carla::rpc::LabelledPoint.*"]
 light_list:
   c: tsc_light_list_t
   struct: true
-  codon: CLightList
   assign: "light_list_assign({out}, {})"
   cpp: ["std::vector<carla::client::Light.*"]
 # An optional labelled point: *has_value = 0 (and *out zeroed) when nothing is hit.
 optional_labelled_point:
   c: tsc_labelled_point_t
   c_param: "int32_t *has_value, tsc_labelled_point_t *{name}"
-  codon: "Ptr[i32], Ptr[CLabelledPoint]"
   assign: "assign_optional({}, has_value, {out})"
   require: [has_value, "{out}"]
   invalid: "NULL, NULL"
@@ -488,7 +430,6 @@ optional_labelled_point:
 lane_marking_buffer:
   c: tsc_lane_marking_t
   c_param: "tsc_lane_marking_t *{name}, size_t capacity, size_t *{name}_count"
-  codon: "Ptr[CLaneMarking], int, Ptr[int]"
   assign: "copy_out({}, {out}, capacity, {out}_count)"
   require: ["{out}_count"]
   invalid: "NULL, 0, NULL"
@@ -497,7 +438,6 @@ lane_marking_buffer:
 # A timeout in seconds: finite, in [0, 1e9] (seconds_to_duration).
 timeout:
   c: double
-  codon: float
   to_carla: "seconds_to_duration({})"
   from_carla: "duration_seconds({})"
   invalid: NAN
@@ -505,60 +445,51 @@ timeout:
 # A finite float > 0.
 positive:
   c: double
-  codon: float
   to_carla: 'check_positive({}, "{name}")'
   invalid: NAN
   cpp: ["double"]
 # A C char (recorder actor types: 'a', 'h', 'v', ...).
 char:
   c: char
-  codon: byte
   cpp: ["char"]
 # An input string that must not be empty (see string_in).
 nonempty_string_in:
   c: const char *
   c_param: "const char *{name}, size_t {name}_len"
-  codon: "cobj, int"
   to_carla: 'to_nonempty_string({name}, {name}_len, "{name}")'
   invalid: "NULL, 0"
   cpp: ["std::(__cxx11::)?basic_string<char.*>"]
 opendrive_parameters:
   c: tsc_opendrive_parameters_t
   struct: true
-  codon: COpendriveParameters
   to_carla: "to_carla({})"
   cpp: ["carla::rpc::OpendriveGenerationParameters"]
 rotation:
   c: tsc_rotation_t
   struct: true
-  codon: CRotation
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::geom::Rotation"]
 color:
   c: tsc_color_t
   struct: true
-  codon: CColor
   to_carla: "to_carla({})"
   cpp: ["carla::sensor::data::Color"]
 weather:
   c: tsc_weather_t
   struct: true
-  codon: CWeather
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::rpc::WeatherParameters"]
 timestamp:
   c: tsc_timestamp_t
   struct: true
-  codon: CTimestamp
   from_carla: "from_carla({})"
   cpp: ["carla::client::Timestamp"]
 # Validated: throttle and brake in [0, 1], steer in [-1, 1].
 vehicle_control:
   c: tsc_vehicle_control_t
   struct: true
-  codon: CVehicleControl
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::rpc::VehicleControl"]
@@ -566,14 +497,12 @@ vehicle_control:
 walker_control:
   c: tsc_walker_control_t
   struct: true
-  codon: CWalkerControl
   to_carla: "to_carla({})"
   from_carla: "from_carla({})"
   cpp: ["carla::rpc::WalkerControl"]
 # CARLA LaneType bit flags.
 lane_type:
   c: int32_t
-  codon: i32
   to_carla: "static_cast<carla::road::Lane::LaneType>({})"
   cpp: ["carla::road::Lane::LaneType"]
 # An actor blueprint handle argument.
@@ -592,14 +521,12 @@ nullable_actor:
 bone_transforms:
   c: tsc_bone_transform_t
   c_param: "const tsc_bone_transform_t *{name}, size_t count"
-  codon: "Ptr[CBoneTransform], int"
   to_carla: 'to_bone_control({name}, count, "{name}")'
   invalid: "NULL, 1"
   cpp: ["carla::rpc::WalkerBoneControlIn"]
 # An output flag the caller may omit (NULL).
 nullable_bool:
   c: int32_t
-  codon: i32
   assign: "store_if({out}, {} ? 1 : 0)"
   require: []
   cpp: ["bool"]
@@ -607,7 +534,6 @@ nullable_bool:
 optional_location:
   c: tsc_location_t
   c_param: "tsc_location_t *{name}, int32_t *{name}_found"
-  codon: "Ptr[CVector3D], Ptr[i32]"
   assign: 'assign_optional({}, {out}_found, {out}, "{out}_found")'
   require: ["{out}_found", "{out}"]
   invalid: "NULL, NULL"
@@ -616,7 +542,6 @@ optional_location:
 location_buffer:
   c: tsc_location_t
   c_param: "tsc_location_t *{name}, size_t capacity, size_t *{name}_count"
-  codon: "Ptr[CVector3D], int, Ptr[int]"
   assign: "copy_out({}, {out}, capacity, {out}_count)"
   require: ["{out}_count"]
   invalid: "NULL, 0, NULL"
@@ -625,7 +550,6 @@ location_buffer:
 matrix4x4:
   c: double
   c_param: "double *{name}"
-  codon: "Ptr[float]"
   assign: "copy_matrix({}, {out})"
   require: ["{out}"]
   invalid: "NULL"
@@ -682,7 +606,7 @@ waypoint_pair_list:
   from_carla: "new tsc_waypoint_list(flatten({}))"
   cpp: ["std::vector<std::pair<(boost|std)::shared_ptr<carla::client::Waypoint>.*"]
 # List elements (bindings/lists.yaml).
-index: {c: size_t, codon: int, cpp: ["unsigned long", "size_t"]}
+index: {c: size_t, cpp: ["unsigned long", "size_t"]}
 blueprint_handle: {c: tsc_actor_blueprint_t, handle: true}
 # A list element LibCarla should never have left NULL (TSC_ERROR if it did).
 waypoint_handle: {c: tsc_waypoint_t, handle: true, from_carla: 'new tsc_waypoint(non_null({}, "waypoint"))'}
@@ -690,16 +614,15 @@ landmark_handle:
   c: tsc_landmark_handle_t
   handle: true
   from_carla: 'new tsc_landmark_handle(non_null({}, "landmark"))'
-landmark_info: {c: tsc_landmark_t, struct: true, codon: CLandmark, from_carla: "from_carla(*{})"}
-bone_transform: {c: tsc_bone_transform_out_t, struct: true, codon: CBoneTransformOut, from_carla: "from_carla({})"}
-actor_snapshot: {c: tsc_actor_snapshot_t, struct: true, codon: CActorSnapshot}
+landmark_info: {c: tsc_landmark_t, struct: true, from_carla: "from_carla(*{})"}
+bone_transform: {c: tsc_bone_transform_out_t, struct: true, from_carla: "from_carla({})"}
+actor_snapshot: {c: tsc_actor_snapshot_t, struct: true}
 # Issue #42: rpc::CustomV2XBytes from (pointer, size); more than its 100
 # bytes is TSC_INVALID_ARGUMENT. Without V2X (CARLA 0.10.0) it converts to a
 # stand-in that no Send accepts, so the optional call raises.
 custom_v2x_bytes_in:
   c: const uint8_t *
   c_param: "const uint8_t *{name}, size_t {name}_size"
-  codon: "Ptr[byte], int"
   to_carla: 'to_custom_v2x_bytes({name}, {name}_size, "{name}")'
   invalid: "NULL, 1"
   cpp: ["carla::rpc::CustomV2XBytes"]
@@ -756,20 +679,17 @@ junction_handle:
 content_pack_info:
   c: tsc_content_pack_info_t
   struct: true
-  codon: CContentPackInfo
   assign: "content_pack_assign({out}, {})"
   cpp: ["carla::rpc::ContentPackInfo"]
 content_pack_info_list:
   c: tsc_content_pack_info_list_t
   struct: true
-  codon: CContentPackInfoList
   assign: "content_pack_list_assign({out}, {})"
   cpp: ["std::vector<carla::rpc::ContentPackInfo.*"]
 # Mesh vertex coordinates, x, y, z per vertex (count a multiple of 3, finite).
 float_triples_in:
   c: const float *
   c_param: "const float *{name}, size_t {name}_size"
-  codon: "Ptr[float32], int"
   to_carla: 'to_float_triples({name}, {name}_size, "{name}")'
   invalid: "NULL, 3"
   cpp: ["std::vector<float.*>"]
@@ -777,14 +697,12 @@ float_triples_in:
 uint32_triples_in:
   c: const uint32_t *
   c_param: "const uint32_t *{name}, size_t {name}_size"
-  codon: "Ptr[u32], int"
   to_carla: 'to_uint32_triples({name}, {name}_size, "{name}")'
   invalid: "NULL, 3"
   cpp: ["std::vector<unsigned int.*>"]
 # A positive int (e.g. the sky light map's cube face size in pixels).
 positive_int32:
   c: int32_t
-  codon: i32
   to_carla: 'check_positive_int({}, "{name}")'
   invalid: 0
   cpp: ["int", "int32_t"]

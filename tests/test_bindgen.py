@@ -34,7 +34,6 @@ g: {call: G, args: {flag: bool}, optional: {name: Thing.g, missing_in: ["0.10.0"
     f, g = s.functions
     assert f.c_params() == ["tsc_thing_t *thing", "const char *name, size_t name_len",
                             "int32_t n", "tsc_string_list_t *out"]
-    assert f.codon_params() == ["cobj", "cobj, int", "i32", "Ptr[CStringList]"]
     assert g.optional == "Thing.g" and g.missing_in == ("0.10.0",)
     # The handle is checked before the arguments, as for `via`.
     assert g.body() == ('[&](auto &self_) { TSC_CALL_OPTIONAL(self_, G, "Thing.g", flag != 0); }'
@@ -136,7 +135,6 @@ new_checked: {new: true, via: make_thing, args: {name: string_in}, out: thing_ha
     f, g = s.functions
     assert f.constructor and f.call == "Thing" and f.name == "tsc_thing_new"
     assert f.c_params() == ["const char *name, size_t name_len", "int32_t flag", "tsc_thing_t **out"]
-    assert f.codon_params() == ["cobj, int", "i32", "Ptr[cobj]"]
     assert f.body() == ("return new tsc_thing(std::make_shared<carla::client::Thing>("
                         'to_string(name, name_len, "name"), flag != 0));')
     # `via`: a helper makes the object (e.g. to translate LibCarla's errors).
@@ -145,14 +143,12 @@ new_checked: {new: true, via: make_thing, args: {name: string_in}, out: thing_ha
 
 
 def test_self_by_value(tmp_path):
-    """`self.codon` (issue #31): a value type bound by pointer, e.g. a
-    Transform, crosses as Ptr[<struct>] in Codon instead of an opaque handle."""
+    """Issue #31: a value type bound by pointer, e.g. a Transform, is the
+    self parameter instead of an opaque handle."""
     s = _load(tmp_path, "m: {call: GetMatrix, out: {type: matrix4x4, name: out16}}",
-              self_="{type: const tsc_transform_t, name: transform, get: transform_of, "
-                    "codon: \"Ptr[CTransform]\"}")
+              self_="{type: const tsc_transform_t, name: transform, get: transform_of}")
     (m,) = s.functions
     assert m.c_params() == ["const tsc_transform_t *transform", "double *out16"]
-    assert m.codon_params() == ["Ptr[CTransform]", "Ptr[float]"]
     assert m.body() == ('require_ptr(out16, "out16"); '
                         "copy_matrix(transform_of(transform).GetMatrix(), out16);")
 
@@ -164,7 +160,7 @@ def test_unknown_self_key(tmp_path):
 
 def test_unknown_type_key(tmp_path):
     with pytest.raises(spec.SpecError, match=r"unknown keys \['colour'\]"):
-        _load(tmp_path, "f: {call: F}", "odd:\n  c: int\n  codon: int\n  colour: red\n")
+        _load(tmp_path, "f: {call: F}", "odd:\n  c: int\n  colour: red\n")
 
 
 def test_missing_method_rule():
@@ -241,13 +237,12 @@ maybe: {call: M, out: nullable_bool}
 
 
 def test_handle_type_defaults(tmp_path):
-    """A handle type's codon defaults to cobj; as an output (no to_carla) its
-    from_carla defaults to a new handle of the result."""
+    """A handle type as an output (no to_carla): its from_carla defaults to a
+    new handle of the result."""
     s = _load(tmp_path, "f: {call: F, out: {type: gadget_handle, name: out_gadget}}",
               "gadget_handle: {c: tsc_gadget_t, handle: true}\n"
               "gadget_in: {c: tsc_gadget_t, handle: true, to_carla: 'gadget_of({})'}\n")
     out, inp = s.types["gadget_handle"], s.types["gadget_in"]
-    assert out.codon == inp.codon == "cobj"
     assert out.from_carla == "new tsc_gadget({})" and inp.from_carla == "{}"
     (f,) = s.functions
     assert f.c_params()[-1] == "tsc_gadget_t **out_gadget"
