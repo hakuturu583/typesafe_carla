@@ -27,7 +27,7 @@ CPython extension  _native.cpython-314-wasm32-emscripten.so   (one side module)
 ```sh
 source <emsdk>/emsdk_env.sh            # Emscripten $EMSCRIPTEN_VERSION (versions.env)
 rustup toolchain install 1.93.0 --target wasm32-unknown-emscripten
-pyodide/build.sh --carla-ref 1.0       # -> dist-pyodide/typesafe_carla-<v>-cp314-cp314-pyodide_2026_0_wasm32.whl
+pyodide/build.sh --carla-ref 1.0       # -> dist-pyodide/typesafe_carla-<v>-cp314-cp314-pyemscripten_2026_0_wasm32.whl
 ```
 
 `build.sh` fetches what the native build fetches: CARLA at the commit

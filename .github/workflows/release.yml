@@ -1,4 +1,7 @@
 # Cuts releases of typesafe-carla and publishes them (with mini-carla) to PyPI.
+# Each release also carries a Pyodide wheel of typesafe-carla (pyodide.yml,
+# CARLA 1.0): uploaded in a job of its own after the native release
+# (`publish-pyodide`) and attached to the GitHub release.
 #
 # Release tags are <version>-<YYYYMMDD>, e.g. 0.5.0-20261009: the package
 # version and a (UTC committer) date. Every carla-simulator/carla ref listed in
@@ -288,6 +291,9 @@ jobs:
       carla_refs: ${{ steps.r.outputs.carla_refs }}
       carla_notes: ${{ steps.r.outputs.carla_notes }}
       verify_only: ${{ steps.r.outputs.verify_only }}
+      # The commit resolved for CARLA 1.0, the Pyodide build's ref (empty:
+      # this release does not build 1.0, nor the Pyodide wheel).
+      pyodide_carla_commit: ${{ steps.r.outputs.pyodide_carla_commit }}
     steps:
       # For a tag push this is the tag, so the tag is checked against its own
       # package version.
@@ -364,6 +370,7 @@ jobs:
             echo "ref=$ref"; echo "tag=$tag"; echo "version=$version"
             echo "carla_matrix=$carla_matrix"; echo "carla_refs=$carla_refs"
             echo "verify_only=$verify_only"
+            echo "pyodide_carla_commit=$(echo "$carla_matrix" | jq -r '[.[] | select(.ref == "1.0") | .commit][0] // ""')"
             echo "carla_notes<<EOF"
             echo "$carla_matrix" | jq -r '.[] | "LibCarla: carla-simulator/carla `\(.ref)` at carla-simulator/carla@\(.commit)\(if .index == 0 then " (default)" else "" end)"'
             echo "EOF"
@@ -652,6 +659,41 @@ jobs:
           # without uploading anything; only a re-run may finish a partial upload.
           skip-existing: ${{ github.run_attempt > 1 }}
 
+  pyodide:
+    # The Pyodide wheel, built and run in Node as CI does (pyodide.yml), from
+    # the CARLA 1.0 commit this release resolved.
+    needs: [resolve, verify]
+    if: >-
+      always() && needs.verify.result == 'success' &&
+      needs.resolve.outputs.pyodide_carla_commit != ''
+    uses: ./.github/workflows/pyodide.yml
+    with:
+      ref: ${{ needs.resolve.outputs.ref }}
+      carla_commit: ${{ needs.resolve.outputs.pyodide_carla_commit }}
+
+  publish-pyodide:
+    # The Pyodide wheel goes to the index on its own, after the native
+    # release: a refusal of its platform tag must not hold back the wheels
+    # everyone else installs. Same project, so the same environment as
+    # `publish`.
+    name: publish the Pyodide wheel to ${{ needs.resolve.outputs.index }}
+    needs: [resolve, publish, pyodide]
+    if: >-
+      always() && needs.publish.result == 'success' &&
+      needs.pyodide.result == 'success'
+    runs-on: ubuntu-24.04
+    environment: ${{ needs.resolve.outputs.index }}
+    permissions:
+      id-token: write  # Trusted Publishing; no token in secrets.
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: typesafe-carla-pyodide, path: dist }
+      - run: pipx run twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: ${{ needs.resolve.outputs.upload_url }}
+          skip-existing: ${{ github.run_attempt > 1 }}
+
   publish-mini-carla:
     name: publish mini-carla to ${{ needs.resolve.outputs.index }}
     # After typesafe-carla, so a release whose main package failed publishes
@@ -741,7 +783,7 @@ jobs:
   # auto-release path drafted it in `release`; a hand-cut tag gets one here.
   github-release:
     name: publish the GitHub release
-    needs: [resolve, publish]
+    needs: [resolve, publish, pyodide]
     if: always() && needs.publish.result == 'success' && needs.resolve.outputs.index == 'pypi'
     runs-on: ubuntu-24.04
     permissions:
@@ -760,3 +802,13 @@ jobs:
             gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --generate-notes \
               --notes "$NOTES"
           fi
+      # The Pyodide wheel, also on the release: a find-links index for it.
+      - if: needs.pyodide.result == 'success'
+        uses: actions/download-artifact@v4
+        with: { name: typesafe-carla-pyodide, path: dist-pyodide }
+      - if: needs.pyodide.result == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: gh release upload "$TAG" --repo "$REPO" --clobber dist-pyodide/*.whl

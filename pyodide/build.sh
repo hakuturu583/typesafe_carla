@@ -6,7 +6,11 @@
 # patches in pyodide/carla-patches), and LibCarla's dependencies at the
 # versions CARLA's CMake/Options.cmake names.
 #
-#   pyodide/build.sh [--carla-ref 1.0] [--work DIR] [--out DIR]
+#   pyodide/build.sh [--carla-ref 1.0] [--carla-commit SHA] [--work DIR] [--out DIR]
+#
+# --carla-ref names the CARLA ref the library is built as (its LibCarla API);
+# the sources are that ref's commit now, or --carla-commit's (a release passes
+# the commit it resolved, so the wheel's sources do not move with the ref).
 #
 # Needs: git, curl, cmake, ninja, python3, an emsdk at $EMSDK with
 # $EMSCRIPTEN_VERSION active, and rustup ($RUST_TOOLCHAIN with the
@@ -19,11 +23,13 @@ root=$(cd "$here/.." && pwd)
 source "$here/versions.env"
 
 carla_ref=1.0
+carla_commit=
 work=${TSC_PYODIDE_WORK:-$root/build-pyodide-work}
 out=$root/dist-pyodide
 while [[ $# -gt 0 ]]; do
   case $1 in
     --carla-ref) carla_ref=$2; shift 2 ;;
+    --carla-commit) carla_commit=$2; shift 2 ;;
     --work) work=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
@@ -40,7 +46,7 @@ if [[ "$have" != "$EMSCRIPTEN_VERSION" ]]; then
 fi
 
 # --- CARLA (LibCarla sources only) at the resolved commit ---------------------
-sha=$("$root/tools/resolve_carla_ref.sh" "$carla_ref")
+sha=$("$root/tools/resolve_carla_ref.sh" "${carla_commit:-$carla_ref}")
 carla=$work/carla-$sha
 if [[ ! -d $carla/LibCarla ]]; then
   rm -rf "$carla"
