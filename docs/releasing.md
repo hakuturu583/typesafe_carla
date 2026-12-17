@@ -13,6 +13,11 @@ sets `simulator/Cargo.toml` (which the wheel's version comes from), its
 package's `__version__`, the release job commits them with the bump, the tag check covers
 `simulator/Cargo.toml`, and the `mini-carla` job checks the built wheel's
 version, runs the executable and starts a simulator from the launcher.
+`pair` then installs the two wheels together and checks that they talk to
+each other (`tools/check_mini_carla_pair.py`: mini-carla started with its
+defaults, which follow ue58-dev, and typesafe-carla's ue58-dev client
+through a run's calls); nothing is published unless it passes, and
+`verify-published` checks it again with both installed from the index.
 
 Both are built for Linux x86_64 and aarch64, each natively on its own runner
 (`ubuntu-24.04` / `ubuntu-24.04-arm`; the `wheel` job is a matrix over the
@@ -24,7 +29,7 @@ compiler) and carried a prebuilt CPython extension built with Codon; both
 went with Codon (see [migration.md](migration.md)).
 
 Each release also builds a Pyodide wheel of `typesafe-carla`
-(`cp314-cp314-pyemscripten_2026_0_wasm32`, CARLA 1.0, mini-carla linked in:
+(`cp314-cp314-pyemscripten_2026_0_wasm32`, CARLA ue58-dev, mini-carla linked in:
 [pyodide/README.md](../pyodide/README.md)) with `pyodide.yml`, the workflow CI
 runs on every change. `publish-pyodide` uploads it after `publish`, in a job of
 its own, so an index that refused its platform tag cannot hold back the
@@ -413,9 +418,8 @@ schedule ──► drift ──┐
 push to main ────────┴► release ──┐  (bump, tag, push, draft GitHub release; only with a release:* label, or a drift)
 push a tag ────────────────┤
 workflow_dispatch ─────────┴─► resolve ──► verify ──┬─► sdist ─────────────────┐
-                                                    ├─► wheel ──► wheel-merge ─┼─► publish ──┬─► publish-mini-carla
-                                                    └─► mini-carla ────────────┘             ├─► github-release
-                                                                                             └─► verify-published
+                                                    ├─► wheel ──► wheel-merge ─┬─► pair ──► publish ──┬─► publish-mini-carla ──► verify-published
+                                                    └─► mini-carla ────────────┘                      └─► github-release
 ```
 
 `wheel` runs once per architecture (x86_64, aarch64) and CARLA ref;
@@ -544,6 +548,8 @@ compiler or CARLA Python package set up by hand.
   is linked, the library exports anything besides `tsc_*`, or
   `_native/LICENSE.CARLA` or `_native/THIRD_PARTY_NOTICES` is missing or
   empty;
+- `pair` installs the merged wheel and the mini-carla wheel of each
+  architecture and runs `tools/check_mini_carla_pair.py`;
 - `publish` runs `twine check --strict` on the sdist and every wheel, so
   nothing is uploaded unless all of them pass, then publishes
   `typesafe-carla` (an existing file fails);

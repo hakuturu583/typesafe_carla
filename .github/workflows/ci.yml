@@ -213,6 +213,19 @@ jobs:
         run: >-
           uv run --no-project --with pyyaml --with typing_extensions
           python -m tools.upstream_tests --suite unit --summary "$GITHUB_STEP_SUMMARY"
+      # mini-carla, started with its defaults (ue58-dev), and the client this
+      # leg built: what a release publishes together must talk to each other
+      # (tools/check_mini_carla_pair.py; the release checks its wheels too).
+      - name: mini-carla and this client (${{ matrix.carla_ref }})
+        if: matrix.carla_ref == 'ue58-dev' && matrix.os.runner == 'ubuntu-24.04'
+        env:
+          PYTHONPATH: python:simulator/python
+          MINI_CARLA_BIN: ${{ github.workspace }}/simulator/target/release/mini-carla
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          cargo +stable build --release -p mini-carla --manifest-path simulator/Cargo.toml
+          uv run --no-project --with typing_extensions python tools/check_mini_carla_pair.py --carla-ref ue58-dev
       # A relocatable prefix of the LibCarla just built, which local builds
       # download instead of compiling LibCarla (TSC_CARLA_PREBUILT=auto,
       # tools/fetch_libcarla_prebuilt.py; docs/releasing.md, "LibCarla
