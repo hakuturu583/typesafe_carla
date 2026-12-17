@@ -1,7 +1,8 @@
 /*
  * typesafe_carla C ABI.
  *
- * This is the only interface between the Codon layer and LibCarla.
+ * This is the only interface between the Python layer (typesafe_carla.carla,
+ * through ctypes) and LibCarla.
  *
  * Rules (see docs/design.md, sections 7-14):
  *   - Complex objects are opaque, reference-counted handles. Every handle
@@ -757,9 +758,9 @@ TSC_API tsc_status_t tsc_client_apply_batch_sync(tsc_client_t *client,
 /* Milestone 2: sensors (ABI 1.3)                                           */
 /*                                                                          */
 /* LibCarla delivers measurements on its own worker threads. They are put   */
-/* into a per-handle queue; the Codon side polls it, or drains it into      */
-/* callbacks on the program's own thread (design §15). Codon code never     */
-/* runs on a LibCarla thread.                                               */
+/* into a per-handle queue; the Python side polls it, or drains it into     */
+/* callbacks on a thread of its own (design §15). Python code never runs    */
+/* on a LibCarla thread.                                                    */
 /* ------------------------------------------------------------------------ */
 
 typedef struct tsc_sensor tsc_sensor_t; /* also a valid actor handle */
@@ -1315,8 +1316,7 @@ TSC_API tsc_status_t tsc_weather_preset(const char *name, size_t name_len, tsc_w
 
 /* --- Debug drawing ---------------------------------------------------------- */
 
-/* Passed by pointer like every struct here: Codon passes small structs by value
- * as separate scalars, which does not match the C calling convention. */
+/* Passed by pointer like every struct here: the ABI passes no struct by value. */
 typedef struct {
   uint8_t r, g, b, a;
 } tsc_color_t;

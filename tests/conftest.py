@@ -12,9 +12,11 @@ from typesafe_carla import paths
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# CARLA's own tests (tests/upstream/ported) run through tests/test_upstream.py
-# under the harness, not as pytest modules.
-collect_ignore_glob = ["upstream/*"]
+# Programs, not pytest modules: run by test_runtime.py (unit, runtime_fail),
+# test_typecheck.py (typecheck), test_integration.py (integration) and
+# test_upstream.py (CARLA's own tests, upstream/ported); the others are tools.
+collect_ignore_glob = ["upstream/*", "unit/*", "integration/*", "typecheck/*", "runtime_fail/*",
+                       "compatibility/*", "distribution/*", "parity/*"]
 
 
 def _native_library() -> tuple[Path | None, str]:

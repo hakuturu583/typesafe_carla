@@ -1,5 +1,5 @@
 // Internal definitions shared by the C ABI implementation files.
-// Nothing in here is visible to the Codon layer.
+// Nothing in here is visible to the Python layer.
 #pragma once
 
 #include "typesafe_carla/ffi.h"
@@ -364,7 +364,7 @@ struct tsc_light_manager : tsc_handle {
 
 
 // A World::OnTick registration (issue #21): LibCarla's thread only queues the
-// snapshots; the Codon side delivers them on the program's thread. Releasing
+// snapshots; the Python side delivers them on a thread of its own. Releasing
 // the handle removes the registration.
 struct tsc_tick_listener : tsc_handle {
   carla::client::World world;

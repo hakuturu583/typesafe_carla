@@ -1,10 +1,9 @@
 """PROTOTYPE `typesafe_carla.carla` for Pyodide: the end-to-end slice only.
 
 The classes here are hand-written stand-ins so that the slice can be run
-(Client -> World -> spawn -> tick -> transform, Map -> Waypoint). In the
-real package they are pycarla's generated classes (`_runtime.py` and
-`_spec.json`, shared with the native build) over a `_carla` module generated
-from bindings/*.yaml for the Pyodide backend (pyodide/README.md).
+(Client -> World -> spawn -> tick -> transform, Map -> Waypoint). The real
+package is python/typesafe_carla/carla, shared with the native build, over the
+`_native` side module (pyodide/README.md).
 """
 
 from __future__ import annotations

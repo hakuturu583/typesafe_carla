@@ -9,7 +9,7 @@ end-to-end slice (see "Python layer").
 
 ```
 Python (Pyodide)   typesafe_carla.carla          prototype: python/carla_prototype.py
-                        │                         target: pycarla's _runtime.py + _spec.json
+                        │                         target: python/typesafe_carla/carla (ctypes)
                         ▼
 CPython extension  _native.cpython-314-wasm32-emscripten.so   (one side module)
   ext/_native.c         │  C ABI (native/include/typesafe_carla/ffi.h), unchanged
@@ -99,12 +99,8 @@ queues it for typesafe_carla's dispatch points as it does natively.
 
 ## Python layer
 
-Codon cannot target Pyodide: its LLVM is built for the host and NVPTX only,
-and `--pyext` hard-codes a 64-bit CPython ABI (`PyObject` as `{i64, ptr}`),
-while Pyodide is wasm32. So `_carla.so` -- the Codon library compiled as an
-extension -- has no Pyodide build, and the production Python API (pycarla's
-generated `_runtime.py` + `_spec.json` over `_carla`) needs another `_carla`.
-
-`ctypes` works in Pyodide against this module (checked:
-`ctypes.CDLL(_native.__file__).tsc_client_create(...)`), so the C ABI is
-reachable from Python with the declarations `_ffi.codon` already has.
+The production Python API is python/typesafe_carla/carla: typed Python over
+ctypes, the same package natively and here (`_loader.py` loads the package's
+`_native*.so` under Emscripten). `ctypes` works in Pyodide against this module
+(checked: `ctypes.CDLL(_native.__file__).tsc_client_create(...)`), so the C ABI
+is reachable with the generated declarations (`_ffi_c.py`, from ffi.h).

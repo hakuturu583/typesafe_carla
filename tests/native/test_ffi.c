@@ -59,7 +59,7 @@ static void test_versions(void) {
 }
 
 static void test_layout(void) {
-  /* These sizes are mirrored by the Codon @tuple declarations in _ffi.codon. */
+  /* These sizes are mirrored by the ctypes structures in _ffi_c.py. */
   CHECK(sizeof(tsc_vector3d_t) == 24);
   CHECK(sizeof(tsc_transform_t) == 48);
   CHECK(sizeof(tsc_vehicle_control_t) == 40);
@@ -129,7 +129,7 @@ static void test_layout(void) {
   CHECK(sizeof(tsc_light_t) == 32);
   CHECK(sizeof(tsc_light_state_t) == 24);
   CHECK(offsetof(tsc_light_state_t, group) == 12);
-  /* Issue #42 (_ffi.codon reads the two byte-array structs by offset). */
+  /* Issue #42 (the Python layer reads the two byte-array structs by offset). */
   CHECK(sizeof(tsc_custom_v2x_data_t) == 32);
   CHECK(sizeof(tsc_its_header_t) == 24 && sizeof(tsc_its_value_t) == 16);
   CHECK(sizeof(tsc_its_reference_position_t) == 56);

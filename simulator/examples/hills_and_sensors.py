@@ -3,8 +3,8 @@
 # camera (which needs rendering) is refused.
 #
 #   python -m mini_carla --port 2000 &
-#   TYPESAFE_CARLA_CARLA_REF=ue58-dev uv run typesafe-codon run simulator/examples/hills_and_sensors.py
-import typesafe_carla as carla
+#   TYPESAFE_CARLA_CARLA_REF=ue58-dev uv run python simulator/examples/hills_and_sensors.py
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 client.set_timeout(10.0)
@@ -18,7 +18,7 @@ settings.fixed_delta_seconds = 0.05
 world.apply_settings(settings)
 tm.set_synchronous_mode(True)
 
-spawned = List[int]()
+spawned: list[int] = []
 try:
     ego = world.spawn_actor(lib.find("vehicle.tesla.model3"), world.get_map().get_spawn_points()[0]).as_vehicle()
     spawned.append(ego.id)

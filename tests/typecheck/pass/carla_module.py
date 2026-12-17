@@ -1,6 +1,5 @@
 # `import typesafe_carla.carla as carla`: the library under the CARLA Python
-# API's module name, the import CPython programs use (python/typesafe_carla/
-# carla), so one source both compiles with Codon and runs on CPython.
+# API's module name, so code written for that API reads the same.
 import typesafe_carla.carla as carla
 
 def lateral(t: carla.Transform) -> float:

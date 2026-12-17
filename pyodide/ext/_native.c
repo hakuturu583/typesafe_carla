@@ -1,7 +1,7 @@
 /* PROTOTYPE binding: a hand-written CPython extension over the C ABI for the
  * end-to-end slice (client, world, settings, blueprint, spawn, tick,
- * transform, control, map, waypoint). The real binding layer is generated
- * from bindings/*.yaml and ffi.h by a new pycarla backend (docs: pyodide/README.md). */
+ * transform, control, map, waypoint). The real binding layer is the ctypes
+ * one of python/typesafe_carla/carla, generated from ffi.h (pyodide/README.md). */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <string.h>

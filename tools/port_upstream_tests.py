@@ -498,7 +498,7 @@ def exclude_originals(refs=("ue5-dev",)) -> None:
                 for rel, tests in excludes.items():
                     ported = entries.get(f"ported/{rel}")
                     if isinstance(ported, str):
-                        continue  # a file-level entry (Codon: the module does not compile) covers them
+                        continue  # a file-level entry covers them
                     entries[f"ported/{rel}"] = {**(ported or {}), **tests}
         up.write_manifest(mode, manifest)
     official = up.load_manifest("official")

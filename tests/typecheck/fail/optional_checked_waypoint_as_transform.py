@@ -1,6 +1,6 @@
 # An Optional result keeps its static type after a None check: the checked
-# Waypoint is still not a Transform. (A separate file: Codon stops at the
-# first failing function, so one file cannot cover both variants.)
+# Waypoint is still not a Transform. (optional_waypoint_as_transform.py: without
+# the check.)
 import typesafe_carla.carla as carla
 
 def teleport_checked(world: carla.World, actor: carla.Actor):

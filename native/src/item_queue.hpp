@@ -1,5 +1,5 @@
 // The queue between a LibCarla thread (sensor measurements, world ticks) and
-// the Codon side, which polls it or dispatches callbacks on the program's
+// the Python side, which polls it or dispatches callbacks on its own
 // thread (design section 15).
 #pragma once
 

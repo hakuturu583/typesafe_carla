@@ -8,6 +8,7 @@ be clean.
 - pass/: correct programs. They may carry `deprecated` markers only (the
   shortcuts, which work, are what they show).
 - fail/: each program has at least one marker: the misuse it shows.
+- examples/ and tests/distribution/main.py: clean.
 
 What no type checker reports (the Location/Vector3D compatibility
 conversions, an API a CARLA ref lacks) is in tests/runtime_fail, checked at
@@ -28,6 +29,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAMS = ROOT / "tests" / "typecheck"
+CLEAN = sorted((ROOT / "examples").glob("*.py")) + [ROOT / "tests" / "distribution" / "main.py"]
 MARKER = re.compile(r"#\s*E:\s*([\w, -]+?)\s*$")
 DIAGNOSTIC = re.compile(r"^(?P<path>[^:\n]+):(?P<line>\d+):\d+: \w+\[(?P<rule>[\w-]+)\] (?P<message>.*)$", re.M)
 
@@ -66,7 +68,7 @@ def _diagnostics() -> dict[Path, list[tuple[int, str, str]]]:
     ty = _ty()
     if ty is None:
         pytest.skip("ty is not installed (uv sync installs it)")
-    files = [str(p.relative_to(ROOT)) for p in _programs("pass") + _programs("fail")]
+    files = [str(p.relative_to(ROOT)) for p in _programs("pass") + _programs("fail") + CLEAN]
     run = subprocess.run([ty, "check", *TY_ARGS, *files], cwd=ROOT, capture_output=True, text=True)
     if run.returncode not in (0, 1):
         raise AssertionError(f"ty failed ({run.returncode}):\n{run.stdout}{run.stderr}")
@@ -107,6 +109,11 @@ def test_pass(path: Path) -> None:
 @pytest.mark.parametrize("path", _programs("fail"), ids=lambda p: p.stem)
 def test_fail(path: Path) -> None:
     assert _check(path), "a fail program needs a `# E: <rule>` marker"
+
+
+@pytest.mark.parametrize("path", CLEAN, ids=lambda p: p.stem)
+def test_clean(path: Path) -> None:
+    assert not _check(path)
 
 
 def test_every_actor_shortcut_is_deprecated() -> None:
