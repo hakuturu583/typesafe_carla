@@ -12,6 +12,10 @@ on:
         description: "The commit to build (default: the calling run's)"
         type: string
         default: ""
+      carla_commit:
+        description: "The CARLA 1.0 commit to build LibCarla from (default: the ref's commit now; a release passes the one it resolved)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -41,9 +45,12 @@ jobs:
         run: rustup toolchain install "${{ steps.v.outputs.RUST_TOOLCHAIN }}" --profile minimal --target wasm32-unknown-emscripten
       - run: sudo apt-get install -y ninja-build
       - name: Build the wheel
+        env:
+          CARLA_COMMIT: ${{ inputs.carla_commit }}
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          pyodide/build.sh --carla-ref 1.0 --work "$RUNNER_TEMP/pyodide-work" --out dist-pyodide
+          pyodide/build.sh --carla-ref 1.0 ${CARLA_COMMIT:+--carla-commit "$CARLA_COMMIT"} \
+            --work "$RUNNER_TEMP/pyodide-work" --out dist-pyodide
       - uses: actions/setup-node@v4
         with:
           node-version: 22

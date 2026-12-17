@@ -291,6 +291,9 @@ jobs:
       carla_refs: ${{ steps.r.outputs.carla_refs }}
       carla_notes: ${{ steps.r.outputs.carla_notes }}
       verify_only: ${{ steps.r.outputs.verify_only }}
+      # The commit resolved for CARLA 1.0, the Pyodide build's ref (empty:
+      # this release does not build 1.0, nor the Pyodide wheel).
+      pyodide_carla_commit: ${{ steps.r.outputs.pyodide_carla_commit }}
     steps:
       # For a tag push this is the tag, so the tag is checked against its own
       # package version.
@@ -367,6 +370,7 @@ jobs:
             echo "ref=$ref"; echo "tag=$tag"; echo "version=$version"
             echo "carla_matrix=$carla_matrix"; echo "carla_refs=$carla_refs"
             echo "verify_only=$verify_only"
+            echo "pyodide_carla_commit=$(echo "$carla_matrix" | jq -r '[.[] | select(.ref == "1.0") | .commit][0] // ""')"
             echo "carla_notes<<EOF"
             echo "$carla_matrix" | jq -r '.[] | "LibCarla: carla-simulator/carla `\(.ref)` at carla-simulator/carla@\(.commit)\(if .index == 0 then " (default)" else "" end)"'
             echo "EOF"
@@ -656,12 +660,16 @@ jobs:
           skip-existing: ${{ github.run_attempt > 1 }}
 
   pyodide:
-    # The Pyodide wheel, built and run in Node as CI does (pyodide.yml).
+    # The Pyodide wheel, built and run in Node as CI does (pyodide.yml), from
+    # the CARLA 1.0 commit this release resolved.
     needs: [resolve, verify]
-    if: always() && needs.verify.result == 'success'
+    if: >-
+      always() && needs.verify.result == 'success' &&
+      needs.resolve.outputs.pyodide_carla_commit != ''
     uses: ./.github/workflows/pyodide.yml
     with:
       ref: ${{ needs.resolve.outputs.ref }}
+      carla_commit: ${{ needs.resolve.outputs.pyodide_carla_commit }}
 
   publish-pyodide:
     # The Pyodide wheel goes to the index on its own, after the native
