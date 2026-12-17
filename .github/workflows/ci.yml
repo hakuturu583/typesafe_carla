@@ -158,7 +158,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The slice in Pyodide ${{ steps.v.outputs.PYODIDE_VERSION }} (Node)
+      - name: The slice and the parity trace in Pyodide ${{ steps.v.outputs.PYODIDE_VERSION }} (Node)
         run: |
           mkdir -p "$RUNNER_TEMP/node" && cd "$RUNNER_TEMP/node"
           npm install --no-save "pyodide@${{ steps.v.outputs.PYODIDE_VERSION }}"
@@ -166,6 +166,9 @@ jobs:
           python3 -m pip download --no-deps -d wheels typing_extensions
           cp "$GITHUB_WORKSPACE"/pyodide/tests/{smoke.mjs,slice.py} .
           node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl
+          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl \
+            "$GITHUB_WORKSPACE"/tests/parity/trace.py > trace-pyodide.json
+          grep -q '^{' trace-pyodide.json
       - uses: actions/upload-artifact@v4
         with:
           name: typesafe-carla-pyodide

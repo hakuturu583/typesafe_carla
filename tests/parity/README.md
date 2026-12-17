@@ -14,3 +14,13 @@ python tests/parity/run_trace.py --mini-carla <mini-carla> --script bench.py
 
 `compare.py` lists every difference; the ones the typed package makes on
 purpose (an API the Codon package lacked) are listed in it, each with why.
+
+The fixture's sensor sections hold every message a listener received (it was
+regenerated when `trace.py` stopped losing them to a `NameError` in its
+callback); they are compared for the frames both runs have.
+
+`pyodide/tests/compare_native.py` runs `trace.py` natively and in Pyodide and
+compares the two with `compare.py --pyodide`: exact, except for lists in
+`std::unordered_map` order (`UNORDERED`, compared as multisets) and floats
+derived from libm (`LIBM_TOLERANCE`: 4 ulps; 2 float32 ulps observed). Both
+tables say why.

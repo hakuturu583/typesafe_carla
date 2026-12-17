@@ -310,6 +310,30 @@ def _walker() -> Any:
     return out
 
 
+def describe(data: Any) -> Any:
+    name = type(data).__name__
+    head = [name, data.frame, repr(data.timestamp), data.transform]
+    if name == "GnssMeasurement":
+        return head + [data.latitude, data.longitude, data.altitude]
+    if name == "IMUMeasurement":
+        return head + [data.accelerometer, data.gyroscope, data.compass]
+    if name == "LidarMeasurement":
+        pts = [[d.point, d.intensity] for d in data][:5]
+        return head + [data.channels, len(data), data.horizontal_angle, pts, len(bytes(data.raw_data))]
+    if name == "RadarMeasurement":
+        return head + [len(data), [[d.altitude, d.azimuth, d.depth, d.velocity] for d in data][:5]]
+    if name == "Image":
+        raw = bytes(data.raw_data)
+        return head + [data.width, data.height, data.fov, len(raw), sum(raw) % 65521, raw[:16].hex()]
+    if name == "CollisionEvent":
+        return head + [data.other_actor.type_id if data.other_actor else None, data.normal_impulse]
+    if name == "LaneInvasionEvent":
+        return head + [[str(m.type) for m in data.crossed_lane_markings]]
+    if name == "ObstacleDetectionEvent":
+        return head + [data.other_actor.type_id if data.other_actor else None, data.distance]
+    return head
+
+
 @section("sensors")
 def _sensors() -> Any:
     ego = ego_holder[0]
@@ -335,36 +359,15 @@ def _sensors() -> Any:
     for s in sensors:
         s.stop()
     world.tick()
-    out = {k: v[:4] for k, v in got.items()}
+    # Every message: natively a stream is connected asynchronously, so which
+    # frame reaches a listener first varies from run to run (compare.py
+    # compares the frames both runs received).
+    out: dict[str, Any] = dict(got)
     out["parents"] = [s.parent.id if s.parent is not None else None for s in sensors]
     out["listening"] = [s.is_listening for s in sensors]
     for s in sensors:
         s.destroy()
     return out
-
-
-def describe(data: Any) -> Any:
-    name = type(data).__name__
-    head = [name, data.frame, repr(data.timestamp), data.transform]
-    if name == "GnssMeasurement":
-        return head + [data.latitude, data.longitude, data.altitude]
-    if name == "IMUMeasurement":
-        return head + [data.accelerometer, data.gyroscope, data.compass]
-    if name == "LidarMeasurement":
-        pts = [[d.point, d.intensity] for d in data][:5]
-        return head + [data.channels, len(data), data.horizontal_angle, pts, len(bytes(data.raw_data))]
-    if name == "RadarMeasurement":
-        return head + [len(data), [[d.altitude, d.azimuth, d.depth, d.velocity] for d in data][:5]]
-    if name == "Image":
-        raw = bytes(data.raw_data)
-        return head + [data.width, data.height, data.fov, len(raw), sum(raw) % 65521, raw[:16].hex()]
-    if name == "CollisionEvent":
-        return head + [data.other_actor.type_id if data.other_actor else None, data.normal_impulse]
-    if name == "LaneInvasionEvent":
-        return head + [[str(m.type) for m in data.crossed_lane_markings]]
-    if name == "ObstacleDetectionEvent":
-        return head + [data.other_actor.type_id if data.other_actor else None, data.distance]
-    return head
 
 
 @section("batch")
