@@ -85,6 +85,11 @@ file(GLOB _carla_sources
   "${LC}/carla/agents/navigation/*.cpp"
   "${LC}/third-party/odrSpiral/*.cpp"
   "${LC}/third-party/pugixml/*.cpp")
+# pugixml is vendored in LibCarla up to CARLA 1.0; ue58-dev fetches it
+# (build.sh passes the release it names as TSC_PUGIXML_DIR).
+if(TSC_PUGIXML_DIR)
+  list(APPEND _carla_sources "${TSC_PUGIXML_DIR}/src/pugixml.cpp")
+endif()
 # The TCP transports (rpclib's socket, asio stream clients) and the servers
 # are what the in-process transport replaces.
 list(FILTER _carla_sources EXCLUDE REGEX "/carla/(streaming/detail/tcp|multigpu)/")
@@ -93,6 +98,9 @@ add_library(tsc_libcarla STATIC ${_carla_sources} "${CMAKE_CURRENT_SOURCE_DIR}/t
 # carla/streaming/Client.h: they come first.
 target_include_directories(tsc_libcarla BEFORE PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/transport/include")
 target_include_directories(tsc_libcarla PUBLIC "${CMAKE_BINARY_DIR}/generated" "${LC}" "${LC}/third-party" ${_boost_includes})
+if(TSC_PUGIXML_DIR)
+  target_include_directories(tsc_libcarla PUBLIC "${TSC_PUGIXML_DIR}/src")
+endif()
 target_link_libraries(tsc_libcarla PUBLIC tsc_rpclib tsc_recast)
 # LIBCARLA_TM_SINGLE_THREADED: the Traffic Manager without threads or RPC
 # (cmake/carla-patches/0004); TSC_INPROCESS: pyodide/carla-patches/0002.

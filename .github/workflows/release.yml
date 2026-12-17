@@ -291,8 +291,9 @@ jobs:
       carla_refs: ${{ steps.r.outputs.carla_refs }}
       carla_notes: ${{ steps.r.outputs.carla_notes }}
       verify_only: ${{ steps.r.outputs.verify_only }}
-      # The commit resolved for CARLA 1.0, the Pyodide build's ref (empty:
-      # this release does not build 1.0, nor the Pyodide wheel).
+      # The commit resolved for the Pyodide build's ref (PYODIDE_CARLA_REF,
+      # pyodide/versions.env; empty: this release does not build that ref,
+      # nor the Pyodide wheel).
       pyodide_carla_commit: ${{ steps.r.outputs.pyodide_carla_commit }}
     steps:
       # For a tag push this is the tag, so the tag is checked against its own
@@ -370,7 +371,8 @@ jobs:
             echo "ref=$ref"; echo "tag=$tag"; echo "version=$version"
             echo "carla_matrix=$carla_matrix"; echo "carla_refs=$carla_refs"
             echo "verify_only=$verify_only"
-            echo "pyodide_carla_commit=$(echo "$carla_matrix" | jq -r '[.[] | select(.ref == "1.0") | .commit][0] // ""')"
+            pyodide_ref=$(sed -n 's/^PYODIDE_CARLA_REF=//p' pyodide/versions.env)
+            echo "pyodide_carla_commit=$(echo "$carla_matrix" | jq -r --arg r "$pyodide_ref" '[.[] | select(.ref == $r) | .commit][0] // ""')"
             echo "carla_notes<<EOF"
             echo "$carla_matrix" | jq -r '.[] | "LibCarla: carla-simulator/carla `\(.ref)` at carla-simulator/carla@\(.commit)\(if .index == 0 then " (default)" else "" end)"'
             echo "EOF"
