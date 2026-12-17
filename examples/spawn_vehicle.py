@@ -1,5 +1,5 @@
 # Spawn a vehicle from a blueprint, then remove it again.
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 client.set_timeout(10.0)

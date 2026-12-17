@@ -1,0 +1,15 @@
+{
+ "(a+b).distance(b)": 3.392,
+ "Location()": 3.28,
+ "Transform()": 6.421,
+ "apply_control": 1.4,
+ "get_actor": 6.737,
+ "get_actors": 6.005,
+ "get_location": 1.373,
+ "get_snapshot": 2.236,
+ "get_transform": 1.527,
+ "get_velocity": 1.489,
+ "get_waypoint": 3.333,
+ "tick": 113.278,
+ "waypoint.next": 7.221
+}

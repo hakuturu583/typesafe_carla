@@ -14,8 +14,8 @@ one wheel per platform (``tools/merge_native_wheels.py``); a tag with a ref
 builds that ref alone.
 
 - ``<version>`` is everything up to the first ``-`` and must equal the
-  package version (``__version__`` in the Python and Codon packages, read by
-  ``tools/bump_version.py``);
+  package version (``__version__`` of the Python package and mini-carla's,
+  read by ``tools/bump_version.py``);
 - ``<YYYYMMDD>`` follows the last ``-``: a real calendar date, the (UTC
   committer) date of the CARLA ref's last commit to build;
 - ``<CARLA ref>`` is everything in between (a branch, tag or commit SHA of
@@ -146,7 +146,7 @@ Status = Callable[[str], int]
 
 
 def package_version() -> str:
-    """The Python and Codon package version (they must agree)."""
+    """The package version (every copy must agree, tools/bump_version.py)."""
     try:
         return bump_version.current_version()
     except SystemExit as e:

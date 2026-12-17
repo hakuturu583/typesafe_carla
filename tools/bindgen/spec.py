@@ -41,7 +41,6 @@ class SpecError(Exception):
 class Type:
     name: str
     c: str
-    codon: str
     to_carla: str = "{}"
     from_carla: str = "{}"
     assign: str | None = None  # output via a function instead of `*out = ...`
@@ -50,8 +49,8 @@ class Type:
     # (or yields NULL) and the C function returns it through `T **out`.
     handle: bool = False
     # C parameter(s), if not the default for an input or output; `{name}` is
-    # the argument name, e.g. "const char *{name}, size_t {name}_len" (codon
-    # and invalid then list one value per C parameter).
+    # the argument name, e.g. "const char *{name}, size_t {name}_len" (invalid
+    # then lists one value per C parameter).
     c_param_template: str | None = None
     cpp: tuple[str, ...] = ()
     invalid: str = "0"  # a C value the conversion rejects, for test_generated
@@ -69,9 +68,6 @@ class Type:
         if self.handle:
             return f"{self.c} *{name}"
         return f"{self.c} {name}"
-
-    def codon_param(self) -> str:
-        return f"Ptr[{self.codon}]" if self.struct else self.codon
 
 
 @dataclass(frozen=True)
@@ -110,9 +106,6 @@ class Function:
     # `validate` accepts the method missing only on those.
     optional: str | None = None
     missing_in: tuple[str, ...] = ()
-    # The Codon FFI type of the self parameter: an opaque handle by default,
-    # Ptr[<struct>] for a value type bound by pointer (e.g. Transform).
-    self_codon: str = "cobj"
     # A list accessor (bindings/lists.yaml) calls no LibCarla method: `expr` is
     # the whole C++ expression, and `ret` the C result (size_t for tsc_*_size).
     expr: str | None = None
@@ -131,14 +124,6 @@ class Function:
             stars = "**" if t.handle else "*"
             params.append(t.c_param(self.out.name) if t.c_param_template
                           else f"{t.c} {stars}{self.out.name}")
-        return params
-
-    def codon_params(self) -> list[str]:
-        params = [] if self.constructor else [self.self_codon]
-        params += [a.type.codon_param() for a in self.args]
-        if self.out:
-            t = self.out.type
-            params.append(t.codon if t.c_param_template else f"Ptr[{t.codon}]")
         return params
 
     def _assign_out(self, value: str) -> tuple[str, str]:
@@ -232,14 +217,14 @@ def _load_types(path: Path) -> dict[str, Type]:
     raw = _load_yaml(path)
     types = {}
     for name, t in raw.items():
-        unknown = set(t) - {"c", "codon", "to_carla", "from_carla", "assign", "struct", "handle", "cpp",
+        unknown = set(t) - {"c", "to_carla", "from_carla", "assign", "struct", "handle", "cpp",
                              "invalid", "c_param", "require"}
         if unknown:
             raise SpecError(f"{path.name}: {name}: unknown keys {sorted(unknown)}")
         handle = t.get("handle", False)
         # A handle output defaults to a new handle of the result: tsc_x_t -> new tsc_x({}).
         new = f"new {t['c'].removeprefix('const ').removesuffix('_t')}({{}})"
-        types[name] = Type(name=name, c=t["c"], codon=t.get("codon", "cobj") if handle else t["codon"],
+        types[name] = Type(name=name, c=t["c"],
                            to_carla=t.get("to_carla", "{}"),
                            from_carla=t.get("from_carla", new if handle and "to_carla" not in t else "{}"),
                            assign=t.get("assign"),
@@ -304,7 +289,7 @@ def load(bindings: Path = BINDINGS) -> Spec:
         if unknown:
             raise SpecError(f"{path.name}: unknown keys {sorted(unknown)}")
         self_ = raw["self"]
-        unknown = set(self_) - {"type", "name", "get", "codon"}
+        unknown = set(self_) - {"type", "name", "get"}
         if unknown:
             raise SpecError(f"{path.name}: self: unknown keys {sorted(unknown)}")
         for block, entries in raw["blocks"].items():
@@ -374,8 +359,7 @@ def load(bindings: Path = BINDINGS) -> Spec:
                     call=raw["class"].rsplit("::", 1)[-1] if constructor else entry["call"],
                     via=entry.get("via"), constructor=constructor, self_type=self_["type"],
                     self_name=self_["name"], self_get=self_["get"], args=args, out=out, doc=entry.get("doc"),
-                    optional=optional, missing_in=missing_in,
-                    self_codon=self_.get("codon", "cobj")))
+                    optional=optional, missing_in=missing_in))
     lists = _load_lists(bindings / "lists.yaml", type_of)
     for f in lists:
         if f.name in seen:

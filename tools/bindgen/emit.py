@@ -8,7 +8,6 @@ from pathlib import Path
 from .spec import ROOT, Function, Spec
 
 HEADER = ROOT / "native" / "include" / "typesafe_carla" / "ffi.h"
-CODON_FFI = ROOT / "codon" / "typesafe_carla" / "_ffi.codon"
 SHIM = ROOT / "native" / "src" / "generated" / "bindings.cpp"
 TEST = ROOT / "tests" / "native" / "test_generated.c"
 
@@ -51,14 +50,6 @@ def header_block(functions: list[Function]) -> list[str]:
             lines.append(f"/* {f.doc} */")
         lines.append(signature(f"TSC_API {f.ret} ", f.name, f.c_params(), ";"))
     return lines
-
-
-CODON_RESULT = {"tsc_status_t": "i32", "size_t": "int"}
-
-
-def codon_block(functions: list[Function]) -> list[str]:
-    return [f"from C import LIB.{f.name}({', '.join(f.codon_params())}) -> {CODON_RESULT[f.ret]}"
-            for f in functions]
 
 
 def shim(spec: Spec) -> str:
@@ -147,7 +138,7 @@ def null_handle_test(spec: Spec) -> str:
 
 
 # Comment delimiters of the files with generated blocks.
-COMMENTS = {"c": ("/* ", " */"), "codon": ("# ", "")}
+COMMENTS = {"c": ("/* ", " */")}
 
 
 def splice(text: str, style: str, blocks: dict[str, list[Function]], render) -> str:
@@ -176,7 +167,6 @@ def outputs(spec: Spec) -> dict[Path, str]:
     blocks = spec.blocks()
     return {
         HEADER: splice(HEADER.read_text(), "c", blocks, header_block),
-        CODON_FFI: splice(CODON_FFI.read_text(), "codon", blocks, codon_block),
         SHIM: shim(spec),
         TEST: null_handle_test(spec),
     }

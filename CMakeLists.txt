@@ -37,7 +37,7 @@ endif()
 #              development without a CARLA server. Not a simulator.
 #
 # The selected backend is reported at runtime by tsc_backend_name() and by
-# `typesafe-codon info`.
+# typesafe_carla.backend().
 # ---------------------------------------------------------------------------
 if(DEFINED ENV{TSC_BACKEND} AND NOT "$ENV{TSC_BACKEND}" STREQUAL "")
   set(_tsc_backend_default "$ENV{TSC_BACKEND}")
@@ -340,18 +340,20 @@ endif()
 #   typesafe_carla/_native/libtypesafe_carla_ffi.so
 #   typesafe_carla/_native/LICENSE.CARLA          (libcarla backend)
 #   typesafe_carla/_native/THIRD_PARTY_NOTICES    (libcarla backend)
-#   typesafe_carla/_codon/typesafe_carla/*.codon
+#   typesafe_carla/_include/typesafe_carla/ffi.h
+#
+# A release wheel merges one such _native/ per CARLA ref: the default ref's in
+# _native/, every other one's in _native/refs/<ref>/
+# (tools/merge_native_wheels.py; TYPESAFE_CARLA_CARLA_REF selects one).
 # ---------------------------------------------------------------------------
 install(TARGETS typesafe_carla_ffi
         LIBRARY DESTINATION typesafe_carla/_native COMPONENT typesafe_carla)
-install(DIRECTORY codon/typesafe_carla DESTINATION typesafe_carla/_codon
-        COMPONENT typesafe_carla FILES_MATCHING PATTERN "*.codon")
 # The C ABI header, for sensor plugins built against an installation (ABI 5.3;
 # typesafe_carla.paths.include_dir()).
 install(FILES native/include/typesafe_carla/ffi.h DESTINATION typesafe_carla/_include/typesafe_carla
         COMPONENT typesafe_carla)
-# What this wheel was built from; read by `typesafe-codon info` and
-# typesafe_carla.paths.build_info() without loading the library.
+# What this wheel was built from; read by typesafe_carla.paths.build_info()
+# without loading the library.
 if(NOT TSC_BACKEND STREQUAL "libcarla")
   set(TSC_CARLA_VERSION "mock")
 endif()

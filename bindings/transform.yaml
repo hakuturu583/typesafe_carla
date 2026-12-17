@@ -3,7 +3,7 @@
 # convention for pitch and roll changed between CARLA 0.10.0 and ue5-dev.
 class: carla::geom::Transform
 prefix: transform
-self: {type: const tsc_transform_t, name: transform, get: transform_of, codon: "Ptr[CTransform]"}
+self: {type: const tsc_transform_t, name: transform, get: transform_of}
 blocks:
   transform:
     get_matrix:

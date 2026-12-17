@@ -1,6 +1,6 @@
 """The compatibility scenario using the official CARLA Python API.
 
-Prints one `key=value` line per observation; scenario_typesafe.codon prints
+Prints one `key=value` line per observation; scenario_typesafe.py prints
 the same keys. compare.py runs both against one server and compares them.
 """
 

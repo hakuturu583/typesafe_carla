@@ -1,5 +1,5 @@
-// Sensors: LibCarla callbacks feed a per-handle queue that the Codon side
-// polls or dispatches to callbacks on the program's thread (design sections
+// Sensors: LibCarla callbacks feed a per-handle queue that the Python side
+// polls or dispatches to callbacks on its own thread (design sections
 // 15-16). Measurement buffers are exposed zero-copy.
 #include "internal.hpp"
 #include "sensor_image.hpp"

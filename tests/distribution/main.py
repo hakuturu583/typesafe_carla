@@ -1,7 +1,7 @@
 # A downstream application, as a user would write it after
 # `uv add typesafe-carla`. Used by clean_env.sh (design section 44).
 import os
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client(os.getenv("TSC_CARLA_HOST", "localhost"), int(os.getenv("TSC_CARLA_PORT", "2000")))
 client.set_timeout(20.0)

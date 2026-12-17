@@ -1,7 +1,7 @@
 # Drive a vehicle along its lane with a pure-pursuit controller on waypoints,
 # in synchronous mode. Spawns its own vehicle at the map's first spawn point.
 import math
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 def steer_towards(vehicle: carla.Vehicle, target: carla.Location) -> float:
     t = vehicle.get_transform()

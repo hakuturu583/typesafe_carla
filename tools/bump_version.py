@@ -4,14 +4,12 @@
 The package version lives in several files, and a test
 (tests/test_architecture.py) and the release workflow refuse to go on unless
 they match: `python/typesafe_carla/__init__.py` (what PyPI sees, read by
-scikit-build-core), `codon/typesafe_carla/__init__.codon` (what Codon programs
-see), and mini-carla's, which is released with the same version:
+scikit-build-core), and mini-carla's, which is released with the same version:
 `simulator/Cargo.toml` (the crate, and through maturin the wheel), its entry
 in `simulator/Cargo.lock`, and its Python launcher's `__version__` -- and
 mini-carla-wasm's (`simulator/wasm/Cargo.toml`, the same lock file), the
-browser build of the same simulator. The
-toolchain's version (`toolchain/pyproject.toml`) follows Codon instead and is
-never touched here. The auto-release job calls this rather than editing by hand.
+browser build of the same simulator, and mini-carla-capi's
+(`simulator/capi/Cargo.toml`), its in-process C ABI. The auto-release job calls this rather than editing by hand.
 
     tools/bump_version.py patch          # 0.1.0 -> 0.1.1
     tools/bump_version.py minor          # 0.1.0 -> 0.2.0
@@ -35,7 +33,6 @@ _DUNDER = re.compile(r'(?m)^(__version__ = )"([^"]+)"')
 # precedes the quoted version, group 2 the version.
 VERSIONS = (
     (Path("python/typesafe_carla/__init__.py"), _DUNDER),
-    (Path("codon/typesafe_carla/__init__.codon"), _DUNDER),
     (Path("simulator/python/mini_carla/__init__.py"), _DUNDER),
     # The first `version` of Cargo.toml is [package]'s.
     (Path("simulator/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
@@ -44,6 +41,11 @@ VERSIONS = (
     (
         Path("simulator/Cargo.lock"),
         re.compile(r'(name = "mini-carla-wasm"\nversion = )"([^"]+)"'),
+    ),
+    (Path("simulator/capi/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
+    (
+        Path("simulator/Cargo.lock"),
+        re.compile(r'(name = "mini-carla-capi"\nversion = )"([^"]+)"'),
     ),
 )
 VERSION_FILES = tuple(rel for rel, _ in VERSIONS)

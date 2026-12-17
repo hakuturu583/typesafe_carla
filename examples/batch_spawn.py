@@ -1,5 +1,5 @@
 # Spawn a fleet of autopilot vehicles in one batch, watch them, remove them.
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 client.set_timeout(20.0)

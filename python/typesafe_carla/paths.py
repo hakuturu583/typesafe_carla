@@ -1,10 +1,9 @@
-"""Locates the files typesafe_carla ships: Codon sources and the native library.
+"""Locates the files typesafe_carla ships: the native library and the C header.
 
 Two layouts are supported:
 
 * installed wheel::
 
-      site-packages/typesafe_carla/_codon/typesafe_carla/__init__.codon
       site-packages/typesafe_carla/_native/libtypesafe_carla_ffi.so
       site-packages/typesafe_carla/_native/refs/<CARLA ref>/libtypesafe_carla_ffi.so
 
@@ -17,7 +16,7 @@ Two layouts are supported:
 
 * source checkout (development)::
 
-      <repo>/codon/typesafe_carla/__init__.codon
+      <repo>/native/include/typesafe_carla/ffi.h
       <repo>/build/libtypesafe_carla_ffi.so      (cmake -S . -B build)
 """
 
@@ -25,6 +24,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import MutableMapping
 from pathlib import Path
 
 LIBRARY_NAME = "libtypesafe_carla_ffi.so"
@@ -32,9 +32,6 @@ LIBRARY_NAME = "libtypesafe_carla_ffi.so"
 ENV_LIB = "TYPESAFE_CARLA_LIB"
 ENV_BUILD_DIR = "TYPESAFE_CARLA_BUILD_DIR"
 ENV_CARLA_REF = "TYPESAFE_CARLA_CARLA_REF"
-# The CARLA ref programs are compiled against (check_carla_ref): a ref, or
-# "none" to check nothing. Default: the native library's ref.
-ENV_CHECK_REF = "TYPESAFE_CARLA_CHECK_REF"
 # _native/<REFS_DIR>/<ref>/: the native libraries of the non-default CARLA refs.
 REFS_DIR = "refs"
 
@@ -48,7 +45,7 @@ class PathError(RuntimeError):
 def _source_root() -> Path | None:
     """The repository root when running from a source checkout."""
     root = _PACKAGE_DIR.parent.parent
-    if (root / "codon" / "typesafe_carla" / "__init__.codon").is_file():
+    if (root / "native" / "include" / "typesafe_carla" / "ffi.h").is_file():
         return root
     return None
 
@@ -68,19 +65,6 @@ def _installed_dirs(name: str) -> list[Path]:
         if candidate not in dirs:
             dirs.append(candidate)
     return dirs
-
-
-def codon_modules_dir() -> Path:
-    """Directory to put on CODON_PATH (it contains ``typesafe_carla/``)."""
-    # A checkout's sources win over the copy an editable install made, so
-    # edits take effect without reinstalling.
-    root = _source_root()
-    if root is not None:
-        return root / "codon"
-    for candidate in _installed_dirs("_codon"):
-        if (candidate / "typesafe_carla" / "__init__.codon").is_file():
-            return candidate
-    raise PathError("typesafe_carla Codon sources not found; the installation is incomplete")
 
 
 def include_dir() -> Path:
@@ -148,9 +132,11 @@ def native_library() -> Path:
         if (build_dir / LIBRARY_NAME).is_file():
             built = _recorded_ref(build_dir)
             if wanted is not None and built != wanted:
-                raise PathError(f"{ENV_CARLA_REF}={wanted}, but {build_dir} is built from "
-                                f"CARLA {built}; configure it with -DTSC_CARLA_GIT_REF={wanted} "
-                                f"or unset {ENV_CARLA_REF}")
+                raise PathError(
+                    f"{ENV_CARLA_REF}={wanted}, but {build_dir} is built from "
+                    f"CARLA {built}; configure it with -DTSC_CARLA_GIT_REF={wanted} "
+                    f"or unset {ENV_CARLA_REF}"
+                )
             return (build_dir / LIBRARY_NAME).resolve()
         if explicit:
             raise PathError(f"{ENV_BUILD_DIR}={explicit}: no {LIBRARY_NAME} in {build_dir}")
@@ -162,8 +148,10 @@ def native_library() -> Path:
             return (next(iter(found.values())) / LIBRARY_NAME).resolve()
         if wanted in found:
             return (found[wanted] / LIBRARY_NAME).resolve()
-        raise PathError(f"{ENV_CARLA_REF}={wanted}: this installation has native libraries for "
-                        f"CARLA {', '.join(r or '?' for r in found)} only")
+        raise PathError(
+            f"{ENV_CARLA_REF}={wanted}: this installation has native libraries for "
+            f"CARLA {', '.join(r or '?' for r in found)} only"
+        )
     hint = "run `cmake -S . -B build && cmake --build build`" if root else "reinstall typesafe-carla"
     raise PathError(f"{LIBRARY_NAME} not found; {hint} or set {ENV_LIB}")
 
@@ -236,30 +224,28 @@ def sensor_plugin() -> tuple[str, str] | None:
     for ep in sorted(entry_points(group=SENSOR_PLUGIN_GROUP), key=lambda e: e.name):
         try:
             path = ep.load()()
-        except Exception as e:  # a broken plugin package must not break the launcher
-            print(f"typesafe_carla: sensor plugin entry point {ep.name!r} failed: {e}",
-                  file=sys.stderr)
+        except Exception as e:  # a broken plugin package must not break the import
+            print(f"typesafe_carla: sensor plugin entry point {ep.name!r} failed: {e}", file=sys.stderr)
             continue
         if path:
             return str(path), f"entry point {ep.name!r} ({ep.value})"
     return None
 
 
-def set_sensor_plugin_environment(env: dict[str, str] | None = None) -> str | None:
+def set_sensor_plugin_environment(env: MutableMapping[str, str] | None = None) -> str | None:
     """Sets TYPESAFE_CARLA_SENSOR_PLUGIN in env (default os.environ) from
     sensor_plugin() unless already set; returns the path, or None."""
-    env = os.environ if env is None else env
-    if ENV_SENSOR_PLUGIN in env:
-        return env[ENV_SENSOR_PLUGIN] or None
+    target: MutableMapping[str, str] = os.environ if env is None else env
+    if ENV_SENSOR_PLUGIN in target:
+        return target[ENV_SENSOR_PLUGIN] or None
     found = sensor_plugin()
     if found is None:
         return None
-    env[ENV_SENSOR_PLUGIN] = found[0]
+    target[ENV_SENSOR_PLUGIN] = found[0]
     return found[0]
 
 
 ENV_CACHE_DIR = "TYPESAFE_CARLA_CACHE_DIR"
-BUILD_CONFIG_MODULE = "_tsc_build_config"
 
 
 def _cache_root() -> Path:
@@ -268,172 +254,3 @@ def _cache_root() -> Path:
         return Path(explicit).expanduser()
     xdg = os.environ.get("XDG_CACHE_HOME")
     return (Path(xdg) if xdg else Path.home() / ".cache") / "typesafe-carla"
-
-
-def _private_tmp_root() -> Path | None:
-    """``$TMPDIR/typesafe-carla-<uid>``, if it is (or can be made) a directory
-    private to this user: not a symlink, owned by us, not group/other writable.
-    """
-    import stat
-    import tempfile
-
-    root = Path(tempfile.gettempdir()) / f"typesafe-carla-{os.getuid()}"
-    try:
-        root.mkdir(mode=0o700, exist_ok=True)
-        st = os.lstat(root)
-    except OSError:
-        return None
-    if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid()
-            or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH)):
-        return None
-    return root
-
-
-def _cache_roots():
-    """Candidate cache roots, best first: $TYPESAFE_CARLA_CACHE_DIR, else
-    ~/.cache/typesafe-carla (or $XDG_CACHE_HOME), then a private temp directory."""
-    yield _cache_root()
-    if not os.environ.get(ENV_CACHE_DIR):
-        tmp = _private_tmp_root()
-        if tmp is not None:
-            yield tmp
-
-
-def check_carla_ref(lib: Path | None = None) -> str:
-    """The CARLA ref a compile checks the API against (the Codon library's
-    ``carla_api_missing_in``: a method the ref's LibCarla lacks is a compile
-    error). ``TYPESAFE_CARLA_CHECK_REF`` if set ("none": no check); else the
-    ref the native library was built from, or "" (no check) for the mock
-    backend or a library that does not record one."""
-    explicit = os.environ.get(ENV_CHECK_REF)
-    if explicit is not None:
-        ref = "" if explicit in ("", "none") else explicit
-    else:
-        try:
-            info = build_info() if lib is None else _read_build_info(lib.parent)
-        except PathError:
-            info = {}
-        ref = "" if info.get("backend") == "mock" else info.get("carla_git_ref", "")
-    # Any git ref name (git check-ref-format) is fine: _build_config_source
-    # escapes it. Git refs have no control characters.
-    if any(ord(c) < 32 or ord(c) == 127 for c in ref):
-        raise PathError(f"invalid CARLA ref {ref!r} to check against ({ENV_CHECK_REF})")
-    return ref
-
-
-def _build_config_source(strict: bool, carla_ref: str = "") -> str:
-    return ("# Generated by typesafe-codon; imported by typesafe_carla/_strict.codon and\n"
-            "# typesafe_carla/_carla_ref.codon.\n"
-            f"TSC_STRICT: Static[int] = {int(strict)}\n"
-            f'TSC_CARLA_REF: Static[str] = "{_codon_string(carla_ref)}"\n')
-
-
-def _codon_string(text: str) -> str:
-    """`text` escaped for a double-quoted Codon string literal."""
-    return text.replace("\\", "\\\\").replace('"', '\\"')
-
-
-def _is_codon_path_dir(directory: Path, package: Path, config: str) -> bool:
-    try:
-        return ((directory / "typesafe_carla").resolve() == package
-                and (directory / f"{BUILD_CONFIG_MODULE}.codon").read_text() == config)
-    except OSError:
-        return False
-
-
-def _make_codon_path_dir(base: Path, name: str, package: Path, config: str) -> Path:
-    import shutil
-    import tempfile
-
-    target = base / name
-    if _is_codon_path_dir(target, package, config):
-        return target
-    base.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=f".{name}.", dir=base))
-    try:
-        (tmp / "typesafe_carla").symlink_to(package, target_is_directory=True)
-        (tmp / f"{BUILD_CONFIG_MODULE}.codon").write_text(config)
-        # Another process may have installed a valid directory meanwhile: keep it.
-        # Only a directory whose content differs (other sources/config) is stale.
-        if _is_codon_path_dir(target, package, config):
-            return target
-        if target.exists() or target.is_symlink():
-            stale = Path(tempfile.mkdtemp(prefix=f".{name}.stale.", dir=base))
-            try:
-                os.rename(target, stale / name)
-            except OSError:
-                pass  # another process replaced it first
-            shutil.rmtree(stale, ignore_errors=True)
-        try:
-            os.rename(tmp, target)  # atomic; fails if another process created it first
-        except OSError:
-            if not _is_codon_path_dir(target, package, config):
-                raise
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    return target
-
-
-def codon_path_dir(strict: bool, carla_ref: str = "") -> Path:
-    """The directory to use as CODON_PATH: ``typesafe_carla/`` plus the build config.
-
-    Codon's ``-D`` defines are only visible in the main program file, so the
-    compile-time switches the library reads (strict mode, the CARLA ref to
-    check against, ``check_carla_ref``) come from a generated
-    ``_tsc_build_config.codon`` next to a symlink to the Codon sources. One
-    directory per (sources, strict, ref) is cached under ``codon-path/`` of the
-    first usable cache root (see ``_cache_roots``) and created atomically, so
-    concurrent runs are safe. Only compilation reads it: executables built from
-    it do not depend on it.
-    """
-    import hashlib
-
-    package = (codon_modules_dir() / "typesafe_carla").resolve()
-    config = _build_config_source(strict, carla_ref)
-    name = f"{hashlib.sha256(str(package).encode()).hexdigest()[:16]}-strict{int(strict)}"
-    if carla_ref:
-        name += f"-{hashlib.sha256(carla_ref.encode()).hexdigest()[:8]}"
-    error: OSError | None = None
-    for root in _cache_roots():
-        try:
-            return _make_codon_path_dir(root / "codon-path", name, package, config)
-        except OSError as e:
-            error = e
-    raise PathError(f"cannot create the Codon module directory under {_cache_root()}: {error}; "
-                    f"set {ENV_CACHE_DIR} to a writable directory")
-
-
-SCRATCH_MAX_AGE = 24 * 3600  # seconds
-
-
-def _sweep_scratch(run: Path) -> None:
-    """Removes scratch directories older than a day (left by a killed launcher)."""
-    import shutil
-    import time
-
-    cutoff = time.time() - SCRATCH_MAX_AGE
-    for entry in run.glob("typesafe-codon-*"):
-        try:
-            if entry.lstat().st_mtime < cutoff:
-                shutil.rmtree(entry, ignore_errors=True)
-        except OSError:
-            pass
-
-
-def scratch_dir() -> str:
-    """A new private directory for the launcher's temporary files (caller removes it).
-
-    Under ``run/`` of the cache root rather than /tmp, which may be mounted
-    noexec (the launcher executes programs from here); the system temp
-    directory is the last resort.
-    """
-    import tempfile
-
-    for root in _cache_roots():
-        try:
-            (root / "run").mkdir(parents=True, exist_ok=True)
-            _sweep_scratch(root / "run")
-            return tempfile.mkdtemp(prefix="typesafe-codon-", dir=root / "run")
-        except OSError:
-            continue
-    return tempfile.mkdtemp(prefix="typesafe-codon-")

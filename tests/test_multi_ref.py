@@ -28,7 +28,7 @@ def _native_files(ref):
 
 def make_wheel(directory, ref, extra=None):
     files = {"typesafe_carla/__init__.py": b"__version__ = '0.5.0'\n",
-             "typesafe_carla/_codon/typesafe_carla/__init__.codon": b"# codon\n",
+             "typesafe_carla/carla/__init__.py": b"# carla\n",
              **_native_files(ref), **(extra or {})}
     directory.mkdir(parents=True, exist_ok=True)
     wheel = directory / WHEEL
@@ -82,8 +82,8 @@ def test_merge_rejects_another_ref_with_a_slash(tmp_path):
 def test_merge_rejects_wheels_that_differ_outside_native(tmp_path):
     base = make_wheel(tmp_path / "a", "ue5-dev")
     other = make_wheel(tmp_path / "b", "ue58-dev",
-                       {"typesafe_carla/_codon/typesafe_carla/__init__.codon": b"# other\n"})
-    with pytest.raises(merge_native_wheels.MergeError, match="__init__.codon"):
+                       {"typesafe_carla/carla/__init__.py": b"# other\n"})
+    with pytest.raises(merge_native_wheels.MergeError, match="carla/__init__.py"):
         merge_native_wheels.merge(base, [other])
 
 

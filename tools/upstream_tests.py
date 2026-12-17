@@ -1,33 +1,18 @@
 """Runs CARLA's own PythonAPI test suite against typesafe_carla.
 
 CARLA's tests (``PythonAPI/test/{unit,smoke,API}`` of carla-simulator/carla)
-are fetched at the commit typesafe_carla's LibCarla was built from, converted
-mechanically, compiled with ``typesafe-codon build`` and run test by test.
-``tests/upstream/expectations.yaml`` says, per CARLA ref, which tests are
-expected to pass; ``tests/test_upstream.py`` and the CI step fail on any
-difference, an unexpected pass included, so the list only ever shrinks.
+are fetched at the commit typesafe_carla's LibCarla was built from and run
+unmodified under CPython, test by test, with ``import carla`` giving
+``typesafe_carla.carla``. ``tests/upstream/expectations.yaml`` says, per
+CARLA ref, which tests are expected to pass; ``tests/test_upstream.py`` and
+the CI step fail on any difference, an unexpected pass included, so the list
+only ever shrinks.
 
-The conversion is generic, the same for every module (no per-test edits):
-
-* ``import carla`` / ``from carla import ...`` -> ``typesafe_carla``, the
-  Python-API compatibility path (its compile-time warnings are expected);
-* ``import unittest`` -> ``tests/upstream/tsc_unittest.codon``, a minimal
-  unittest (Codon's bundled one has no setUp/tearDown, skipTest or
-  raising assertions);
-* Python features Codon spells differently, with the same meaning:
-  ``super(Class, self)`` -> ``super()``; ``from __future__`` imports dropped;
-  ``__file__`` defined (the upstream path);
-* smoke/API suites only: the server address (``('localhost', <port>)``
-  literals and ``carla.Client()`` without arguments) -> TSC_CARLA_HOST /
-  TSC_CARLA_PORT;
-* a runner is appended: ``<exe> Class.test_method`` runs one test (setUp,
-  the test, tearDown) and prints its outcome. Each test runs in its own
-  process, so a crash fails one test, not the file.
-
-Codon type-checks only functions that are called, so a test that does not
-compile is dropped from the runner (and recorded with its first compiler
-error) and the module is compiled again; an error outside every test (module
-level code) fails the whole file.
+Each test runs in its own process (``<python> driver Class.test_method``:
+setUp, the test, tearDown), so a crash fails one test, not the file. For the
+smoke and API suites every ``carla.Client`` connects to TSC_CARLA_HOST /
+TSC_CARLA_PORT. ``--mode official`` runs the same tests with CARLA's own
+module (TSC_UPSTREAM_PYTHON's ``carla``) for comparison.
 
     python -m tools.upstream_tests [--suite unit] [--summary FILE] [--update]
 
@@ -55,28 +40,26 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tools.pycarla import ANSI, error_chains, typesafe_codon
 
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM_DIR = ROOT / "tests" / "upstream"
 MANIFEST = UPSTREAM_DIR / "expectations.yaml"
-SHIM = UPSTREAM_DIR / "tsc_unittest.codon"
 REPOSITORY = "https://github.com/carla-simulator/carla"
 # top: the files directly in PythonAPI/test; ported: tests/upstream/ported
 # (map-dependent tests ported to maps shipped in ue5-dev, issue #80).
 SUITES = ("unit", "smoke", "API", "top", "ported")
 SERVER_SUITES = ("smoke", "API", "top", "ported")
-MODES = ("cpython", "codon")   # with expectations; `official` runs CARLA's own module
+MODES = ("cpython",)   # with expectations; `official` runs CARLA's own module
 PORTED_DIR = UPSTREAM_DIR / "ported"
 RESULTS = UPSTREAM_DIR / "results"
 GAPS = UPSTREAM_DIR / "GAPS.md"
 DEFAULT_MOCK_REF = "ue5-dev"  # the mock mirrors LibCarla ue5-dev
 REASON_MAX = 300
 SCRIPT = "<script>"  # the one "test" of a file without TestCase classes
-# Time limits in seconds: one test (or script), one on a server, one compile.
-TIMEOUT, SERVER_TIMEOUT, BUILD_TIMEOUT = 120, 900, 900
+# Time limits in seconds: one test (or script), one on a server.
+TIMEOUT, SERVER_TIMEOUT = 120, 900
 
-RESULT_LINE = re.compile(r"^TSC-RESULT (?P<status>\w+)(?: (?P<detail>.*))?$")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 if str(ROOT / "python") not in sys.path:
     try:
@@ -282,151 +265,10 @@ def discover(tests: Path, rel: str) -> list[str]:
     return [f"{cls}.{m}" for cls, ms in cases.items() for m in ms]
 
 
-# ---------------------------------------------------------------------------
-# Conversion
-# ---------------------------------------------------------------------------
-
-_REWRITES = [
-    (re.compile(r"^(\s*)from\s+__future__\s+import\s.*$"), r""),
-    (re.compile(r"^(\s*)import\s+carla(\s+as\s+\w+)?\s*(#.*)?$"),
-     lambda m: f"{m[1]}import typesafe_carla{m[2] or ' as carla'}"),
-    (re.compile(r"^(\s*)from\s+carla\s+import\s"), r"\1from typesafe_carla import "),
-    (re.compile(r"^(\s*)import\s+unittest\s*(#.*)?$"), r"\1import tsc_unittest as unittest"),
-    (re.compile(r"^(\s*)from\s+unittest\s+import\s"), r"\1from tsc_unittest import "),
-    (re.compile(r"\bsuper\(\s*\w+\s*,\s*self\s*\)"), r"super()"),
-]
-_SERVER_REWRITES = [
-    (re.compile(r"\(\s*(['\"])(?:localhost|127\.0\.0\.1)\1\s*,\s*\d+\s*\)"), r"(_TSC_HOST, _TSC_PORT)"),
-    (re.compile(r"\bcarla\.Client\(\s*\)"), r"carla.Client(_TSC_HOST, _TSC_PORT)"),
-    (re.compile(r"\bcarla\.Client\(\s*(['\"])(?:localhost|127\.0\.0\.1)\1\s*,\s*\d+\s*"),
-     r"carla.Client(_TSC_HOST, _TSC_PORT"),
-]
-
-
-def _codon_str(text: str) -> str:
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def _egg_locator_lines(source: str) -> set[int]:
-    """Lines (1-based) of the boilerplate that puts CARLA's egg on sys.path.
-
-    `try: sys.path.append(glob.glob('../carla/dist/carla-*.egg')[0])
-    except IndexError: pass` locates the `carla` module, which the conversion
-    replaces with typesafe_carla. Its `import glob` goes too when nothing else
-    uses glob (Codon has no glob module).
-    """
-    tree = ast.parse(source)
-
-    def is_path_edit(stmt) -> bool:
-        call = getattr(stmt, "value", None)
-        func = getattr(call, "func", None)
-        return (isinstance(stmt, ast.Expr) and isinstance(call, ast.Call)
-                and isinstance(func, ast.Attribute) and func.attr in ("append", "insert")
-                and isinstance(func.value, ast.Attribute) and func.value.attr == "path"
-                and getattr(func.value.value, "id", None) == "sys")
-
-    removed = [n for n in tree.body
-               if isinstance(n, ast.Try) and n.body and all(map(is_path_edit, n.body))]
-    lines = {ln for n in removed for ln in range(n.lineno, n.end_lineno + 1)}
-    if removed:
-        uses = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "glob"
-                and n.lineno not in lines]
-        if not uses:
-            lines |= {n.lineno for n in tree.body if isinstance(n, ast.Import)
-                      and [a.name for a in n.names] == ["glob"] and n.names[0].asname is None}
-    return lines
-
-
-def convert_source(source: str, origin: Path, server: bool) -> tuple[str, int]:
-    """The converted module and the number of header lines put in front."""
-    header = [f"__file__ = {_codon_str(str(origin))}"]
-    if server:
-        header += [f"_TSC_HOST = {_codon_str(os.environ.get('TSC_CARLA_HOST', 'localhost'))}",
-                   f"_TSC_PORT = {int(os.environ.get('TSC_CARLA_PORT', '2000'))}"]
-    drop = _egg_locator_lines(source)
-    lines = []
-    for number, line in enumerate(source.splitlines(), 1):
-        if number in drop:
-            lines.append("")
-            continue
-        for pattern, repl in _REWRITES + (_SERVER_REWRITES if server else []):
-            line = pattern.sub(repl, line)
-        lines.append(line)
-    return "\n".join(header + lines) + "\n", len(header)
-
-
-# Exceptions the runner reports by name; anything else is caught bare (Codon
-# exceptions do not form a catchable hierarchy).
-_EXCEPTIONS = ["ValueError", "IndexError", "KeyError", "TypeError", "RuntimeError",
-               "AttributeError", "NotImplementedError", "ZeroDivisionError", "OSError",
-               "StopIteration", "OverflowError", "_tsc_carla.CarlaError",
-               "_tsc_carla.TimeoutError", "_tsc_carla.ActorTypeError",
-               "_tsc_carla.VersionError"]
-
-
-def runner_source(ids: list[str], first_line: int) -> tuple[str, dict[str, tuple[int, int]]]:
-    """The appended runner and, per test, the line range of its code."""
-    out = ["", "# ---- typesafe_carla upstream-test runner (tools/upstream_tests.py) ----",
-           "import sys as _tsc_sys", "import tsc_unittest as _tsc_unittest",
-           "import typesafe_carla as _tsc_carla", ""]
-    ranges = {}
-    for i, test_id in enumerate(ids):
-        cls, method = test_id.split(".", 1)
-        start = first_line + len(out)
-        out += [f"def _tsc_t{i}():",
-                f"    _tsc_case = {cls}()",
-                "    _tsc_case.setUp()",
-                "    try:",
-                f"        _tsc_case.{method}()",
-                "    finally:",
-                "        _tsc_case.tearDown()",
-                f"_TSC_TESTS_{i} = {_codon_str(test_id)}",
-                ""]
-        ranges[test_id] = (start, first_line + len(out) - 1)
-    out += ["def _tsc_result(status: str, detail: str):",
-            "    print('TSC-RESULT ' + status + ' ' + detail.replace('\\n', ' '))",
-            "",
-            "def _tsc_dispatch(name: str) -> int:",
-            "    try:"]
-    body = []
-    for i, test_id in enumerate(ids):
-        start = first_line + len(out) + len(body)
-        body += [f"        {'if' if not body else 'elif'} name == _TSC_TESTS_{i}:",
-                 f"            _tsc_t{i}()"]
-        ranges[test_id] = ranges[test_id] + (start, start + 1)
-    body += [f"        {'if' if not body else 'elif'} True:",
-             "            _tsc_result('unknown', name)",
-             "            return 3"]
-    out += body
-    out += ["    except _tsc_unittest.SkipTest as e:",
-            "        _tsc_result('skip', e.message)",
-            "        return 0",
-            "    except AssertionError as e:",
-            "        _tsc_result('fail', e.message)",
-            "        return 1"]
-    for exc in _EXCEPTIONS:
-        out += [f"    except {exc} as e:",
-                f"        _tsc_result('error', {_codon_str(exc.removeprefix('_tsc_carla.'))} + ': ' + e.message)",
-                "        return 2"]
-    out += ["    except:",
-            "        _tsc_result('error', 'exception')",
-            "        return 2",
-            "    _tsc_result('pass', '')",
-            "    return 0",
-            "",
-            "_tsc_sys.exit(_tsc_dispatch(_tsc_sys.argv[1] if len(_tsc_sys.argv) > 1 else ''))",
-            ""]
-    return "\n".join(out), ranges
-
-
-# ---------------------------------------------------------------------------
-# Compile and run
-# ---------------------------------------------------------------------------
-
 @dataclass
 class TestResult:
     id: str
-    outcome: str  # pass, fail, error, crash, timeout, skip, compile, not-run
+    outcome: str  # pass, fail, error, crash, timeout, skip, not-run
     detail: str = ""
     trace: str = ""  # a failure's last traceback frames and full message
 
@@ -435,7 +277,7 @@ class TestResult:
 class FileResult:
     path: str                      # e.g. unit/test_transform.py
     tests: list[TestResult] = field(default_factory=list)
-    file_error: str | None = None  # the module does not compile at all
+    file_error: str | None = None  # the module cannot run at all
     log: str = ""
 
 
@@ -444,12 +286,12 @@ def _timeout(timeout: float | None, server: bool) -> float:
 
 
 def _first_line(text: str) -> str:
-    """The first non-blank line (Codon prints an uncaught error first, then a backtrace)."""
+    """The first non-blank line."""
     return next((ln for ln in ANSI.sub("", text).splitlines() if ln.strip()), "")
 
 
 def _last_line(stderr: str) -> str:
-    return (ANSI.sub("", stderr).strip().splitlines() or ["compilation failed"])[-1]
+    return (ANSI.sub("", stderr).strip().splitlines() or [""])[-1]
 
 
 def _execute(cmd: list[str], cwd: Path, timeout: float,
@@ -481,159 +323,29 @@ def _signal(returncode: int) -> str:
         return f"signal {-returncode}"
 
 
-def _build(source: Path, exe: Path) -> subprocess.CompletedProcess:
-    return typesafe_codon("build", "-o", str(exe), str(source), timeout=BUILD_TIMEOUT)
-
-
 def _shorten(text: str) -> str:
     text = " ".join(text.split())
     return text if len(text) <= REASON_MAX else text[:REASON_MAX - 3] + "..."
 
 
-def _located(chain: list[tuple[str, int, str]], modules: dict[str, tuple[str, int, int]]) -> str:
-    """The error's message at its innermost line of upstream code.
-
-    `modules`: converted file name -> (upstream path, header lines, last line
-    before the runner). An error inside typesafe_carla or the unittest shim is
-    reported where the test's code reached it (`during the realization of`).
-    """
-    file, line, msg = chain[0]
-    for f, ln, _ in chain:
-        if f in modules and ln <= modules[f][2]:
-            where = f"{modules[f][0]}:{ln - modules[f][1]}"
-            return f"{where}: {msg}" if (f, ln) == (file, line) else f"{where}: {msg} [{file}:{line}]"
-    return f"{file}:{line}: {msg}"
-
-
-def _attribute(stderr: str, included: list[str], ranges: dict[str, tuple[int, ...]],
-               source: str, modules: dict) -> tuple[str | None, dict[str, str]]:
-    """A failed build's errors: (the first outside every test, {test: its first error})."""
-    file_error, culprits = None, {}
-    for chain in error_chains(stderr):
-        primary = _located(chain, modules)
-        hit = [t for t in included
-               if any(f == source and (ranges[t][0] <= ln <= ranges[t][1]
-                                       or ranges[t][2] <= ln <= ranges[t][3])
-                      for f, ln, _ in chain)]
-        if not hit:
-            file_error = file_error or primary
-        for t in hit:
-            culprits.setdefault(t, primary)
-    return file_error, culprits
-
-
-def run_file(tests: Path, rel: str, work: Path, skip: set[str] = frozenset(),
-             server: bool = False, timeout: float | None = None,
-             compile_only: bool = False) -> FileResult:
-    """Converts, compiles and runs one upstream file; `skip` ids are left out.
-
-    With `compile_only`, the tests that compile are not run (outcome not-run).
-    """
-    result = FileResult(rel)
-    discovered = discover(tests, rel)
-    ids = [t for t in discovered if t not in skip]
-    out_dir = work / Path(rel).parent
-    out_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy(SHIM, out_dir / SHIM.name)
-    root, inner = locate(tests, rel)
-    module, offset = convert_source((root / inner).read_text(), root / inner, server)
-    module_end = module.count("\n")
-    source = out_dir / (Path(rel).stem + ".codon")
-    modules = {source.name: (rel, offset, module_end)}
-    init = root / Path(inner).parent / "__init__.py"
-    if init.is_file():
-        text, init_offset = convert_source(init.read_text(), init, server)
-        (out_dir / "__init__.codon").write_text(text)
-        modules["__init__.codon"] = (f"{Path(rel).parent}/__init__.py", init_offset, text.count("\n"))
-    exe = out_dir / Path(rel).stem
-    timeout = _timeout(timeout, server)
-    if not discovered:
-        result = _run_script_codon(result, module, modules, source, exe, out_dir, timeout, compile_only)
-        if server and not compile_only and not result.file_error:
-            _server_cleanup(out_dir, None, _codon_cleanup(work))
-        return result
-    # A test that does not compile is dropped from the runner until the rest compiles.
-    compile_errors: dict[str, str] = {}
-    included = list(ids)
-    logs = []
-    while True:
-        runner, ranges = runner_source(included, module_end + 1)
-        source.write_text(module + runner)
-        build = _build(source, exe)
-        logs.append(ANSI.sub("", build.stderr))
-        result.log = "\n".join(logs)
-        if build.returncode == 0:
-            break
-        file_error, culprits = _attribute(build.stderr, included, ranges, source.name, modules)
-        if file_error or not culprits:
-            result.file_error = _shorten(file_error or _last_line(build.stderr))
-            result.tests = [TestResult(t, "compile", result.file_error) for t in ids]
-            return result
-        compile_errors.update(culprits)
-        included = [t for t in included if t not in culprits]
-    for test_id in ids:
-        if test_id in compile_errors:
-            result.tests.append(TestResult(test_id, "compile", _shorten(compile_errors[test_id])))
-        elif compile_only:
-            result.tests.append(TestResult(test_id, "not-run"))
-        else:
-            result.tests.append(_run_one(exe, test_id, timeout, out_dir))
-            if server:
-                _server_cleanup(out_dir, None, _codon_cleanup(work))
-    return result
-
-
-def _run_script_codon(result: FileResult, module: str, modules: dict, source: Path, exe: Path,
-                      cwd: Path, timeout: float, compile_only: bool) -> FileResult:
-    """A file without TestCase classes is a script: compiled and run whole."""
-    source.write_text(module)
-    build = _build(source, exe)
-    result.log = ANSI.sub("", build.stderr)
-    if build.returncode != 0:
-        chains = error_chains(build.stderr)
-        result.file_error = _shorten(_located(chains[0], modules) if chains else _last_line(build.stderr))
-        result.tests = [TestResult(SCRIPT, "compile", result.file_error)]
-    elif compile_only:
-        result.tests = [TestResult(SCRIPT, "not-run")]
-    elif (proc := _execute([str(exe)], cwd, timeout)) is None:
-        result.tests = [_timed_out(SCRIPT, timeout)]
-    else:
-        outcome = "pass" if proc.returncode == 0 else ("crash" if proc.returncode < 0 else "error")
-        result.tests = [TestResult(SCRIPT, outcome, "" if outcome == "pass"
-                                   else _shorten(f"exit {proc.returncode}: {_first_line(proc.stderr)}"))]
-    return result
-
-
-def _run_one(exe: Path, test_id: str, timeout: float, cwd: Path) -> TestResult:
-    proc = _execute([str(exe), test_id], cwd, timeout)
-    if proc is None:
-        return _timed_out(test_id, timeout)
-    lines = [m for m in map(RESULT_LINE.match, proc.stdout.splitlines()) if m]
-    first = _first_line(proc.stderr)
-    if proc.returncode < 0:
-        return TestResult(test_id, "crash", _shorten(f"{_signal(proc.returncode)} {first}"))
-    if not lines:
-        return TestResult(test_id, "error", _shorten(f"exit {proc.returncode}: {first}"))
-    status, detail = lines[-1]["status"], lines[-1]["detail"] or ""
-    if status == "unknown":
-        status = "error"
-    return TestResult(test_id, status, _shorten(detail))
-
-
 # ---------------------------------------------------------------------------
-# CPython mode: the unmodified tests, with `import carla` = tools/pycarla
+# CPython mode: the unmodified tests, with `import carla` = typesafe_carla.carla
 # ---------------------------------------------------------------------------
 
 # Runs one unittest test by name and prints its outcome as JSON. It runs in
-# the test interpreter, with PythonAPI/test as the working directory and the
-# generated `carla` package first on sys.path.
+# the test interpreter, with PythonAPI/test as the working directory.
 _DRIVER = r"""
 import json, os, sys, traceback, unittest
-# Official mode: CARLA's own module, with every Client sent to the test server
-# (as the generated package's TSC_PYCARLA_REDIRECT does).
-if os.environ.get("TSC_UPSTREAM_OFFICIAL"):
-    import carla
-    target = os.environ.get("TSC_PYCARLA_REDIRECT")
+# typesafe_carla.carla as `carla`, never an installed official module;
+# official mode: CARLA's own module.
+try:
+    if os.environ.get("TSC_UPSTREAM_OFFICIAL"):
+        import carla
+    else:
+        import typesafe_carla.carla as carla
+        sys.modules["carla"] = carla
+    # Every Client goes to the test server.
+    target = os.environ.get("TSC_UPSTREAM_REDIRECT")
     if target:
         _Client = carla.Client
         host, _, port = target.rpartition(":")
@@ -644,23 +356,6 @@ if os.environ.get("TSC_UPSTREAM_OFFICIAL"):
                 super().__init__(host, int(port), *args[2:], **kwargs)
 
         carla.Client = Client
-    os.environ["TSC_PYCARLA_PKG"] = os.path.dirname(carla.__file__)
-# The tests must see the generated package, never an installed official one
-# (an editable install's import hook would win over sys.path): load it first.
-try:
-    if os.environ.get("TSC_UPSTREAM_OFFICIAL"):
-        raise StopIteration
-    import importlib.util
-    pkg = os.environ["TSC_PYCARLA_PKG"]
-    spec = importlib.util.spec_from_file_location(
-        "carla", os.path.join(pkg, "__init__.py"), submodule_search_locations=[pkg])
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["carla"] = module
-    spec.loader.exec_module(module)
-    import carla
-    ok = os.path.realpath(carla.__file__).startswith(os.path.realpath(os.environ["TSC_PYCARLA_PKG"]))
-    why = f"`import carla` found {carla.__file__}, not the generated package"
-except StopIteration:
     ok, why = True, ""
 except BaseException as e:
     ok, why = False, "import carla failed: " + "".join(traceback.format_exception_only(type(e), e)).strip()
@@ -725,21 +420,17 @@ def _trace(text: str) -> str:
     return "\n".join(lines[frames[-TRACE_FRAMES:][0] if frames else 0:])[-TRACE_CHARS:]
 
 
-# Run after each server test, with the generated package: a test that fails
+# Run after each server test: a test that fails
 # before its own clean-up (or whose tearDown fails, e.g. on a missing map)
 # must not leave actors or synchronous mode behind for the next one.
 _CLEANUP = r"""
-import importlib.util, os, sys
+import os, sys
 if os.environ.get("TSC_UPSTREAM_OFFICIAL"):
     import carla
-    host, _, port = os.environ["TSC_PYCARLA_REDIRECT"].rpartition(":")
-    client = carla.Client(host, int(port))
 else:
-    pkg = os.environ["TSC_PYCARLA_PKG"]
-    spec = importlib.util.spec_from_file_location("carla", os.path.join(pkg, "__init__.py"),
-                                                  submodule_search_locations=[pkg])
-    carla = importlib.util.module_from_spec(spec); sys.modules["carla"] = carla; spec.loader.exec_module(carla)
-    client = carla.Client("127.0.0.1", 2000)  # redirected to the test server
+    import typesafe_carla.carla as carla
+host, _, port = os.environ["TSC_UPSTREAM_REDIRECT"].rpartition(":")
+client = carla.Client(host, int(port))
 client.set_timeout(30.0)
 try:
     world = client.get_world()
@@ -770,54 +461,6 @@ print(f"cleanup: destroyed {gone} actors")
 CLEANUP_UNREACHABLE = 3
 _CLEANUP = _CLEANUP.replace("%(UNREACHABLE)d", str(CLEANUP_UNREACHABLE))
 
-# The same clean-up for Codon mode, which has no CPython `carla`: a typesafe
-# program, built once per work directory.
-_CLEANUP_CODON = """\
-import sys
-import typesafe_carla as carla
-client = carla.Client(%(HOST)s, %(PORT)d)
-client.set_timeout(30.0)
-try:
-    w = client.get_world()
-except:
-    print("cleanup: server unreachable", file=sys.stderr)
-    sys.exit(%(UNREACHABLE)d)
-try:
-    client.get_trafficmanager().set_synchronous_mode(False)
-except:
-    pass
-settings = w.get_settings()
-if settings.synchronous_mode:
-    settings.synchronous_mode = False
-    w.apply_settings(settings)
-gone = 0
-for actor in w.get_actors():
-    if actor.type_id.split(".")[0] in ("vehicle", "walker", "sensor", "controller", "static"):
-        try:
-            actor.destroy()
-            gone += 1
-        except:
-            pass
-print("cleanup: destroyed " + str(gone) + " actors")
-"""
-
-
-def _codon_cleanup(work: Path) -> list[str]:
-    """The command of Codon mode's clean-up program (built if it changed)."""
-    source = work / "tsc_cleanup.codon"
-    exe = work / "tsc_cleanup"
-    text = (_CLEANUP_CODON.replace("%(HOST)s", _codon_str(os.environ.get("TSC_CARLA_HOST", "localhost")))
-            .replace("%(PORT)d", str(int(os.environ.get("TSC_CARLA_PORT", "2000"))))
-            .replace("%(UNREACHABLE)d", str(CLEANUP_UNREACHABLE)))
-    if not exe.is_file() or not source.is_file() or source.read_text() != text:
-        work.mkdir(parents=True, exist_ok=True)
-        source.write_text(text)
-        build = _build(source, exe)
-        if build.returncode != 0:
-            raise SystemExit(f"upstream tests: the Codon clean-up program does not build:\n{build.stderr}")
-    return [str(exe)]
-
-
 def _server_cleanup(cwd: Path, env: dict[str, str] | None, cmd: list[str] | None = None) -> None:
     """Resets the server after a test (actors, synchronous mode): `cmd` runs
     the clean-up (default: _CLEANUP under the test interpreter). A failure is
@@ -837,55 +480,29 @@ def _server_cleanup(cwd: Path, env: dict[str, str] | None, cmd: list[str] | None
         print(f"  cleanup failed (exit {proc.returncode}): {_last_line(proc.stderr)}", flush=True)
 
 
-def pycarla_dir(build: bool = True) -> Path | None:
-    """The generated `carla` package (tools/pycarla), built if missing or stale
-    (unless `build` is False: then None)."""
-    from tools import pycarla
-
-    explicit = os.environ.get("TSC_PYCARLA_DIR")
-    out = Path(explicit).resolve() if explicit else pycarla.default_out()
-    so = out / "carla" / f"{pycarla.MODULE}.so"
-    if not pycarla.is_current(out):  # sources, pruned.json or toolchain changed (pycarla.STAMP)
-        if explicit and so.is_file():
-            return out
-        if not build:
-            return None
-        print(f"building the carla CPython package in {out} (tools/pycarla, 15-50 min) ...", flush=True)
-        # A TSC_PYCARLA_DIR build is cached and restored on other runners (ci.yml):
-        # build it for any CPU of the architecture, not this one's.
-        pycarla.build(out, portable=bool(explicit))
-    return out
-
-
 def _python() -> str:
     """The interpreter the unmodified tests run in (TSC_UPSTREAM_PYTHON)."""
     return os.environ.get("TSC_UPSTREAM_PYTHON") or sys.executable
 
 
-def _cpython_env(pydir: Path | None, server: bool) -> dict[str, str]:
-    """The test process's environment; `pydir` None runs CARLA's official
-    module (TSC_UPSTREAM_PYTHON's own `carla`) instead of the generated one."""
+def _cpython_env(official: bool, server: bool) -> dict[str, str]:
+    """The test process's environment: typesafe_carla.carla as `carla`, or
+    with `official` CARLA's own module (TSC_UPSTREAM_PYTHON's `carla`)."""
     env = dict(os.environ)
     env.pop("PYTHONHOME", None)
-    if pydir is None:
+    if official:
         env["TSC_UPSTREAM_OFFICIAL"] = "1"
-        env.pop("TSC_PYCARLA_PKG", None)
         env.setdefault("PYTHONPATH", "")
     else:
-        from typesafe_carla import paths, toolchain
+        from typesafe_carla import paths
 
-        env["TSC_PYCARLA_PKG"] = str(pydir / "carla")
-        # the library this run is about (the package may have been built against another)
+        env.pop("TSC_UPSTREAM_OFFICIAL", None)
+        # the library this run is about
         env["TYPESAFE_CARLA_LIB"] = os.environ.get("TYPESAFE_CARLA_LIB") or str(paths.native_library())
         env["PYTHONPATH"] = os.pathsep.join(
-            [str(pydir)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
-        # This run's Codon runtime: _carla.so's rpath names the toolchain directory
-        # of the run that built it, gone when the build comes from CI's cache.
-        env["LD_LIBRARY_PATH"] = os.pathsep.join(
-            [str(d) for d in toolchain.find_codon().library_dirs()]
-            + ([os.environ["LD_LIBRARY_PATH"]] if os.environ.get("LD_LIBRARY_PATH") else []))
+            [str(ROOT / "python")] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
     if server:  # every carla.Client goes to the test server
-        env["TSC_PYCARLA_REDIRECT"] = (f"{os.environ.get('TSC_CARLA_HOST', '127.0.0.1')}:"
+        env["TSC_UPSTREAM_REDIRECT"] = (f"{os.environ.get('TSC_CARLA_HOST', '127.0.0.1')}:"
                                        f"{os.environ.get('TSC_CARLA_PORT', '2000')}")
     return env
 
@@ -905,7 +522,7 @@ def _driver_result(stdout: str) -> dict | None:
     return None if line is None else json.loads(line[len("TSC-RESULT "):])
 
 
-def run_file_cpython(tests: Path, rel: str, pydir: Path | None, skip: set[str] = frozenset(),
+def run_file_cpython(tests: Path, rel: str, official: bool = False, skip: set[str] = frozenset(),
                      server: bool = False, timeout: float | None = None) -> FileResult:
     """Runs one upstream file unmodified under CPython, each test in its own process.
 
@@ -918,7 +535,7 @@ def run_file_cpython(tests: Path, rel: str, pydir: Path | None, skip: set[str] =
     timeout = _timeout(timeout, server)
     ids = discover(tests, rel)
     root, inner = locate(tests, rel)
-    env = _cpython_env(pydir, server)
+    env = _cpython_env(official, server)
     env["PYTHONPATH"] += os.pathsep + str(root)
     driver = str(_driver())
     module = inner[:-3].replace("/", ".")
@@ -969,8 +586,6 @@ def _manifest_data(path: Path = MANIFEST) -> dict:
     import yaml
 
     data = (yaml.safe_load(path.read_text()) if path.is_file() else None) or {}
-    if "refs" in data:  # the format before modes: Codon mode only
-        data = {"codon": data.pop("refs"), **data}
     return data
 
 
@@ -1016,8 +631,7 @@ NOT_RUN = ("skip", "exclude")  # expectation kinds whose tests are not run
 
 def known_suites(manifest: dict, ref: str) -> set[str]:
     """The suites `manifest` has expectations for at `ref`. A suite without is
-    report-only: its failures are shown, not failed on (e.g. 0.10.0's server
-    suites, recorded in codon mode only)."""
+    report-only: its failures are shown, not failed on."""
     return {suite_of(rel) for rel in manifest.get(ref) or {}}
 
 
@@ -1042,7 +656,7 @@ def not_run(entry, kinds: tuple[str, ...] = NOT_RUN) -> bool:
     return isinstance(entry, str) and kind_of(entry) in kinds
 
 
-FAILURES = ("fail", "error", "crash", "timeout", "compile")
+FAILURES = ("fail", "error", "crash", "timeout")
 
 
 @dataclass
@@ -1063,7 +677,7 @@ def check(result: FileResult | None, entry, ids: list[str] | None = None) -> Che
     """Compares a file's results with its expectations.
 
     A file-level `skip` is not run (`result` is None). A file-level `xfail`
-    expects the module not to compile. A test missing from the manifest is
+    expects the module not to run at all. A test missing from the manifest is
     expected to pass.
     """
     c = Check()
@@ -1079,7 +693,7 @@ def check(result: FileResult | None, entry, ids: list[str] | None = None) -> Che
             if result.file_error:
                 c.xfailed = len(result.tests)
             else:
-                c.problems.append(f"{result.path}: compiles now (expected xfail: {reason}); "
+                c.problems.append(f"{result.path}: runs now (expected xfail: {reason}); "
                                   "list its tests in the manifest")
             return c
     if result is None:  # not run, and no file-level expectation says why
@@ -1124,7 +738,7 @@ def updated_entry(result: FileResult, entry):
     if result.file_error:
         if isinstance(entry, str) and kind_of(entry) == "xfail":
             return entry
-        return f"xfail: compile: {result.file_error}"
+        return f"xfail: {result.file_error}"
     old = entry if isinstance(entry, dict) else {}
     new = {}
     for t in result.tests:
@@ -1153,7 +767,7 @@ _MANIFEST_HEADER = """\
 # Expected results of CARLA's own PythonAPI tests (PythonAPI/test) against
 # typesafe_carla, per mode and CARLA ref. See tests/upstream/README.md.
 #
-#   <mode: cpython | codon>:
+#   <mode: cpython | official>:
 #     <CARLA ref>:
 #       <file>.py: "xfail: <reason>" | "skip: <reason>" | "exclude: <reason>"  # the whole file
 #       <file>.py:
@@ -1164,11 +778,11 @@ _MANIFEST_HEADER = """\
 # skip itself. exclude: not run and not part of the target (the ported
 # originals, tests/upstream/ported).
 #
-# cpython: the unmodified tests under CPython, `import carla` = tools/pycarla.
-# codon: the tests converted and compiled with typesafe-codon.
+# cpython: the unmodified tests under CPython, `import carla` =
+# typesafe_carla.carla.
 # official: only `exclude:` entries, for ported tests the official module
 # cannot run (its own defects, with the evidence). Official runs leave them
-# out; cpython and codon runs still run them.
+# out; cpython runs still run them.
 # A test not listed is expected to pass. pytest (tests/test_upstream.py) and
 # CI fail on an unexpected failure AND on an unexpected pass, so this list only
 # shrinks. `python -m tools.upstream_tests --mode <mode> --suite <suite> --update`
@@ -1231,7 +845,7 @@ def record_results(mode: str, target: Target, results: list[FileResult]) -> None
 
 # Root cause of a failure, from its outcome and message: (category, cause).
 _CAUSES = [
-    (r"^harness: (.*)", "pycarla", lambda m: f"harness: {m[1]}"),
+    (r"^harness: (.*)", "harness", lambda m: f"harness: {m[1]}"),
     # Geo-projection round trips: typesafe_carla keeps doubles where LibCarla
     # rounds to float32, so large coordinates differ by up to ~0.5.
     (r"-?\d+\.\d{4,} != -?\d+\.\d{1,3} within [\d.]+ delta", "behaviour",
@@ -1259,10 +873,6 @@ _CAUSES = [
                "wait_for_tick, dispatch_sensor_callbacks), not on LibCarla's threads"),
     (r"unsupported operand type\(s\) for ([^:]+): '(\w+)' and '(\w+)'", "signature",
      lambda m: f"`carla.{m[2]} {m[1]} carla.{m[3]}` is not supported"),
-    (r"NotImplementedError: pycarla: (\S+) not wrapped: result type Ptr\[(\w+)\]", "signature",
-     lambda m: f"`carla.{m[1]}` returns a raw pointer (Ptr[{m[2]}]), not a buffer / Python object"),
-    (r"NotImplementedError: pycarla: (\S+) not wrapped: (.*)", "pycarla",
-     lambda m: f"pycarla cannot wrap `{m[1]}` ({m[2]})"),
     (r"ModuleNotFoundError: No module named '(\w+)'", "infrastructure",
      lambda m: f"test dependency `{m[1]}` not installed in the test interpreter"),
     (r"AttributeError: module 'carla(?:\.(\w+))?' has no attribute '(\w+)'", "missing",
@@ -1353,12 +963,8 @@ def root_cause(mode: str, outcome: str, detail: str) -> tuple[str, str]:
 
 def _root_cause(mode: str, outcome: str, detail: str) -> tuple[str, str]:
     """(category, cause) of a failed test. Categories: missing, signature,
-    behaviour (typesafe_carla); server (the test server's content); pycarla,
-    codon (the harness); infrastructure."""
-    if outcome == "compile":
-        cause = re.sub(r"^\S+:\d+: ", "", detail)
-        cause = re.sub(r" \[\S+:\d+\]$", "", cause)
-        return "codon", f"does not compile: {cause}"
+    behaviour (typesafe_carla); server (the test server's content); harness;
+    infrastructure."""
     if outcome in ("timeout", "crash"):
         return "behaviour", outcome + (f": {detail.split(':')[0]}" if outcome == "crash" else "")
     for pattern, cat, fmt in _CAUSES:
@@ -1377,57 +983,10 @@ _CATEGORY_TITLES = {
     "signature": "typesafe_carla has it, with an incompatible signature",
     "behaviour": "behaviour differs (assertions, errors, crashes)",
     "server": "the test server's content (maps, blueprints), not typesafe_carla",
-    "pycarla": "the pycarla wrapper cannot express this yet (harness)",
-    "codon": "Codon-direct mode: does not compile",
+    "harness": "the test harness",
     "upstream": "the upstream test itself (fails with the official module too)",
     "infrastructure": "infrastructure",
 }
-
-CODON_PYEXT_LIMITS = """\
-Found while building tools/pycarla with Codon 0.19 `--pyext`. They shape the
-wrapper; they are not typesafe_carla gaps. Each is worked around as noted:
-
-- Only the compiled module's own classes and functions are exported, every
-  one of them (private ones, lambdas and top-level code included). Imported
-  classes are not exported, so the wrapper defines one box class per library
-  class.
-- "Python extension types cannot be polymorphic": no class of a dynamic
-  inheritance hierarchy (Vector3D/Location, Actor/Vehicle/..., ...) can be
-  exported. Hence the opaque boxes, and the Python classes of
-  carla/__init__.py, which restore inheritance.
-- A function or method with a static parameter (`T: type`, `Literal[str]`,
-  the `self: S, S: type` pattern) crashes the compiler (segfault in
-  transformStaticFnWrapCallArgs) or does not compile. Such members are not
-  exported (listed as pycarla stubs).
-- An untyped parameter is exported as `pyobj`: its attributes can be read
-  but not assigned, and `isinstance`/`hasattr` see a pyobj. The wrapper
-  exports one overload per type the parameter accepts (`GENERIC_PARAMS`). It
-  drops the combinations the library rejects at compile time
-  (`python/typesafe_carla/pycarla/pruned.json`).
-- Top-level functions do not overload (a redefinition shadows), so each
-  overload gets its own name and the runtime tries them in order.
-- The exporter's default for a parameter typed `NoneType` fails to unpack
-  ("optional unpack failed"); `Optional[NoneType]` works.
-- A call through a virtual method's dispatch thunk rejects keyword arguments,
-  and with Actor's Python-API shortcuts an instance call can be ambiguous
-  ("cannot typecheck"), so the wrapper calls methods positionally through
-  their class.
-- The virtual-method tables are filled only from what is realized while the
-  module is type-checked; the exporter realizes its functions later, and a
-  virtual call made only from them crashes. The wrapper realizes every
-  library call in a function that never runs.
-- The exporter regenerates `__to_py__`/`__from_py__` of exported classes; a
-  call realized against its version returns NULL, and so does a virtual
-  `__to_py__` on a polymorphic library class. The wrapper converts results
-  itself (`_c_<Class>`, with an RTTI dispatch to the concrete class).
-- A property setter is not exported (attributes are read-only), so setters
-  are exported as functions.
-- `Static[Exception]` classes reach Python as plain BaseException; the
-  runtime re-raises them as RuntimeError, as CARLA's Python API does.
-- `--pyext` emits an object file, to be linked with `cc -shared ... -lcodonrt`.
-- The module is large: it takes about 15 minutes and 7 GB to compile.
-"""
-
 
 GAP_MODES = MODES + ("official",)
 
@@ -1443,8 +1002,6 @@ def _cause(m: str, rel: str, tid: str, o: str, detail: str, official: dict) -> t
     """
     key = f"{rel}::{tid}"
     off = official.get(rel, {}).get("tests", {}).get(tid) if m != "official" else None
-    if o == "compile":  # Codon-direct: the harness's limit, whatever official does
-        return root_cause(m, o, detail)
     if off and off[0] not in FAILURES:
         return root_cause(m, o, detail)  # official passes (or skips): typesafe's own
     if off and not _same_failure(o, detail, off[0], off[1]):
@@ -1465,7 +1022,7 @@ def _cause(m: str, rel: str, tid: str, o: str, detail: str, official: dict) -> t
     return root_cause(m, o, detail)
 
 
-# typesafe_carla's Codon exceptions, as the Python API names them.
+# typesafe_carla's exceptions, as the Python API names them.
 _PYTHON_EXCEPTION = {"CarlaError": "RuntimeError", "TimeoutError": "RuntimeError"}
 
 
@@ -1491,8 +1048,7 @@ Generated by `python -m tools.upstream_tests --gaps` from
 `tests/upstream/results/`; do not edit. See tests/upstream/README.md.
 
 Modes: **cpython**, the unmodified tests under CPython with `import carla` =
-typesafe_carla through tools/pycarla (primary); **codon**, the tests compiled
-with typesafe-codon; **official**, CARLA's own module on the same server, for
+typesafe_carla.carla; **official**, CARLA's own module on the same server, for
 comparison. A failure the official module shares is not a typesafe_carla gap.
 *not run*: no result recorded (e.g. needs a server). Suite `ported`: tests
 ported to maps shipped in ue5-dev (tests/upstream/ported, issue #80).
@@ -1599,8 +1155,8 @@ def _gaps_not_run(refs: list[str]) -> list[str]:
 def _gaps_every_test(refs: list[str], data: dict) -> list[str]:
     lines = []
     for r in refs:
-        lines += [f"## Every test: {r}", "", "| test | cpython | codon | official | root cause |",
-                  "|---|---|---|---|---|"]
+        lines += [f"## Every test: {r}", "", "| test | cpython | official | root cause |",
+                  "|---|---|---|---|"]
         official = data[("official", r)]["files"]
         files = sorted(set().union(*(data[(m, r)]["files"] for m in GAP_MODES)), key=file_order)
         for rel in files:
@@ -1626,7 +1182,7 @@ def write_gaps(primary: str = "ue5-dev") -> Path:
     _drop_excluded(data)
     lines = [*_GAPS_INTRO.splitlines(), *_gaps_summary(refs, data), *_gaps_root_causes(refs, data),
              *_gaps_not_run(refs),
-             "", "## Codon `--pyext` limitations (harness, not typesafe_carla gaps)", "", CODON_PYEXT_LIMITS,
+             "",
              *_GAPS_INFRASTRUCTURE.splitlines(), "", *_gaps_every_test(refs, data)]
     GAPS.write_text("\n".join(lines) + "\n")
     return GAPS
@@ -1662,8 +1218,7 @@ def run_mode(mode: str, target: Target, tests: Path, files: list[str], args) -> 
     # cpython ones decide what is excluded.
     manifest = run_manifest(mode)
     known = known_suites(manifest, target.ref) if mode != "official" else set()
-    work = cache_root() / target.sha / "build"
-    pydir = pycarla_dir() if mode == "cpython" else None
+    official = mode == "official"
 
     def one(rel: str):
         entry = file_expectations(manifest, target.ref, rel)
@@ -1671,23 +1226,17 @@ def run_mode(mode: str, target: Target, tests: Path, files: list[str], args) -> 
         if not_run(entry):
             return rel, None, entry, ids
         server = suite_of(rel) in SERVER_SUITES
-        if mode in ("cpython", "official"):
-            # Official mode leaves out what the typesafe modes leave out
-            # (skip: a hang or an interactive script, exclude:).
-            skip = skipped_ids(entry, NOT_RUN)
-            return rel, run_file_cpython(tests, rel, pydir, skip, server), entry, ids
-        return rel, run_file(tests, rel, work, skipped_ids(entry), server,
-                             compile_only=args.compile_only), entry, ids
+        # Official mode leaves out what cpython mode leaves out (skip: a hang
+        # or an interactive script, exclude:).
+        skip = skipped_ids(entry, NOT_RUN)
+        return rel, run_file_cpython(tests, rel, official, skip, server), entry, ids
 
-    if any(suite_of(f) in SERVER_SUITES for f in files) and not args.compile_only:
+    if any(suite_of(f) in SERVER_SUITES for f in files):
         # Fail fast on an unreachable server (and start from a clean one).
-        if mode == "codon":
-            _server_cleanup(tests, None, _codon_cleanup(work))
-        else:
-            _server_cleanup(tests, _cpython_env(pydir, True))
+        _server_cleanup(tests, _cpython_env(official, True))
     rows, results = [], []
     # Server tests share one server: one file at a time.
-    jobs = 1 if any(suite_of(f) in SERVER_SUITES for f in files) and not args.compile_only else args.jobs
+    jobs = 1 if any(suite_of(f) in SERVER_SUITES for f in files) else args.jobs
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         for rel, result, entry, ids in pool.map(one, files):
             # Official mode has no expectations of its own, but files the
@@ -1697,7 +1246,7 @@ def run_mode(mode: str, target: Target, tests: Path, files: list[str], args) -> 
             print(f"[{mode}] {rel}: {c.counts()}", flush=True)
             if result and (args.verbose or c.problems):
                 if result.file_error:
-                    print(f"  (file does not compile) {result.file_error}")
+                    print(f"  (file error) {result.file_error}")
                 for t in result.tests:
                     print(f"  {t.id}: {t.outcome}{': ' + t.detail if t.detail else ''}")
                     if t.trace and args.verbose:
@@ -1718,9 +1267,8 @@ def run_mode(mode: str, target: Target, tests: Path, files: list[str], args) -> 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.upstream_tests", description=__doc__.split("\n\n")[0])
-    parser.add_argument("--mode", choices=MODES + ("all", "official"), default="cpython",
-                        help="cpython: unmodified tests, carla = tools/pycarla (default); "
-                             "codon: converted and compiled with typesafe-codon; all: both; "
+    parser.add_argument("--mode", choices=MODES + ("official",), default="cpython",
+                        help="cpython: unmodified tests, carla = typesafe_carla.carla (default); "
                              "official: CARLA's own module (TSC_UPSTREAM_PYTHON's), for comparison")
     parser.add_argument("--suite", action="append", choices=SUITES,
                         help="suite(s) to run (default: unit, plus smoke, API and top when TSC_CARLA_PORT is set)")
@@ -1730,18 +1278,15 @@ def main(argv: list[str] | None = None) -> int:
                         help="rewrite this ref's expectations and recorded results from the run, "
                              "and regenerate GAPS.md")
     parser.add_argument("--gaps", action="store_true", help="only regenerate GAPS.md from the recorded results")
-    parser.add_argument("--compile-only", action="store_true",
-                        help="codon mode: only compile (smoke/API/top then need no server)")
     parser.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument("-v", "--verbose", action="store_true", help="print every test's outcome")
     args = parser.parse_args(argv)
     if args.gaps:
         print(write_gaps())
         return 0
-    modes = list(MODES) if args.mode == "all" else [args.mode]
+    modes = [args.mode]
     suites = args.suite or (["unit"] + (list(SERVER_SUITES) if os.environ.get("TSC_CARLA_PORT") else []))
-    if (any(s in SERVER_SUITES for s in suites) and not os.environ.get("TSC_CARLA_PORT")
-            and not (args.compile_only and modes == ["codon"])):
+    if any(s in SERVER_SUITES for s in suites) and not os.environ.get("TSC_CARLA_PORT"):
         parser.error("smoke, API, top and ported need a CARLA server: set TSC_CARLA_PORT (and TSC_CARLA_HOST)")
     if "official" in modes and not os.environ.get("TSC_UPSTREAM_PYTHON"):
         parser.error("official mode needs TSC_UPSTREAM_PYTHON: an interpreter with CARLA's carla module")
@@ -1762,7 +1307,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.summary:
             with open(args.summary, "a") as f:
                 f.write(text)
-        failed |= not args.update and not args.compile_only and any(
+        failed |= not args.update and any(
             c.problems for rel, c in rows if suite_of(rel) in known)
     if args.update:
         print(write_gaps())

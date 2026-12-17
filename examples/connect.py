@@ -1,5 +1,5 @@
 # Milestone 0 success criterion: connect, find a vehicle, drive it.
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 client.set_timeout(10.0)

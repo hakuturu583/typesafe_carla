@@ -5,3 +5,5 @@ __pycache__/
 *.egg-info/
 /dist/
 /python/typesafe_carla/carla/_prebuilt/
+/build-pyodide-work/
+/dist-pyodide/

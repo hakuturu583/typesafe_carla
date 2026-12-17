@@ -5,9 +5,8 @@
 
 Checks that the native library loads, exports the expected ABI, was built
 with the expected backend (and CARLA ref and commit), links no libpython, and
-that the Codon sources and the CPython binding generator (typesafe_carla.pycarla:
-its runtime and pruned.json, which `import typesafe_carla.carla as carla` builds
-from) are present. For the libcarla backend it also checks
+that the Python package `typesafe_carla.carla` (with its py.typed marker) and
+the C header are present. For the libcarla backend it also checks
 that the license notices of the statically linked code ship next to the
 library (LICENSE.CARLA, THIRD_PARTY_NOTICES). Used by the release workflow
 before publishing.
@@ -21,19 +20,8 @@ carries, the default first.
 from __future__ import annotations
 
 import argparse
-import platform
-import re
 import subprocess
 import sys
-
-# Registers of optional vector extensions, as `objdump -d` prints them: code
-# that uses them was compiled for the build machine's CPU (not portable,
-# --disable-native) and dies (SIGILL) on a CPU without them.
-NON_BASELINE = {
-    "x86_64": ("AVX", re.compile(r"%[yz]mm\d")),
-    "aarch64": ("SVE", re.compile(r"\b[zp]\d+\.[bhsdq]\b|\bp\d+/[zm]\b")),
-}
-
 
 def refs_match(bundled: list[str], expected: list[str]) -> bool:
     """Whether a wheel carries the expected CARLA refs. The default ref comes first
@@ -53,9 +41,6 @@ def main() -> int:
     parser.add_argument("--carla-refs", default=None,
                         help="the CARLA refs the wheel must carry a native library for, "
                              "comma-separated, the default first")
-    parser.add_argument("--pycarla", action="store_true",
-                        help="the wheel must carry a prebuilt typesafe_carla.carla that matches "
-                             "its sources and toolchain (tools/add_pycarla_to_wheel.py)")
     args = parser.parse_args()
 
     from typesafe_carla import paths
@@ -86,7 +71,7 @@ def main() -> int:
     if info.get("carla_git_commit") != commit or info.get("carla_git_ref") != ref:
         errors.append(f"BUILD_INFO.json disagrees with the library: {info}")
     try:
-        paths.codon_modules_dir()
+        paths.include_dir()
     except paths.PathError as e:
         errors.append(str(e))
     from pathlib import Path
@@ -94,32 +79,9 @@ def main() -> int:
     import typesafe_carla
 
     package = Path(typesafe_carla.__file__).parent
-    for data in ("pycarla/__init__.py", "pycarla/_runtime.py", "pycarla/pruned.json",
-                 "carla/__init__.py", "carla_build.py"):
+    for data in ("py.typed", "carla/__init__.py", "carla/py.typed", "carla/_ffi_c.py"):
         if not (package / data).is_file():
             errors.append(f"{data} is missing from the package")
-    if args.pycarla:
-        from typesafe_carla import carla_build
-
-        if not carla_build.prebuilt_is_current():
-            errors.append(f"no prebuilt typesafe_carla.carla matching this installation in "
-                          f"{carla_build.PREBUILT_DIR}")
-        else:
-            so = carla_build.PREBUILT_DIR / "_carla.so"
-            needed = subprocess.run(["readelf", "-d", str(so)], capture_output=True, text=True).stdout
-            if "libpython" in needed:
-                errors.append(f"{so} links libpython")
-            # Built for any CPU of this architecture (NON_BASELINE).
-            asm = subprocess.run(["objdump", "-d", str(so)], capture_output=True, text=True)
-            extension, registers = NON_BASELINE.get(platform.machine(), (None, None))
-            if asm.returncode != 0:
-                errors.append(f"objdump -d {so} failed: {asm.stderr.strip()}")
-            elif registers is None:
-                errors.append(f"no portability check for {platform.machine()}")
-            elif registers.search(asm.stdout):
-                errors.append(f"{so} uses {extension} instructions: not built portable "
-                              "(--disable-native)")
-            print(f"pycarla  {carla_build.PREBUILT_DIR}")
     if backend == "libcarla":
         # Expects an installed wheel: a source-tree build dir (paths prefers
         # build/ in a checkout) holds THIRD_PARTY_NOTICES but not LICENSE.CARLA.

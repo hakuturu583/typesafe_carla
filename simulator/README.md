@@ -162,8 +162,8 @@ python -m mini_carla --port 2000 --sync --fixed-delta 0.05
 
 ```sh
 cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue58-dev && cmake --build build-carla -j
-export TYPESAFE_CARLA_LIB=$PWD/build-carla/libtypesafe_carla_ffi.so TYPESAFE_CARLA_CHECK_REF=ue58-dev
-uv run typesafe-codon run examples/traffic.py
+export TYPESAFE_CARLA_LIB=$PWD/build-carla/libtypesafe_carla_ffi.so
+uv run python examples/traffic.py
 ```
 
 (With an installed wheel, `TYPESAFE_CARLA_CARLA_REF=ue58-dev` selects the

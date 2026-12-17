@@ -1,6 +1,6 @@
 # Attach a camera and a LiDAR to a vehicle and read them with polling
 # (no callbacks run on LibCarla threads), in synchronous mode.
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 client.set_timeout(20.0)

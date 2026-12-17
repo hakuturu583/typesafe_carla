@@ -43,7 +43,7 @@ blocks:
              replay_sensors: bool}
       out: string
     stop_replayer: {call: StopReplayer, args: {keep_actors: bool}}
-    # The ue5-dev overloads (issue #36): the Codon API calls the functions
+    # The ue5-dev overloads (issue #36): the Python API calls the functions
     # above while every new argument is at its default, so those defaults
     # also work against LibCarla 0.10.0.
     start_recorder_ex:

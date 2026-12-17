@@ -1,38 +1,27 @@
 # Releasing to PyPI
 
-typesafe_carla publishes three distributions:
+typesafe_carla publishes two distributions:
 
 | Distribution | Contents | Version | Built by |
 |---|---|---|---|
-| `typesafe-carla` | Codon sources, `libtypesafe_carla_ffi.so` (LibCarla linked in statically) for each CARLA ref of `tools/release_carla_refs.txt`, the `typesafe-codon` launcher, the prebuilt `typesafe_carla.carla` CPython package (`typesafe_carla/carla/_prebuilt`) | `python/typesafe_carla/__init__.py` | scikit-build-core (+ cibuildwheel, manylinux_2_28), once per CARLA ref; `tools/merge_native_wheels.py` (release job `wheel-merge`); then `tools/add_pycarla_to_wheel.py` (release job `wheel-pycarla`) |
-| `typesafe-carla-toolchain` | The pinned Codon compiler | `toolchain/pyproject.toml` (= Codon version, `.postN` for repackaging) | hatchling + `toolchain/hatch_build.py` |
+| `typesafe-carla` | The typed `typesafe_carla.carla` package and `libtypesafe_carla_ffi.so` (LibCarla linked in statically) for each CARLA ref of `tools/release_carla_refs.txt` | `python/typesafe_carla/__init__.py` | scikit-build-core (+ cibuildwheel, manylinux_2_28), once per CARLA ref; `tools/merge_native_wheels.py` (release job `wheel-merge`) |
 | `mini-carla` | The CARLA-compatible simulator (`simulator/`): the `mini-carla` Rust executable and the `mini_carla` Python launcher | `typesafe-carla`'s (`simulator/Cargo.toml`) | maturin (release job `mini-carla`, manylinux_2_28), published by `publish-mini-carla` after `typesafe-carla` |
 
 `mini-carla` has the same version as `typesafe-carla`: `tools/bump_version.py`
 sets `simulator/Cargo.toml` (which the wheel's version comes from), its
-`Cargo.lock` entry and the launcher's `__version__` together with the two
-files above, the release job commits them with the bump, the tag check covers
+`Cargo.lock` entry and the launcher's `__version__` together with the
+package's `__version__`, the release job commits them with the bump, the tag check covers
 `simulator/Cargo.toml`, and the `mini-carla` job checks the built wheel's
 version, runs the executable and starts a simulator from the launcher.
 
-All are built for Linux x86_64 and aarch64, each natively on its own runner
-(`ubuntu-24.04` / `ubuntu-24.04-arm`; the `wheel`, `wheel-pycarla` and
-`toolchain` jobs are a matrix over the two, their artifacts suffixed
-`-x86_64` / `-aarch64`). `typesafe-carla` is tagged
-`py3-none-manylinux_*`, so one wheel serves every Python 3 version. Its one
-CPython extension, the prebuilt `typesafe_carla/carla/_prebuilt/_carla.so`,
-does not change that: Codon compiles it without Python headers, the same
-bytes for every Python version, and it finds the native library and the Codon
-runtime at run time. The `wheel-pycarla` job compiles it (15-50 min, ~14 GB,
-more on aarch64) in the manylinux image from the built wheel and the toolchain
-wheel, adds it, and imports the result under another Python with building
-disabled; the publish jobs upload those wheels (`dist-wheel-pycarla-*`). A prebuilt package
-is used only with the toolchain release it was compiled with
-(`carla_build.prebuilt_stamp()`, recorded beside it in `_prebuilt/toolchain`)
-and unmodified installed sources; otherwise the first import says which of the
-two differs (`carla_build.explain_prebuilt_mismatch()`, against the wheel's
-RECORD) and builds one into the cache shared by every installation with the
-same sources and Codon.
+Both are built for Linux x86_64 and aarch64, each natively on its own runner
+(`ubuntu-24.04` / `ubuntu-24.04-arm`; the `wheel` job is a matrix over the
+two, its artifacts suffixed `-x86_64` / `-aarch64`). `typesafe-carla` is
+tagged `py3-none-manylinux_*`, so one wheel serves every Python 3 version: it
+has no CPython extension; the package loads the native library with `ctypes`.
+Earlier releases also published `typesafe-carla-toolchain` (the pinned Codon
+compiler) and carried a prebuilt CPython extension built with Codon; both
+went with Codon (see [migration.md](migration.md)).
 
 ## CARLA refs in a release
 
@@ -49,18 +38,19 @@ typesafe_carla/_native/refs/<ref>/BUILD_INFO.json, ...        (its own notices)
 ```
 
 `TYPESAFE_CARLA_CARLA_REF=<ref>` selects one at run time
-(`typesafe_carla.paths.native_library()`); `typesafe-codon info` lists them.
-Only the native library differs between refs: the C ABI, the Codon sources and
-the prebuilt `typesafe_carla.carla` (which loads the native library at run
-time) are shared, so a second ref adds about 4 MB, not another pycarla build.
+(`typesafe_carla.paths.native_library()`); `typesafe_carla.paths.carla_refs()`
+lists them. Only the native library differs between refs: the C ABI and the
+Python package are shared, so a second ref adds about 4 MB.
 A client must match its server's branch, because their RPC messages differ
 (`EpisodeSettings` gained a field in `ue58-dev`).
 
 API differences between the refs are absorbed as for 0.10.0: the C ABI and
-the Codon API are their union; a LibCarla method one ref lacks is generated
+the Python API are their union; a LibCarla method one ref lacks is generated
 with `optional: {..., missing_in: [<refs>]}` (`TSC_CALL_OPTIONAL`, a
-`CarlaError` at run time there), and `tools.bindgen validate` accepts it
-missing only on a build of a listed ref.
+`CarlaError` at run time there), its Python method first calls
+`carla_api_missing_in(...)` (a `NotImplementedError` with that ref's
+library), and `tools.bindgen validate` accepts it missing only on a build of
+a listed ref.
 
 To add or drop a ref, edit the file (and CI's `libcarla` matrix in
 `ci.yml`); the next release builds it. The first ref stays the default for
@@ -73,7 +63,7 @@ A release tag is `<version>-<YYYYMMDD>`, which builds every listed ref, or
 
 | Part | Meaning | Example |
 |---|---|---|
-| `<version>` | the package version, `__version__` in `python/typesafe_carla/__init__.py` (and `codon/typesafe_carla/__init__.codon`) | `0.1.0` |
+| `<version>` | the package version, `__version__` in `python/typesafe_carla/__init__.py` | `0.1.0` |
 | `<CARLA ref>` | the carla-simulator/carla branch, tag or commit SHA LibCarla is built from; may contain `-`, `.` and `/`; UE4 refs (`0.9.x`, `ue4-dev`) are rejected | `ue5-dev`, `0.10.0` |
 | `<YYYYMMDD>` | the date (UTC, committer date) of the CARLA ref's **last commit** to build (with several refs: of the newest of their last commits) | `20260915` |
 
@@ -130,19 +120,17 @@ building anything:
   with `publish=true`), except on a re-run (`run_attempt > 1`), which may be
   finishing a partial upload;
 - `typesafe-carla` is uploaded without `skip-existing` (except on a re-run),
-  so an existing file is an error rather than a silent no-op. Only the
-  toolchain upload skips existing files, because its version follows Codon,
-  not the release.
+  so an existing file is an error rather than a silent no-op.
 
 What a wheel was built from is
 recorded in it: `typesafe_carla/_native/BUILD_INFO.json` and
-`typesafe-codon info` show the CARLA ref and commit (of each ref's
+`typesafe_carla.paths.native_info()` show the CARLA ref and commit (of each ref's
 library, `_native/refs/<ref>/BUILD_INFO.json`); the annotated tag and the
 GitHub release name every ref and SHA.
 
 ## One-time setup
 
-1. Create the `typesafe-carla`, `typesafe-carla-toolchain` and `mini-carla`
+1. Create the `typesafe-carla` and `mini-carla`
    projects on PyPI and TestPyPI (a first manual upload, or a "pending
    publisher").
 2. For each project on both indexes, add a **Trusted Publisher**:
@@ -153,7 +141,6 @@ GitHub release name every ref and SHA.
      | | PyPI | TestPyPI |
      |---|---|---|
      | `typesafe-carla` | `pypi` | `testpypi` |
-     | `typesafe-carla-toolchain` | `pypi-toolchain` | `testpypi-toolchain` |
      | `mini-carla` | `pypi-mini-carla` | `testpypi-mini-carla` |
 
    The projects need different environments, and every publisher must
@@ -164,18 +151,12 @@ GitHub release name every ref and SHA.
    upload one package and fail the other ("400 Non-user identities cannot
    create new projects"). Separate environments make the lookup unambiguous.
 
-   **Migrating from a single environment:** on each index, delete any
-   `typesafe-carla-toolchain` publisher (pending or active) registered with
-   environment `pypi` / `testpypi` or with no environment, then add it with
-   `pypi-toolchain` / `testpypi-toolchain`. PyPI looks up pending publishers
-   first, so a stale one would match `publish`'s token exchange and fail it.
-   A `typesafe-carla` publisher with `pypi` / `testpypi` is already correct.
 3. In the GitHub repository settings, create the environments `pypi`,
-   `pypi-toolchain`, `pypi-mini-carla`, `testpypi`, `testpypi-toolchain` and
+   `pypi-mini-carla`, `testpypi` and
    `testpypi-mini-carla` **before the first release**: GitHub creates a missing environment on first use, without any
-   protection. Protecting `pypi` and `pypi-toolchain` with required reviewers
-   is recommended; a release then needs two approvals in sequence (the
-   toolchain job, then `typesafe-carla`). If they have
+   protection. Protecting `pypi` and `pypi-mini-carla` with required reviewers
+   is recommended; a release then needs two approvals in sequence
+   (`typesafe-carla`, then `mini-carla`). If they have
    deployment branch/tag rules, they must allow both `main` (the auto-release
    run is a push to `main`) and, for hand-cut tags, the release tags
    (`[0-9]*.[0-9]*.[0-9]*-*`).
@@ -221,10 +202,10 @@ stamp, so changing the patches fetches and patches the sources again. A
 
 `ue5-dev` moves, so every build records what it actually used:
 
-- `typesafe-codon info`, or `carla.libcarla_git_ref()` /
-  `carla.libcarla_git_commit()` in Codon;
+- `carla.libcarla_git_ref()` / `carla.libcarla_git_commit()`, and
+  `typesafe_carla.paths.native_info()`;
 - `typesafe_carla/_native/BUILD_INFO.json` inside the wheel, which also
-  records the LibCarla patch id (`carla_patches`; `typesafe-codon info` shows it).
+  records the LibCarla patch id (`carla_patches`; `native_info()` shows it).
 
 Releases build each ref from the commit SHA resolved from the release tag (a
 dry run, from the current commits of its `carla_refs`) and pass the ref
@@ -354,7 +335,7 @@ configure time, which:
    and unpacks it into `<cache>/libcarla-prebuilt/<name>`, where later
    configures find it without downloading (every file is checked again; a
    changed prefix is downloaded again). `<cache>` is typesafe_carla's cache
-   root, as for the launcher: `$TYPESAFE_CARLA_CACHE_DIR`, else
+   root (`typesafe_carla.paths`): `$TYPESAFE_CARLA_CACHE_DIR`, else
    `${XDG_CACHE_HOME:-~/.cache}/typesafe-carla`.
 
 If any of this does not apply (no `gh`, not logged in — artifacts need a token
@@ -424,24 +405,24 @@ ubuntu-22.04 leg's prefix even if a newer libstdc++ runtime is installed;
 schedule ──► drift ──┐
 push to main ────────┴► release ──┐  (bump, tag, push, draft GitHub release; only with a release:* label, or a drift)
 push a tag ────────────────┤
-workflow_dispatch ─────────┴─► resolve ──► verify ──┬─► sdist ─────────────────────────────────┐
-                                                    ├─► wheel ──► wheel-merge ──► wheel-pycarla ─┼─► publish-toolchain ──► publish ──┬─► github-release
-                                                    └─► toolchain ───────────────────────────────┘                                     └─► verify-published
+workflow_dispatch ─────────┴─► resolve ──► verify ──┬─► sdist ─────────────────┐
+                                                    ├─► wheel ──► wheel-merge ─┼─► publish ──┬─► publish-mini-carla
+                                                    └─► mini-carla ────────────┘             ├─► github-release
+                                                                                             └─► verify-published
 ```
 
 `wheel` runs once per architecture (x86_64, aarch64) and CARLA ref;
 `wheel-merge` makes one wheel per architecture of them, with every ref's
 native library (`tools/merge_native_wheels.py`), and checks each ref as
-installed. `wheel-pycarla` and `toolchain` run once per architecture. `verify-published` installs the uploaded
-version from the index it went to, and nothing else, on each architecture,
-and checks it as a user gets it, for every CARLA ref it carries
-(`TYPESAFE_CARLA_CARLA_REF`): `check_wheel.py --pycarla`,
-`import typesafe_carla.carla` with building disabled, and a
-`typesafe-codon build -release`.
+installed. `verify-published` installs the uploaded
+version from the index it went to (its dependencies from PyPI) on each
+architecture, and checks it as a user gets it, for every CARLA ref it carries
+(`TYPESAFE_CARLA_CARLA_REF`): `check_wheel.py` and
+`import typesafe_carla.carla`.
 
-`publish-toolchain` (environment `<index>-toolchain`) uploads
-`typesafe-carla-toolchain`; `publish` (environment `<index>`) then uploads
-`typesafe-carla`. They are separate jobs so each project has its own trusted
+`publish` (environment `<index>`) uploads `typesafe-carla`;
+`publish-mini-carla` (environment `<index>-mini-carla`) then uploads
+`mini-carla`. They are separate jobs so each project has its own trusted
 publisher (see One-time setup).
 
 It is one workflow because a tag pushed with `GITHUB_TOKEN` starts no new
@@ -457,8 +438,8 @@ release nothing. Give the PR one of the first three and merge it. On the push
 to `main`, the `release` job:
 
 1. reads the merged PR's labels (`release:none` or none: nothing happens; more than one level: error);
-2. bumps `__version__` in `python/typesafe_carla/__init__.py` **and**
-   `codon/typesafe_carla/__init__.codon` with `tools/bump_version.py <level>`;
+2. bumps `__version__` in `python/typesafe_carla/__init__.py` (and
+   mini-carla's version) with `tools/bump_version.py <level>`;
 3. resolves the latest commit of every ref of `tools/release_carla_refs.txt`
    and forms the tag `<new version>-<date of the newest of those commits>`,
    failing if the version is already tagged or on PyPI;
@@ -469,7 +450,7 @@ to `main`, the `release` job:
 
 The rest of the run builds and publishes that tag, from the CARLA SHAs the
 `release` job resolved; `github-release` publishes the draft once the
-packages are on PyPI. Release cuts never run concurrently. Bump `TSC_ABI_VERSION_*` in `ffi.h` and `_ffi.codon`
+packages are on PyPI. Release cuts never run concurrently. Bump `TSC_ABI_VERSION_*` in `ffi.h` and `_ffi.py`
 in the PR itself if the C ABI changed.
 
 ### Scheduled: a CARLA ref drifted
@@ -538,14 +519,15 @@ TestPyPI (then `verify-published` installs it from there). With
 `verify-published` against TestPyPI, for the version on the dispatched
 commit. `tests/distribution/clean_env.sh <dir with the downloaded wheels>
 <port>` then checks the design's success criteria (section 44) in a clean
-container against a running CARLA server: `uv sync`,
-`typesafe-codon build -release main.py`, `./main`, a compile-time rejection,
-and no Codon, CARLA Python package or `CODON_PATH` set up by hand.
+container against a running CARLA server: `uv sync`, `ty check` accepting
+`main.py` and rejecting a wrongly typed call, `python main.py`, and no
+compiler or CARLA Python package set up by hand.
 
 ### What every release run checks
 
-- `verify`: the tag's version equals both `__version__`s, and the mock suite
-  (C++ build, `ctest`, `pytest`) passes on the tagged commit;
+- `verify`: the tag's version equals `__version__` and mini-carla's, and the
+  mock suite (C++ build, `ctest`, ruff, ty, `pytest`) passes on the tagged
+  commit;
 - builds the sdist;
 - builds a wheel per CARLA ref in manylinux_2_28 with
   `TSC_BACKEND=libcarla`, then runs `tools/check_wheel.py`; merges them and
@@ -555,12 +537,9 @@ and no Codon, CARLA Python package or `CODON_PATH` set up by hand.
   is linked, the library exports anything besides `tsc_*`, or
   `_native/LICENSE.CARLA` or `_native/THIRD_PARTY_NOTICES` is missing or
   empty;
-- builds the toolchain wheel and checks that the bundled Codon runs;
-- `publish-toolchain` runs `twine check --strict` on every artifact (sdist,
-  wheel, toolchain), so nothing is uploaded unless all of them pass, then
-  publishes the toolchain (an already-published toolchain version is
-  skipped); `publish` then publishes `typesafe-carla` (an existing file
-  fails);
+- `publish` runs `twine check --strict` on the sdist and every wheel, so
+  nothing is uploaded unless all of them pass, then publishes
+  `typesafe-carla` (an existing file fails);
 - `github-release` publishes (or, for a hand-cut tag, creates) the GitHub
   release.
 
@@ -569,15 +548,13 @@ and no Codon, CARLA Python package or `CODON_PATH` set up by hand.
 The tag (and for the auto path, the version bump on `main` and a draft GitHub
 release) already exist, but PyPI may have nothing or only part of the files.
 
-- **Failure before `publish-toolchain`** (verify, build or wheel checks): nothing was
+- **Failure before `publish`** (verify, build or wheel checks): nothing was
   uploaded. If it was transient (a runner, network or GitHub outage), use
   **Re-run failed jobs**. If the commit or the CARLA ref is broken, abandon
   the version: delete the draft GitHub release and the tag
   (`git push origin :refs/tags/<tag>`), fix it on `main`, and release again.
   The auto path bumps to the next version, and the bump commit stays on
   `main`; that is harmless.
-- **Failure in `publish-toolchain`**: `typesafe-carla` was not uploaded.
-  **Re-run failed jobs**; the toolchain upload always skips existing files.
 - **Failure during `publish`** (some files uploaded): **Re-run failed jobs**.
   On a re-run (`run_attempt > 1`), `resolve` lets an already-published version
   through and `typesafe-carla` is uploaded with `skip-existing`, so the
@@ -592,16 +569,6 @@ release) already exist, but PyPI may have nothing or only part of the files.
   publishes it, provided its date is before today (UTC). Otherwise, wait a
   day. The re-pushed tag resolves to the last commit of that day, which may
   be later than the SHA first recorded.
-
-## Updating Codon
-
-1. Update `CODON_VERSION`, the archive SHA-256 and `LICENSE_SHA256` in
-   `toolchain/hatch_build.py`, `version` in `toolchain/pyproject.toml`,
-   `CODON_VERSION` in `toolchain/src/typesafe_carla_toolchain/__init__.py`,
-   and `SUPPORTED_CODON_SERIES` in `python/typesafe_carla/toolchain.py`.
-2. Adjust the `typesafe-carla-toolchain` requirement in `pyproject.toml`.
-3. Run the compile-pass/fail suites: their expected error messages are Codon's
-   wording and may change between releases.
 
 ## Building from source with a different CARLA ref
 

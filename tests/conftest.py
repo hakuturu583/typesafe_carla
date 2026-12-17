@@ -1,64 +1,75 @@
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from typesafe_carla import paths, toolchain
+from typesafe_carla import paths
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# CARLA's own tests (tests/upstream/ported) run through tests/test_upstream.py
-# under the harness, not as pytest modules.
-collect_ignore_glob = ["upstream/*"]
-ANSI = re.compile(r"\x1b\[[0-9;]*m")
+# Programs, not pytest modules: run by test_runtime.py (unit, runtime_fail),
+# test_typecheck.py (typecheck), test_integration.py (integration) and
+# test_upstream.py (CARLA's own tests, upstream/ported); the others are tools.
+collect_ignore_glob = ["upstream/*", "unit/*", "integration/*", "typecheck/*", "runtime_fail/*",
+                       "compatibility/*", "distribution/*", "parity/*"]
 
 
-def _codon_available() -> str | None:
+def _native_library() -> tuple[Path | None, str]:
     try:
-        toolchain.find_codon()
-        paths.native_library()
-    except (toolchain.ToolchainError, paths.PathError) as e:
-        return str(e)
-    return None
+        return paths.native_library(), ""
+    except paths.PathError as e:
+        return None, str(e)
 
 
-_SKIP_REASON = _codon_available()
+_LIBRARY, _SKIP_REASON = _native_library()
+
+Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
 @pytest.fixture(scope="session")
-def launcher():
-    """Runs `typesafe-codon <args>` and returns the CompletedProcess.
+def run_python() -> Run:
+    """Runs a Python program (a path, or `-c` and its text) with the checkout's
+    package and native library, and returns the CompletedProcess.
 
-    ANSI colour codes are stripped from stdout and stderr.
+    tests/unit is on the import path (`_support`). The callback thread is off
+    unless `env` sets TYPESAFE_CARLA_CALLBACK_THREAD: the unit programs drive
+    the dispatch points themselves.
     """
-    if _SKIP_REASON:
+    if _LIBRARY is None:
         pytest.skip(_SKIP_REASON)
 
-    def run(*args: str, timeout: float = 300, env: dict[str, str] | None = None):
-        result = subprocess.run(
-            [sys.executable, "-m", "typesafe_carla.cli", *args],
-            capture_output=True, text=True, timeout=timeout, cwd=ROOT,
-            env={**os.environ, **(env or {})})
-        result.stdout = ANSI.sub("", result.stdout)
-        result.stderr = ANSI.sub("", result.stderr)
-        return result
+    def run(*args: str, timeout: float = 300, env: dict[str, str | None] | None = None,
+            cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+        merged = {
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join([str(ROOT / "python"), str(ROOT / "tests" / "unit")]),
+            "TYPESAFE_CARLA_LIB": str(_LIBRARY),
+            "TYPESAFE_CARLA_CALLBACK_THREAD": "0",
+        }
+        for key, value in (env or {}).items():
+            if value is None:
+                merged.pop(key, None)
+            else:
+                merged[key] = value
+        return subprocess.run([sys.executable, *args], capture_output=True, text=True,
+                              timeout=timeout, cwd=cwd or ROOT, env=merged)
 
     return run
 
 
 @pytest.fixture(scope="session")
 def backend() -> str:
-    if _SKIP_REASON:
+    if _LIBRARY is None:
         pytest.skip(_SKIP_REASON)
-    return paths.native_info()["backend"]
+    return paths.native_info(_LIBRARY)["backend"]
 
 
-def pytest_terminal_summary(terminalreporter):
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
     """Per-file pass / xfail / skip counts of CARLA's own tests (test_upstream.py)."""
     lines = [value for reports in terminalreporter.stats.values() for r in reports
              for key, value in getattr(r, "user_properties", ()) if key == "upstream_counts"]

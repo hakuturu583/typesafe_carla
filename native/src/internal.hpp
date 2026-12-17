@@ -1,5 +1,5 @@
 // Internal definitions shared by the C ABI implementation files.
-// Nothing in here is visible to the Codon layer.
+// Nothing in here is visible to the Python layer.
 #pragma once
 
 #include "typesafe_carla/ffi.h"
@@ -364,7 +364,7 @@ struct tsc_light_manager : tsc_handle {
 
 
 // A World::OnTick registration (issue #21): LibCarla's thread only queues the
-// snapshots; the Codon side delivers them on the program's thread. Releasing
+// snapshots; the Python side delivers them on a thread of its own. Releasing
 // the handle removes the registration.
 struct tsc_tick_listener : tsc_handle {
   carla::client::World world;
@@ -785,15 +785,27 @@ inline tsc_ackermann_controller_settings_t from_carla(
 }
 
 
-// Longest accepted timeout (~31 years): keeps the millisecond count far inside
-// size_t and LibCarla's signed boost::posix_time milliseconds.
+// Longest accepted timeout (~31 years): keeps the millisecond count inside
+// LibCarla's signed boost::posix_time milliseconds.
 inline constexpr double kMaxTimeoutSeconds = 1e9;
+
+// LibCarla's time_duration counts milliseconds in a size_t, which is 32 bits
+// on wasm32 (Pyodide): there the longest duration is 2^32 - 1 ms (~49.7
+// days), and 1e12 ms would not fit (converting it is undefined behaviour,
+// in practice a wrapped, much shorter timeout). Longer timeouts saturate.
+inline constexpr double kMaxDurationMilliseconds =
+    static_cast<double>(std::numeric_limits<size_t>::max());
+
+inline size_t timeout_milliseconds(double seconds) {
+  const double ms = seconds * 1000.0 + 0.5;
+  return ms >= kMaxDurationMilliseconds ? std::numeric_limits<size_t>::max() : static_cast<size_t>(ms);
+}
 
 inline carla::time_duration seconds_to_duration(double seconds) {
   if (!std::isfinite(seconds) || seconds < 0.0 || seconds > kMaxTimeoutSeconds) {
     fail(TSC_INVALID_ARGUMENT, "timeout must be a finite number of seconds in [0, 1e9]");
   }
-  return carla::time_duration::milliseconds(static_cast<size_t>(seconds * 1000.0 + 0.5));
+  return carla::time_duration::milliseconds(timeout_milliseconds(seconds));
 }
 
 // Shared value types (#19, #21): shared_types.cpp.
