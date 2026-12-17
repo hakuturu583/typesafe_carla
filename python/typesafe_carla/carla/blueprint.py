@@ -75,7 +75,7 @@ class Color:
     a: int
     __slots__ = ("r", "g", "b", "a")
 
-    def __init__(self, r: int = 0, g: int = 0, b: int = 0, a: int = 255):
+    def __init__(self, r: int = 0, g: int = 0, b: int = 0, a: int = 255) -> None:
         self.r = r
         self.g = g
         self.b = b
@@ -120,14 +120,14 @@ class ActorAttribute:
     _value: str
     __slots__ = ("id", "type", "is_modifiable", "recommended_values", "_value")
 
-    def __init__(self, id: str, type: int, is_modifiable: bool, value: str):
+    def __init__(self, id: str, type: int, is_modifiable: bool, value: str) -> None:
         self.id = id
         self.type = type
         self.is_modifiable = is_modifiable
         self._value = value
         self.recommended_values = _no_values()
 
-    def _expect(self, t: int):
+    def _expect(self, t: int) -> None:
         if self.type != t:
             raise CarlaError(
                 f"attribute '{self.id}' is {_type_name(self.type)}, not {_type_name(t)}", TSC_TYPE_ERROR
@@ -233,7 +233,7 @@ class ActorAttribute:
                     v += fmt_g32(self.as_float())
                 else:
                     v += str(self.as_color())
-            except:
+            except Exception:
                 v += self._value
         return "ActorAttribute(id=" + self.id + v + ("" if self.is_modifiable else "(const)") + ")"
 
@@ -244,7 +244,7 @@ class ActorBlueprint:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     @property
@@ -304,7 +304,7 @@ class ActorBlueprint:
         for id in take_string_list(out):
             yield self.get_attribute(id)
 
-    def set_attribute(self, id: str, value: str):
+    def set_attribute(self, id: str, value: str) -> None:
         """Raises IndexError for unknown attributes, CarlaError for invalid values."""
         _check(tsc_actor_blueprint_set_attribute(self._h.ptr, *_cstr(id), *_cstr(value)))
 
@@ -316,7 +316,7 @@ class BlueprintLibrary:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     def __len__(self) -> int:

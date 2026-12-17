@@ -58,7 +58,7 @@ class TrafficSign(Actor):
     """A traffic sign (stop, yield, speed limit, ...), or a traffic light
     converted with as_traffic_sign()."""
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         super().__init__(h)
 
     @property
@@ -82,7 +82,7 @@ class TrafficSign(Actor):
 
 
 class TrafficLight(Actor):
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         super().__init__(h)
 
     def _info(self) -> CTrafficLightInfo:
@@ -100,32 +100,32 @@ class TrafficLight(Actor):
         in the Python API: change it with set_state())."""
         return self.get_state()
 
-    def set_state(self, state: int):
+    def set_state(self, state: int) -> None:
         _check_traffic_light_state(state)
         _check(tsc_traffic_light_set_state(self._h.ptr, int(state)))
 
     def get_green_time(self) -> float:
         return self._info().green_time
 
-    def set_green_time(self, green_time: float):
+    def set_green_time(self, green_time: float) -> None:
         _check(tsc_traffic_light_set_green_time(self._h.ptr, green_time))
 
     def get_yellow_time(self) -> float:
         return self._info().yellow_time
 
-    def set_yellow_time(self, yellow_time: float):
+    def set_yellow_time(self, yellow_time: float) -> None:
         _check(tsc_traffic_light_set_yellow_time(self._h.ptr, yellow_time))
 
     def get_red_time(self) -> float:
         return self._info().red_time
 
-    def set_red_time(self, red_time: float):
+    def set_red_time(self, red_time: float) -> None:
         _check(tsc_traffic_light_set_red_time(self._h.ptr, red_time))
 
     def get_elapsed_time(self) -> float:
         return self._info().elapsed_time
 
-    def freeze(self, freeze: bool):
+    def freeze(self, freeze: bool) -> None:
         _check(tsc_traffic_light_freeze(self._h.ptr, int(int(freeze))))
 
     def is_frozen(self) -> bool:
@@ -134,7 +134,7 @@ class TrafficLight(Actor):
     def get_pole_index(self) -> int:
         return int(self._info().pole_index)
 
-    def reset_group(self):
+    def reset_group(self) -> None:
         _check(tsc_traffic_light_reset_group(self._h.ptr))
 
     # Issue #22: OpenDRIVE geometry.

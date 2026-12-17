@@ -81,7 +81,7 @@ from ._ffi import (
 from ._rt import _cobj, _cstr
 from .errors import _check
 from .geo import GeoLocation, GeoProjection, _projection_from_c, _projection_ptr
-from .geometry import BoundingBox, Location, Transform, _location_ref
+from .geometry import BoundingBox, Location, Transform, Vector3D, _location_ref
 from .lane_marking import LaneMarking
 
 if TYPE_CHECKING:
@@ -126,7 +126,7 @@ class Waypoint:
     _info: CWaypointInfo
     __slots__ = ("_h", "_info")
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
         out = (CWaypointInfo * (1))()
         _check(tsc_waypoint_get_info(h.ptr, out))
@@ -262,23 +262,23 @@ class Waypoint:
         return _Waypoint__get_lane(self)
 
 
-def _get_int(fn, h: _cobj) -> int:
+def _get_int(fn: Callable[..., int], h: _cobj) -> int:
     out = (c_int32 * (1))()
     _check(fn(h, out))
     return int(out[0])
 
 
-def _get_bool(fn, h: _cobj) -> bool:
+def _get_bool(fn: Callable[..., int], h: _cobj) -> bool:
     return _get_int(fn, h) != 0
 
 
-def _get_float(fn, h: _cobj) -> float:
+def _get_float(fn: Callable[..., int], h: _cobj) -> float:
     out = (c_double * (1))()
     _check(fn(h, out))
     return out[0]
 
 
-def _lane_marking(fn, h: _cobj) -> Optional[LaneMarking]:
+def _lane_marking(fn: Callable[..., int], h: _cobj) -> Optional[LaneMarking]:
     """Calls a tsc_waypoint_get_*_lane_marking(handle, has_value, out) function."""
     has_value = (c_int32 * (1))()
     out = (CLaneMarking * (1))()
@@ -294,7 +294,7 @@ def _waypoint_or_none(ptr: _cobj) -> Optional[Waypoint]:
     return Waypoint(Handle(ptr))
 
 
-def _waypoints(fn, h: _cobj, *args) -> list[Waypoint]:
+def _waypoints(fn: Callable[..., int], h: _cobj, *args: object) -> list[Waypoint]:
     """Calls a tsc_*(handle, args..., out) waypoint-list function."""
     out = (c_void_p * (1))()
     _check(fn(h, *args, out))
@@ -362,7 +362,7 @@ class Map:
         return [Transform._from_c(buf[i]) for i in range(n)]
 
     def get_waypoint(
-        self, location, project_to_road: bool = True, lane_type: int = 2
+        self, location: Vector3D, project_to_road: bool = True, lane_type: int = 2
     ) -> Optional[Waypoint]:  # LaneType.Driving
         """None when no lane of `lane_type` matches.
 
@@ -421,7 +421,9 @@ class Map:
         _check(tsc_map_get_geoprojection(self._h.ptr, out))
         return _projection_from_c(out[0])
 
-    def transform_to_geolocation(self, location, projection=None) -> GeoLocation:
+    def transform_to_geolocation(
+        self, location: Vector3D, projection: Optional[GeoProjection] = None
+    ) -> GeoLocation:
         """location: Location (a Vector3D is accepted as in the Python API).
         An explicit projection needs CARLA ue5-dev."""
         loc = (CVector3D * (1))()
@@ -432,7 +434,9 @@ class Map:
         _check(tsc_map_transform_to_geolocation(self._h.ptr, loc, _projection_ptr(projection), out))
         return GeoLocation._from_c(out[0])
 
-    def geolocation_to_transform(self, geo_location: GeoLocation, projection=None) -> Location:
+    def geolocation_to_transform(
+        self, geo_location: GeoLocation, projection: Optional[GeoProjection] = None
+    ) -> Location:
         """The inverse of transform_to_geolocation (needs CARLA ue5-dev)."""
         geo = (CGeoLocation * (1))()
         geo[0] = geo_location._to_c()
@@ -460,12 +464,12 @@ class Map:
         _check(tsc_map_get_landmark_group(self._h.ptr, landmark._h.ptr, out))
         return _take_landmarks(out[0])
 
-    def cook_in_memory_map(self, path: str = ""):
+    def cook_in_memory_map(self, path: str = "") -> None:
         """Writes the Traffic Manager's binary map to `path` (default: the map
         name + ".bin"). Like LibCarla, a file that cannot be opened is only logged."""
         _check(tsc_map_cook_in_memory_map(self._h.ptr, *_cstr(path)))
 
-    def save_to_disk(self, path: str = ""):
+    def save_to_disk(self, path: str = "") -> None:
         """Writes the OpenDRIVE file to `path` (".xodr" replaces another
         extension; default: the map name). Raises CarlaError if it cannot be written."""
         _check(tsc_map_save_to_disk(self._h.ptr, *_cstr(path)))
@@ -511,7 +515,7 @@ class Junction:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     @property
@@ -661,7 +665,7 @@ class Landmark:
         "_transform",
     )
 
-    def __init__(self, c: CLandmark, h: Handle):
+    def __init__(self, c: CLandmark, h: Handle) -> None:
         self._h = h
         self.id = copy_string(c.id)
         self.name = copy_string(c.name)

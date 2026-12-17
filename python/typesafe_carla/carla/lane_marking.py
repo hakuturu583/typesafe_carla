@@ -61,7 +61,7 @@ class LaneMarking:
     # Defaults: LaneMarkingType.NONE, LaneMarkingColor.Standard, LaneChange.NONE
     # (a method's defaults cannot name module-level values in Codon 0.19; see
     # _enum.codon).
-    def __init__(self, type: int = 10, color: int = 0, lane_change: int = 0, width: float = 0.0):
+    def __init__(self, type: int = 10, color: int = 0, lane_change: int = 0, width: float = 0.0) -> None:
         self.type = type
         self.color = color
         self.lane_change = lane_change

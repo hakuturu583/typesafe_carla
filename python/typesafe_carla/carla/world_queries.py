@@ -82,7 +82,7 @@ from ._ffi import (
 from ._rt import _cstr, _f32, _unwrap
 from .actor import Actor
 from .errors import CarlaError, _check, _i32, _u8
-from .geometry import BoundingBox, Location, Transform, _loc, _vector_ref
+from .geometry import BoundingBox, Location, Transform, Vector3D, _loc, _vector_ref
 from .labels import CityObjectLabel
 from .map import Landmark, Waypoint, _read_buffer
 from .snapshot import WorldSnapshot
@@ -126,7 +126,9 @@ class EnvironmentObject:
     type: int  # CityObjectLabel
     __slots__ = ("id", "name", "_transform", "_bounding_box", "type")
 
-    def __init__(self, id: int, name: str, transform: Transform, bounding_box: BoundingBox, type: int):
+    def __init__(
+        self, id: int, name: str, transform: Transform, bounding_box: BoundingBox, type: int
+    ) -> None:
         self.id = id
         self.name = name
         # Copies, as the official module stores C++ values (issue #84). Called
@@ -155,7 +157,7 @@ class EnvironmentObject:
         return self._transform
 
     @transform.setter
-    def transform(self, v: Transform):
+    def transform(self, v: Transform) -> None:
         self._transform = v._copy()
 
     @property
@@ -163,7 +165,7 @@ class EnvironmentObject:
         return self._bounding_box
 
     @bounding_box.setter
-    def bounding_box(self, v: BoundingBox):
+    def bounding_box(self, v: BoundingBox) -> None:
         self._bounding_box = v._copy()
 
     def __repr__(self) -> str:
@@ -181,7 +183,7 @@ class LabelledPoint:
     label: int  # CityObjectLabel
     __slots__ = ("_location", "label")
 
-    def __init__(self, location: Location, label: int):
+    def __init__(self, location: Location, label: int) -> None:
         self._location = location
         self.label = label
 
@@ -204,7 +206,7 @@ def _map_layer(map_layers: int) -> int:
     return int(map_layers)
 
 
-def _optional_point(fn, *args) -> Optional[LabelledPoint]:
+def _optional_point(fn: Callable[..., int], *args: object) -> Optional[LabelledPoint]:
     out = (CLabelledPoint * (1))()
     found = (c_int32 * (1))()
     _check(fn(*args, found, out))
@@ -317,11 +319,11 @@ def _World__get_traffic_lights_in_junction(self: World, junction_id: int) -> lis
     return _take_traffic_lights(out[0])
 
 
-def _World__freeze_all_traffic_lights(self: World, frozen: bool):
+def _World__freeze_all_traffic_lights(self: World, frozen: bool) -> None:
     _check(tsc_world_freeze_all_traffic_lights(self._h.ptr, int(int(frozen))))
 
 
-def _World__reset_all_traffic_lights(self: World):
+def _World__reset_all_traffic_lights(self: World) -> None:
     _check(tsc_world_reset_all_traffic_lights(self._h.ptr))
 
 
@@ -358,7 +360,7 @@ def _World__get_environment_objects(
     )
 
 
-def _World__enable_environment_objects(self: World, env_objects_ids: list[int], enable: bool):
+def _World__enable_environment_objects(self: World, env_objects_ids: list[int], enable: bool) -> None:
     """Shows or hides environment objects by id (EnvironmentObject.id)."""
     ids = array(c_uint64, [int(i) for i in env_objects_ids])
     _check(tsc_world_enable_environment_objects(self._h.ptr, ids, len(env_objects_ids), int(int(enable))))
@@ -370,7 +372,9 @@ def _World__get_names_of_all_objects(self: World) -> list[str]:
     return take_list(out, copy_string, tsc_string_list_free)
 
 
-def _World__cast_ray(self: World, initial_location, final_location) -> list[LabelledPoint]:
+def _World__cast_ray(
+    self: World, initial_location: Vector3D, final_location: Vector3D
+) -> list[LabelledPoint]:
     """Every hit between the two locations, nearest first."""
     a = _loc(initial_location, "[tsc-compat] a Vector3D passed as a Location to cast_ray")
     b = _loc(final_location, "[tsc-compat] a Vector3D passed as a Location to cast_ray")
@@ -380,7 +384,7 @@ def _World__cast_ray(self: World, initial_location, final_location) -> list[Labe
 
 
 def _World__project_point(
-    self: World, location, direction, search_distance: float = 10000.0
+    self: World, location: Vector3D, direction: Vector3D, search_distance: float = 10000.0
 ) -> Optional[LabelledPoint]:
     """The first hit from location along direction (a Vector3D), or None."""
     l = _loc(location, "[tsc-compat] a Vector3D passed as a Location to project_point")
@@ -393,29 +397,29 @@ def _World__project_point(
 
 
 def _World__ground_projection(
-    self: World, location, search_distance: float = 10000.0
+    self: World, location: Vector3D, search_distance: float = 10000.0
 ) -> Optional[LabelledPoint]:
     """The first hit straight down from location, or None."""
     l = _loc(location, "[tsc-compat] a Vector3D passed as a Location to ground_projection")
     return _optional_point(tsc_world_ground_projection, self._h.ptr, l, search_distance)
 
 
-def _World__load_map_layer(self: World, map_layers: int):
+def _World__load_map_layer(self: World, map_layers: int) -> None:
     """Loads the MapLayer flags given (for the "_Opt" maps)."""
     _check(tsc_world_load_map_layer(self._h.ptr, _map_layer(map_layers)))
 
 
-def _World__unload_map_layer(self: World, map_layers: int):
+def _World__unload_map_layer(self: World, map_layers: int) -> None:
     _check(tsc_world_unload_map_layer(self._h.ptr, _map_layer(map_layers)))
 
 
-def _World__set_pedestrians_seed(self: World, seed: int):
+def _World__set_pedestrians_seed(self: World, seed: int) -> None:
     if seed < 0 or seed > 0xFFFFFFFF:
         raise CarlaError(f"seed {seed} does not fit in uint32", TSC_INVALID_ARGUMENT)
     _check(tsc_world_set_pedestrians_seed(self._h.ptr, int(seed)))
 
 
-def _World__set_pedestrians_cross_factor(self: World, percentage: float):
+def _World__set_pedestrians_cross_factor(self: World, percentage: float) -> None:
     """The fraction (0..1) of pedestrians that may cross roads."""
     _check(tsc_world_set_pedestrians_cross_factor(self._h.ptr, percentage))
 
@@ -427,7 +431,7 @@ def _World__get_imu_sensor_gravity(self: World) -> float:
     return out[0]
 
 
-def _World__set_imu_sensor_gravity(self: World, gravity: float):
+def _World__set_imu_sensor_gravity(self: World, gravity: float) -> None:
     """Raises CarlaError with LibCarla 0.10.0, which lacks it (ue5-dev has it)."""
     _check(tsc_world_set_imu_sensor_gravity(self._h.ptr, gravity))
 
@@ -447,14 +451,14 @@ def _World__get_publish_tf(self: World) -> bool:
     return out[0] != int(0)
 
 
-def _World__set_publish_tf(self: World, publish_tf: bool):
+def _World__set_publish_tf(self: World, publish_tf: bool) -> None:
     carla_api_missing_in("World.set_publish_tf", "0.10.0", "ue5-dev")
     _check(tsc_world_set_publish_tf(self._h.ptr, int(int(publish_tf))))
 
 
 def _World__spawn_custom_mesh(
     self: World, vertices: list[float], triangles: list[int], material: str = "grass"
-):
+) -> None:
     """Spawns a static mesh: vertices holds x, y, z per vertex (world
     frame, meters), triangles three vertex indices per triangle."""
     carla_api_missing_in("World.spawn_custom_mesh", "0.10.0", "ue5-dev")
@@ -467,7 +471,7 @@ def _World__spawn_custom_mesh(
 
 def _World__set_sky_light_map(
     self: World, panorama: TextureFloatColor, intensity: float = 1.0, face_size: int = 512
-):
+) -> None:
     """Lights the scene from an equirectangular panorama (linear RGB), as
     a cube map with faces of face_size pixels."""
     carla_api_missing_in("World.set_sky_light_map", "0.10.0", "ue5-dev")
@@ -478,7 +482,7 @@ def _World__set_sky_light_map(
     )
 
 
-def _World__clear_sky_light_map(self: World):
+def _World__clear_sky_light_map(self: World) -> None:
     carla_api_missing_in("World.clear_sky_light_map", "0.10.0", "ue5-dev")
     _check(tsc_world_clear_sky_light_map(self._h.ptr))
 
@@ -492,13 +496,13 @@ def _World__has_sky_light_map(self: World) -> bool:
 
 def _World__apply_color_texture_to_object(
     self: World, object_name: str, material_parameter: int, texture: TextureColor
-):
+) -> None:
     self.apply_color_texture_to_objects([object_name], material_parameter, texture)
 
 
 def _World__apply_color_texture_to_objects(
     self: World, objects_name_list: list[str], material_parameter: int, texture: TextureColor
-):
+) -> None:
     """material_parameter: a MaterialParameter. Names: get_names_of_all_objects()."""
     _check(
         tsc_world_apply_color_texture_to_objects(
@@ -513,13 +517,13 @@ def _World__apply_color_texture_to_objects(
 
 def _World__apply_float_color_texture_to_object(
     self: World, object_name: str, material_parameter: int, texture: TextureFloatColor
-):
+) -> None:
     self.apply_float_color_texture_to_objects([object_name], material_parameter, texture)
 
 
 def _World__apply_float_color_texture_to_objects(
     self: World, objects_name_list: list[str], material_parameter: int, texture: TextureFloatColor
-):
+) -> None:
     _check(
         tsc_world_apply_float_color_texture_to_objects(
             self._h.ptr,
@@ -538,7 +542,7 @@ def _World__apply_textures_to_object(
     emissive_texture: TextureFloatColor,
     normal_texture: TextureFloatColor,
     ao_roughness_metallic_emissive_texture: TextureFloatColor,
-):
+) -> None:
     self.apply_textures_to_objects(
         [object_name],
         diffuse_texture,
@@ -555,7 +559,7 @@ def _World__apply_textures_to_objects(
     emissive_texture: TextureFloatColor,
     normal_texture: TextureFloatColor,
     ao_roughness_metallic_emissive_texture: TextureFloatColor,
-):
+) -> None:
     _check(
         tsc_world_apply_textures_to_objects(
             self._h.ptr,
@@ -569,7 +573,9 @@ def _World__apply_textures_to_objects(
     )
 
 
-def _World__on_tick(self: World, callback, queue_size: Optional[int] = None) -> int:
+def _World__on_tick(
+    self: World, callback: Callable[[WorldSnapshot], object], queue_size: Optional[int] = None
+) -> int:
     """Calls callback(snapshot: WorldSnapshot) for every world tick, and
     returns an id for remove_on_tick().
 
@@ -596,7 +602,7 @@ def _World__on_tick(self: World, callback, queue_size: Optional[int] = None) -> 
     return int(callback_id[0])
 
 
-def _World__remove_on_tick(self: World, callback_id: int):
+def _World__remove_on_tick(self: World, callback_id: int) -> None:
     """Removes an on_tick callback of this world's client (also one
     registered before load_world) and drops its undelivered snapshots.
     An unknown id is ignored, as in LibCarla."""

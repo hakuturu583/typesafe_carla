@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from ctypes import (
     Array,
     c_uint32,
@@ -18,7 +18,6 @@ from ctypes import (
 from typing import Any
 
 from ._enum import _Enum, _finish
-from ._eq import _f32
 from ._ffi import (
     TSC_INVALID_ARGUMENT,
     CLight,
@@ -67,7 +66,7 @@ class LightState:
 
     def __init__(
         self, intensity: float = 0.0, color: Color = Color(0, 0, 0, 0), group: int = 0, active: bool = False
-    ):  # LightGroup.NONE
+    ) -> None:  # LightGroup.NONE
         self.intensity = intensity
         self.color = color
         self.group = group
@@ -78,7 +77,7 @@ class LightState:
         return self._intensity
 
     @intensity.setter
-    def intensity(self, v: float):
+    def intensity(self, v: float) -> None:
         self._intensity = _f32(v)
 
     @staticmethod
@@ -114,7 +113,7 @@ class Light:
     _location: Location
     __slots__ = ("_manager", "_id", "_location")
 
-    def __init__(self, manager: Handle, c: CLight):
+    def __init__(self, manager: Handle, c: CLight) -> None:
         self._manager = manager
         self._id = int(c.id)
         self._location = Location._from_c(c.location)
@@ -148,22 +147,22 @@ class Light:
     def is_on(self) -> bool:
         return self.light_state.active
 
-    def set_color(self, color: Color):
+    def set_color(self, color: Color) -> None:
         _set(self._manager, [self], [color._to_c()], tsc_light_manager_set_color)
 
-    def set_intensity(self, intensity: float):
+    def set_intensity(self, intensity: float) -> None:
         _set(self._manager, [self], [intensity], tsc_light_manager_set_intensity)
 
-    def set_light_group(self, light_group: int):
+    def set_light_group(self, light_group: int) -> None:
         _set(self._manager, [self], [_group(light_group)], tsc_light_manager_set_light_group)
 
-    def set_light_state(self, light_state: LightState):
+    def set_light_state(self, light_state: LightState) -> None:
         _set(self._manager, [self], [light_state._to_c()], tsc_light_manager_set_light_state)
 
-    def turn_on(self):
+    def turn_on(self) -> None:
         _set(self._manager, [self], [int(1)], tsc_light_manager_set_active)
 
-    def turn_off(self):
+    def turn_off(self) -> None:
         _set(self._manager, [self], [int(0)], tsc_light_manager_set_active)
 
     def __repr__(self) -> str:
@@ -198,10 +197,10 @@ class LightManager:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
-    def _lights(self, fn, light_group: int) -> list[Light]:
+    def _lights(self, fn: Callable[..., int], light_group: int) -> list[Light]:
         out = (CLightList * (1))()
         _check(fn(self._h.ptr, _group(light_group), out))
         return take_list(out, lambda c: Light(self._h, c), tsc_light_list_free)
@@ -216,55 +215,55 @@ class LightManager:
     def get_turned_off_lights(self, light_group: int = 0) -> list[Light]:  # LightGroup.NONE
         return self._lights(tsc_light_manager_get_turned_off_lights, light_group)
 
-    def turn_on(self, lights: list[Light]):
+    def turn_on(self, lights: list[Light]) -> None:
         _set(self._h, lights, [int(1)] * len(lights), tsc_light_manager_set_active)
 
-    def turn_off(self, lights: list[Light]):
+    def turn_off(self, lights: list[Light]) -> None:
         _set(self._h, lights, [int(0)] * len(lights), tsc_light_manager_set_active)
 
-    def set_active(self, lights: list[Light], active: list[bool]):
+    def set_active(self, lights: list[Light], active: list[bool]) -> None:
         _set(self._h, lights, [int(int(a)) for a in active], tsc_light_manager_set_active)
 
     def is_active(self, lights: list[Light]) -> list[bool]:
         return [s.active for s in _states(self._h, lights)]
 
-    def set_color(self, lights: list[Light], color: Color):
+    def set_color(self, lights: list[Light], color: Color) -> None:
         _set(self._h, lights, [color._to_c()] * len(lights), tsc_light_manager_set_color)
 
-    def set_colors(self, lights: list[Light], colors: list[Color]):
+    def set_colors(self, lights: list[Light], colors: list[Color]) -> None:
         _set(self._h, lights, [c._to_c() for c in colors], tsc_light_manager_set_color)
 
     def get_color(self, lights: list[Light]) -> list[Color]:
         return [s.color for s in _states(self._h, lights)]
 
-    def set_intensity(self, lights: list[Light], intensity: float):
+    def set_intensity(self, lights: list[Light], intensity: float) -> None:
         _set(self._h, lights, [intensity] * len(lights), tsc_light_manager_set_intensity)
 
-    def set_intensities(self, lights: list[Light], intensities: list[float]):
+    def set_intensities(self, lights: list[Light], intensities: list[float]) -> None:
         _set(self._h, lights, intensities, tsc_light_manager_set_intensity)
 
     def get_intensity(self, lights: list[Light]) -> list[float]:
         return [s.intensity for s in _states(self._h, lights)]
 
-    def set_light_group(self, lights: list[Light], light_group: int):
+    def set_light_group(self, lights: list[Light], light_group: int) -> None:
         _set(self._h, lights, [_group(light_group)] * len(lights), tsc_light_manager_set_light_group)
 
-    def set_light_groups(self, lights: list[Light], light_groups: list[int]):
+    def set_light_groups(self, lights: list[Light], light_groups: list[int]) -> None:
         _set(self._h, lights, [_group(g) for g in light_groups], tsc_light_manager_set_light_group)
 
     def get_light_group(self, lights: list[Light]) -> list[int]:
         return [s.group for s in _states(self._h, lights)]
 
-    def set_light_state(self, lights: list[Light], light_state: LightState):
+    def set_light_state(self, lights: list[Light], light_state: LightState) -> None:
         _set(self._h, lights, [light_state._to_c()] * len(lights), tsc_light_manager_set_light_state)
 
-    def set_light_states(self, lights: list[Light], light_states: list[LightState]):
+    def set_light_states(self, lights: list[Light], light_states: list[LightState]) -> None:
         _set(self._h, lights, [s._to_c() for s in light_states], tsc_light_manager_set_light_state)
 
     def get_light_state(self, lights: list[Light]) -> list[LightState]:
         return _states(self._h, lights)
 
-    def set_day_night_cycle(self, active: bool):
+    def set_day_night_cycle(self, active: bool) -> None:
         """Whether the server switches lights with the time of day."""
         _check(tsc_light_manager_set_day_night_cycle(self._h.ptr, int(int(active))))
 

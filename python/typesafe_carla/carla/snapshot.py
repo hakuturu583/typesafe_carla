@@ -38,7 +38,7 @@ class Timestamp:
         elapsed_seconds: float = 0.0,
         delta_seconds: float = 0.0,
         platform_timestamp: float = 0.0,
-    ):
+    ) -> None:
         self.frame = frame
         self.elapsed_seconds = elapsed_seconds
         self.delta_seconds = delta_seconds
@@ -50,7 +50,7 @@ class Timestamp:
         return self.frame
 
     @frame_count.setter
-    def frame_count(self, value: int):
+    def frame_count(self, value: int) -> None:
         self.frame = value
 
     def __eq__(self, other: object) -> bool:
@@ -82,7 +82,7 @@ class ActorSnapshot:
     _acceleration: Vector3D
     __slots__ = ("id", "_transform", "_velocity", "_angular_velocity", "_acceleration")
 
-    def __init__(self, c: CActorSnapshot):
+    def __init__(self, c: CActorSnapshot) -> None:
         self.id = int(c.id)
         self._transform = Transform._from_c(c.transform)
         self._velocity = Vector3D._from_c(c.velocity)
@@ -110,7 +110,7 @@ class WorldSnapshot:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     @property

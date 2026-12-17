@@ -12,7 +12,7 @@ from ctypes import (
 from typing import Optional
 
 from ._enum import _Enum, _finish
-from ._eq import _copies, _f32, _fields_eq
+from ._eq import _copies, _fields_eq
 from ._ffi import (
     CVector2D,
     CVehicleControl,
@@ -49,7 +49,7 @@ class VehicleControl:
         reverse: bool = False,
         manual_gear_shift: bool = False,
         gear: int = 0,
-    ):
+    ) -> None:
         self.throttle = throttle
         self.steer = steer
         self.brake = brake
@@ -63,7 +63,7 @@ class VehicleControl:
         return self._throttle
 
     @throttle.setter
-    def throttle(self, v: float):
+    def throttle(self, v: float) -> None:
         self._throttle = _f32(v)
 
     @property
@@ -71,7 +71,7 @@ class VehicleControl:
         return self._steer
 
     @steer.setter
-    def steer(self, v: float):
+    def steer(self, v: float) -> None:
         self._steer = _f32(v)
 
     @property
@@ -79,7 +79,7 @@ class VehicleControl:
         return self._brake
 
     @brake.setter
-    def brake(self, v: float):
+    def brake(self, v: float) -> None:
         self._brake = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -243,7 +243,7 @@ class WheelPhysicsControl:
     def __init__(
         self,
         axle_type: int = 0,
-        offset=None,
+        offset: Optional[Vector3D] = None,
         wheel_radius: float = 30.0,
         wheel_width: float = 30.0,
         wheel_mass: float = 30.0,
@@ -262,8 +262,8 @@ class WheelPhysicsControl:
         max_wheelspin_rotation: float = 30.0,
         external_torque_combine_method: int = 0,
         lateral_slip_graph: Optional[list[Vector2D]] = None,
-        suspension_axis=None,
-        suspension_force_offset=None,
+        suspension_axis: Optional[Vector3D] = None,
+        suspension_force_offset: Optional[Vector3D] = None,
         suspension_max_raise: float = 10.0,
         suspension_max_drop: float = 10.0,
         suspension_damping_ratio: float = 0.5,
@@ -277,10 +277,10 @@ class WheelPhysicsControl:
         max_brake_torque: float = 1500.0,
         max_hand_brake_torque: float = 3000.0,
         wheel_index: int = -1,
-        location=None,
-        old_location=None,
-        velocity=None,
-    ):
+        location: Optional[Vector3D] = None,
+        old_location: Optional[Vector3D] = None,
+        velocity: Optional[Vector3D] = None,
+    ) -> None:
         self.axle_type = axle_type
         # Vector and position parameters accept the other type, as in the Python API
         # (geometry._vector_or / _location_or): a compat warning, or a strict error.
@@ -349,7 +349,7 @@ class WheelPhysicsControl:
         return self._wheel_radius
 
     @wheel_radius.setter
-    def wheel_radius(self, v: float):
+    def wheel_radius(self, v: float) -> None:
         self._wheel_radius = _f32(v)
 
     @property
@@ -357,7 +357,7 @@ class WheelPhysicsControl:
         return self._wheel_width
 
     @wheel_width.setter
-    def wheel_width(self, v: float):
+    def wheel_width(self, v: float) -> None:
         self._wheel_width = _f32(v)
 
     @property
@@ -365,7 +365,7 @@ class WheelPhysicsControl:
         return self._wheel_mass
 
     @wheel_mass.setter
-    def wheel_mass(self, v: float):
+    def wheel_mass(self, v: float) -> None:
         self._wheel_mass = _f32(v)
 
     @property
@@ -373,7 +373,7 @@ class WheelPhysicsControl:
         return self._cornering_stiffness
 
     @cornering_stiffness.setter
-    def cornering_stiffness(self, v: float):
+    def cornering_stiffness(self, v: float) -> None:
         self._cornering_stiffness = _f32(v)
 
     @property
@@ -381,7 +381,7 @@ class WheelPhysicsControl:
         return self._friction_force_multiplier
 
     @friction_force_multiplier.setter
-    def friction_force_multiplier(self, v: float):
+    def friction_force_multiplier(self, v: float) -> None:
         self._friction_force_multiplier = _f32(v)
 
     @property
@@ -389,7 +389,7 @@ class WheelPhysicsControl:
         return self._side_slip_modifier
 
     @side_slip_modifier.setter
-    def side_slip_modifier(self, v: float):
+    def side_slip_modifier(self, v: float) -> None:
         self._side_slip_modifier = _f32(v)
 
     @property
@@ -397,7 +397,7 @@ class WheelPhysicsControl:
         return self._slip_threshold
 
     @slip_threshold.setter
-    def slip_threshold(self, v: float):
+    def slip_threshold(self, v: float) -> None:
         self._slip_threshold = _f32(v)
 
     @property
@@ -405,7 +405,7 @@ class WheelPhysicsControl:
         return self._skid_threshold
 
     @skid_threshold.setter
-    def skid_threshold(self, v: float):
+    def skid_threshold(self, v: float) -> None:
         self._skid_threshold = _f32(v)
 
     @property
@@ -413,7 +413,7 @@ class WheelPhysicsControl:
         return self._max_steer_angle
 
     @max_steer_angle.setter
-    def max_steer_angle(self, v: float):
+    def max_steer_angle(self, v: float) -> None:
         self._max_steer_angle = _f32(v)
 
     @property
@@ -421,7 +421,7 @@ class WheelPhysicsControl:
         return self._max_wheelspin_rotation
 
     @max_wheelspin_rotation.setter
-    def max_wheelspin_rotation(self, v: float):
+    def max_wheelspin_rotation(self, v: float) -> None:
         self._max_wheelspin_rotation = _f32(v)
 
     @property
@@ -429,7 +429,7 @@ class WheelPhysicsControl:
         return self._suspension_max_raise
 
     @suspension_max_raise.setter
-    def suspension_max_raise(self, v: float):
+    def suspension_max_raise(self, v: float) -> None:
         self._suspension_max_raise = _f32(v)
 
     @property
@@ -437,7 +437,7 @@ class WheelPhysicsControl:
         return self._suspension_max_drop
 
     @suspension_max_drop.setter
-    def suspension_max_drop(self, v: float):
+    def suspension_max_drop(self, v: float) -> None:
         self._suspension_max_drop = _f32(v)
 
     @property
@@ -445,7 +445,7 @@ class WheelPhysicsControl:
         return self._suspension_damping_ratio
 
     @suspension_damping_ratio.setter
-    def suspension_damping_ratio(self, v: float):
+    def suspension_damping_ratio(self, v: float) -> None:
         self._suspension_damping_ratio = _f32(v)
 
     @property
@@ -453,7 +453,7 @@ class WheelPhysicsControl:
         return self._wheel_load_ratio
 
     @wheel_load_ratio.setter
-    def wheel_load_ratio(self, v: float):
+    def wheel_load_ratio(self, v: float) -> None:
         self._wheel_load_ratio = _f32(v)
 
     @property
@@ -461,7 +461,7 @@ class WheelPhysicsControl:
         return self._spring_rate
 
     @spring_rate.setter
-    def spring_rate(self, v: float):
+    def spring_rate(self, v: float) -> None:
         self._spring_rate = _f32(v)
 
     @property
@@ -469,7 +469,7 @@ class WheelPhysicsControl:
         return self._spring_preload
 
     @spring_preload.setter
-    def spring_preload(self, v: float):
+    def spring_preload(self, v: float) -> None:
         self._spring_preload = _f32(v)
 
     @property
@@ -477,7 +477,7 @@ class WheelPhysicsControl:
         return self._rollbar_scaling
 
     @rollbar_scaling.setter
-    def rollbar_scaling(self, v: float):
+    def rollbar_scaling(self, v: float) -> None:
         self._rollbar_scaling = _f32(v)
 
     @property
@@ -485,7 +485,7 @@ class WheelPhysicsControl:
         return self._max_brake_torque
 
     @max_brake_torque.setter
-    def max_brake_torque(self, v: float):
+    def max_brake_torque(self, v: float) -> None:
         self._max_brake_torque = _f32(v)
 
     @property
@@ -493,7 +493,7 @@ class WheelPhysicsControl:
         return self._max_hand_brake_torque
 
     @max_hand_brake_torque.setter
-    def max_hand_brake_torque(self, v: float):
+    def max_hand_brake_torque(self, v: float) -> None:
         self._max_hand_brake_torque = _f32(v)
 
     @property
@@ -501,7 +501,7 @@ class WheelPhysicsControl:
         return self._offset
 
     @offset.setter
-    def offset(self, v):
+    def offset(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._offset = _vector_arg(
             v, "[tsc-compat] a Location passed as a Vector3D to WheelPhysicsControl.offset"
@@ -514,7 +514,7 @@ class WheelPhysicsControl:
         return self._lateral_slip_graph
 
     @lateral_slip_graph.setter
-    def lateral_slip_graph(self, v: list[Vector2D]):
+    def lateral_slip_graph(self, v: list[Vector2D]) -> None:
         """Stored as a copy (new list, new points), as the official module."""
         self._lateral_slip_graph = _copies(v)
 
@@ -523,7 +523,7 @@ class WheelPhysicsControl:
         return self._suspension_axis
 
     @suspension_axis.setter
-    def suspension_axis(self, v):
+    def suspension_axis(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._suspension_axis = _vector_arg(
             v, "[tsc-compat] a Location passed as a Vector3D to WheelPhysicsControl.suspension_axis"
@@ -534,7 +534,7 @@ class WheelPhysicsControl:
         return self._suspension_force_offset
 
     @suspension_force_offset.setter
-    def suspension_force_offset(self, v):
+    def suspension_force_offset(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._suspension_force_offset = _vector_arg(
             v, "[tsc-compat] a Location passed as a Vector3D to WheelPhysicsControl.suspension_force_offset"
@@ -545,7 +545,7 @@ class WheelPhysicsControl:
         return self._location
 
     @location.setter
-    def location(self, v):
+    def location(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._location = _location_arg(
             v, "[tsc-compat] a Vector3D passed as a Location to WheelPhysicsControl.location"
@@ -556,7 +556,7 @@ class WheelPhysicsControl:
         return self._old_location
 
     @old_location.setter
-    def old_location(self, v):
+    def old_location(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._old_location = _location_arg(
             v, "[tsc-compat] a Vector3D passed as a Location to WheelPhysicsControl.old_location"
@@ -567,7 +567,7 @@ class WheelPhysicsControl:
         return self._velocity
 
     @velocity.setter
-    def velocity(self, v):
+    def velocity(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._velocity = _vector_arg(
             v, "[tsc-compat] a Location passed as a Vector3D to WheelPhysicsControl.velocity"
@@ -893,18 +893,18 @@ class VehiclePhysicsControl:
         transmission_efficiency: float = 0.9,
         mass: float = 1000.0,
         drag_coefficient: float = 0.3,
-        center_of_mass=None,
+        center_of_mass: Optional[Vector3D] = None,
         chassis_width: float = 180.0,
         chassis_height: float = 140.0,
         downforce_coefficient: float = 0.3,
         drag_area: float = 0.0,
-        inertia_tensor_scale=None,
+        inertia_tensor_scale: Optional[Vector3D] = None,
         sleep_threshold: float = 10.0,
         sleep_slope_limit: float = 0.866,
         steering_curve: Optional[list[Vector2D]] = None,
         wheels: Optional[list[WheelPhysicsControl]] = None,
         use_sweep_wheel_collision: bool = False,
-    ):
+    ) -> None:
         # The lists are stored as copies, as the official module converts them
         # to std::vectors (issue #84).
         self._torque_curve = (
@@ -965,7 +965,7 @@ class VehiclePhysicsControl:
         return _copies(self._torque_curve)
 
     @torque_curve.setter
-    def torque_curve(self, v: list[Vector2D]):
+    def torque_curve(self, v: list[Vector2D]) -> None:
         self._torque_curve = _copies(v)
 
     @property
@@ -973,7 +973,7 @@ class VehiclePhysicsControl:
         return self._forward_gear_ratios.copy()
 
     @forward_gear_ratios.setter
-    def forward_gear_ratios(self, v: list[float]):
+    def forward_gear_ratios(self, v: list[float]) -> None:
         self._forward_gear_ratios = _ratios_f32(v)
 
     @property
@@ -981,7 +981,7 @@ class VehiclePhysicsControl:
         return self._reverse_gear_ratios.copy()
 
     @reverse_gear_ratios.setter
-    def reverse_gear_ratios(self, v: list[float]):
+    def reverse_gear_ratios(self, v: list[float]) -> None:
         self._reverse_gear_ratios = _ratios_f32(v)
 
     @property
@@ -989,7 +989,7 @@ class VehiclePhysicsControl:
         return _copies(self._steering_curve)
 
     @steering_curve.setter
-    def steering_curve(self, v: list[Vector2D]):
+    def steering_curve(self, v: list[Vector2D]) -> None:
         self._steering_curve = _copies(v)
 
     @property
@@ -997,7 +997,7 @@ class VehiclePhysicsControl:
         return _copies(self._wheels)
 
     @wheels.setter
-    def wheels(self, v: list[WheelPhysicsControl]):
+    def wheels(self, v: list[WheelPhysicsControl]) -> None:
         self._wheels = _copies(v)
 
     @property
@@ -1005,7 +1005,7 @@ class VehiclePhysicsControl:
         return self._max_torque
 
     @max_torque.setter
-    def max_torque(self, v: float):
+    def max_torque(self, v: float) -> None:
         self._max_torque = _f32(v)
 
     @property
@@ -1013,7 +1013,7 @@ class VehiclePhysicsControl:
         return self._max_rpm
 
     @max_rpm.setter
-    def max_rpm(self, v: float):
+    def max_rpm(self, v: float) -> None:
         self._max_rpm = _f32(v)
 
     @property
@@ -1021,7 +1021,7 @@ class VehiclePhysicsControl:
         return self._idle_rpm
 
     @idle_rpm.setter
-    def idle_rpm(self, v: float):
+    def idle_rpm(self, v: float) -> None:
         self._idle_rpm = _f32(v)
 
     @property
@@ -1029,7 +1029,7 @@ class VehiclePhysicsControl:
         return self._brake_effect
 
     @brake_effect.setter
-    def brake_effect(self, v: float):
+    def brake_effect(self, v: float) -> None:
         self._brake_effect = _f32(v)
 
     @property
@@ -1037,7 +1037,7 @@ class VehiclePhysicsControl:
         return self._rev_up_moi
 
     @rev_up_moi.setter
-    def rev_up_moi(self, v: float):
+    def rev_up_moi(self, v: float) -> None:
         self._rev_up_moi = _f32(v)
 
     @property
@@ -1045,7 +1045,7 @@ class VehiclePhysicsControl:
         return self._rev_down_rate
 
     @rev_down_rate.setter
-    def rev_down_rate(self, v: float):
+    def rev_down_rate(self, v: float) -> None:
         self._rev_down_rate = _f32(v)
 
     @property
@@ -1053,7 +1053,7 @@ class VehiclePhysicsControl:
         return self._front_rear_split
 
     @front_rear_split.setter
-    def front_rear_split(self, v: float):
+    def front_rear_split(self, v: float) -> None:
         self._front_rear_split = _f32(v)
 
     @property
@@ -1061,7 +1061,7 @@ class VehiclePhysicsControl:
         return self._gear_change_time
 
     @gear_change_time.setter
-    def gear_change_time(self, v: float):
+    def gear_change_time(self, v: float) -> None:
         self._gear_change_time = _f32(v)
 
     @property
@@ -1069,7 +1069,7 @@ class VehiclePhysicsControl:
         return self._final_ratio
 
     @final_ratio.setter
-    def final_ratio(self, v: float):
+    def final_ratio(self, v: float) -> None:
         self._final_ratio = _f32(v)
 
     @property
@@ -1077,7 +1077,7 @@ class VehiclePhysicsControl:
         return self._change_up_rpm
 
     @change_up_rpm.setter
-    def change_up_rpm(self, v: float):
+    def change_up_rpm(self, v: float) -> None:
         self._change_up_rpm = _f32(v)
 
     @property
@@ -1085,7 +1085,7 @@ class VehiclePhysicsControl:
         return self._change_down_rpm
 
     @change_down_rpm.setter
-    def change_down_rpm(self, v: float):
+    def change_down_rpm(self, v: float) -> None:
         self._change_down_rpm = _f32(v)
 
     @property
@@ -1093,7 +1093,7 @@ class VehiclePhysicsControl:
         return self._transmission_efficiency
 
     @transmission_efficiency.setter
-    def transmission_efficiency(self, v: float):
+    def transmission_efficiency(self, v: float) -> None:
         self._transmission_efficiency = _f32(v)
 
     @property
@@ -1101,7 +1101,7 @@ class VehiclePhysicsControl:
         return self._mass
 
     @mass.setter
-    def mass(self, v: float):
+    def mass(self, v: float) -> None:
         self._mass = _f32(v)
 
     @property
@@ -1109,7 +1109,7 @@ class VehiclePhysicsControl:
         return self._drag_coefficient
 
     @drag_coefficient.setter
-    def drag_coefficient(self, v: float):
+    def drag_coefficient(self, v: float) -> None:
         self._drag_coefficient = _f32(v)
 
     @property
@@ -1117,7 +1117,7 @@ class VehiclePhysicsControl:
         return self._chassis_width
 
     @chassis_width.setter
-    def chassis_width(self, v: float):
+    def chassis_width(self, v: float) -> None:
         self._chassis_width = _f32(v)
 
     @property
@@ -1125,7 +1125,7 @@ class VehiclePhysicsControl:
         return self._chassis_height
 
     @chassis_height.setter
-    def chassis_height(self, v: float):
+    def chassis_height(self, v: float) -> None:
         self._chassis_height = _f32(v)
 
     @property
@@ -1133,7 +1133,7 @@ class VehiclePhysicsControl:
         return self._downforce_coefficient
 
     @downforce_coefficient.setter
-    def downforce_coefficient(self, v: float):
+    def downforce_coefficient(self, v: float) -> None:
         self._downforce_coefficient = _f32(v)
 
     @property
@@ -1141,7 +1141,7 @@ class VehiclePhysicsControl:
         return self._drag_area
 
     @drag_area.setter
-    def drag_area(self, v: float):
+    def drag_area(self, v: float) -> None:
         self._drag_area = _f32(v)
 
     @property
@@ -1149,7 +1149,7 @@ class VehiclePhysicsControl:
         return self._sleep_threshold
 
     @sleep_threshold.setter
-    def sleep_threshold(self, v: float):
+    def sleep_threshold(self, v: float) -> None:
         self._sleep_threshold = _f32(v)
 
     @property
@@ -1157,7 +1157,7 @@ class VehiclePhysicsControl:
         return self._sleep_slope_limit
 
     @sleep_slope_limit.setter
-    def sleep_slope_limit(self, v: float):
+    def sleep_slope_limit(self, v: float) -> None:
         self._sleep_slope_limit = _f32(v)
 
     @property
@@ -1165,7 +1165,7 @@ class VehiclePhysicsControl:
         return self._center_of_mass
 
     @center_of_mass.setter
-    def center_of_mass(self, v):
+    def center_of_mass(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._center_of_mass = _location_arg(
             v, "[tsc-compat] a Vector3D passed as a Location to VehiclePhysicsControl.center_of_mass"
@@ -1176,7 +1176,7 @@ class VehiclePhysicsControl:
         return self._inertia_tensor_scale
 
     @inertia_tensor_scale.setter
-    def inertia_tensor_scale(self, v):
+    def inertia_tensor_scale(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._inertia_tensor_scale = _vector_arg(
             v, "[tsc-compat] a Location passed as a Vector3D to VehiclePhysicsControl.inertia_tensor_scale"
@@ -1285,7 +1285,7 @@ class VehiclePhysicsControl:
         )
         return c
 
-    def _apply(self, vehicle: _cobj):
+    def _apply(self, vehicle: _cobj) -> None:
         _check(tsc_vehicle_apply_physics_control(vehicle, self._c_buffer()))
 
     def _to_c(
@@ -1379,7 +1379,7 @@ class WalkerControl:
     jump: bool
     __slots__ = ("_direction", "_speed", "jump")
 
-    def __init__(self, direction=None, speed: float = 0.0, jump: bool = False):
+    def __init__(self, direction: Optional[Vector3D] = None, speed: float = 0.0, jump: bool = False) -> None:
         """direction: Optional[Vector3D] (a Location is accepted as in the Python API)."""
         self._direction = _vector_or(
             direction,
@@ -1394,7 +1394,7 @@ class WalkerControl:
         return self._speed
 
     @speed.setter
-    def speed(self, v: float):
+    def speed(self, v: float) -> None:
         self._speed = _f32(v)
 
     @property
@@ -1402,7 +1402,7 @@ class WalkerControl:
         return self._direction
 
     @direction.setter
-    def direction(self, v):
+    def direction(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._direction = _vector_arg(
             v, "[tsc-compat] a Location passed as a Vector3D to WalkerControl.direction"

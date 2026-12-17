@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from ctypes import (
     POINTER,
     byref,
@@ -51,7 +52,7 @@ from ._rt import _cobj
 from .actor import TM_DEFAULT_PORT, Actor, Vehicle
 from .client import Client
 from .errors import CarlaError, _check, _check_port
-from .geometry import _location_ref
+from .geometry import Vector3D, _location_ref
 from .map import Waypoint, _take_list
 
 _PERCENTAGE_SPEED_DIFFERENCE = 1
@@ -102,7 +103,7 @@ class TrafficManager:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     def get_port(self) -> int:
@@ -110,81 +111,83 @@ class TrafficManager:
         _check(tsc_traffic_manager_get_port(self._h.ptr, out))
         return int(out[0])
 
-    def set_synchronous_mode(self, mode_switch: bool = True):
+    def set_synchronous_mode(self, mode_switch: bool = True) -> None:
         _check(tsc_traffic_manager_set_synchronous_mode(self._h.ptr, int(int(mode_switch))))
 
-    def set_random_device_seed(self, value: int):
+    def set_random_device_seed(self, value: int) -> None:
         if value < 0:
             raise CarlaError("seed must be non-negative", TSC_INVALID_ARGUMENT)
         _check(tsc_traffic_manager_set_random_device_seed(self._h.ptr, int(value)))
 
-    def set_hybrid_physics_mode(self, enabled: bool = True):
+    def set_hybrid_physics_mode(self, enabled: bool = True) -> None:
         _check(tsc_traffic_manager_set_hybrid_physics_mode(self._h.ptr, int(int(enabled))))
 
-    def global_percentage_speed_difference(self, percentage: float):
+    def global_percentage_speed_difference(self, percentage: float) -> None:
         """Percent below the speed limit (negative: above)."""
         _check(tsc_traffic_manager_set_global_percentage_speed_difference(self._h.ptr, percentage))
 
-    def set_global_distance_to_leading_vehicle(self, distance: float):
+    def set_global_distance_to_leading_vehicle(self, distance: float) -> None:
         _check(tsc_traffic_manager_set_global_distance_to_leading_vehicle(self._h.ptr, distance))
 
-    def _set(self, actor: Vehicle, setting: int, value: float):
+    def _set(self, actor: Vehicle, setting: int, value: float) -> None:
         _check(tsc_traffic_manager_set_vehicle_value(self._h.ptr, actor._h.ptr, int(setting), value))
 
-    def vehicle_percentage_speed_difference(self, actor: Vehicle, percentage: float):
+    def vehicle_percentage_speed_difference(self, actor: Vehicle, percentage: float) -> None:
         self._set(actor, _PERCENTAGE_SPEED_DIFFERENCE, percentage)
 
-    def distance_to_leading_vehicle(self, actor: Vehicle, distance: float):
+    def distance_to_leading_vehicle(self, actor: Vehicle, distance: float) -> None:
         self._set(actor, _DISTANCE_TO_LEADING_VEHICLE, distance)
 
-    def random_left_lanechange_percentage(self, actor: Vehicle, percentage: float):
+    def random_left_lanechange_percentage(self, actor: Vehicle, percentage: float) -> None:
         self._set(actor, _RANDOM_LEFT_LANECHANGE, percentage)
 
-    def random_right_lanechange_percentage(self, actor: Vehicle, percentage: float):
+    def random_right_lanechange_percentage(self, actor: Vehicle, percentage: float) -> None:
         self._set(actor, _RANDOM_RIGHT_LANECHANGE, percentage)
 
-    def ignore_lights_percentage(self, actor: Vehicle, perc: float):
+    def ignore_lights_percentage(self, actor: Vehicle, perc: float) -> None:
         self._set(actor, _IGNORE_LIGHTS, perc)
 
-    def ignore_signs_percentage(self, actor: Vehicle, perc: float):
+    def ignore_signs_percentage(self, actor: Vehicle, perc: float) -> None:
         self._set(actor, _IGNORE_SIGNS, perc)
 
-    def ignore_vehicles_percentage(self, actor: Vehicle, perc: float):
+    def ignore_vehicles_percentage(self, actor: Vehicle, perc: float) -> None:
         self._set(actor, _IGNORE_VEHICLES, perc)
 
-    def ignore_walkers_percentage(self, actor: Vehicle, perc: float):
+    def ignore_walkers_percentage(self, actor: Vehicle, perc: float) -> None:
         self._set(actor, _IGNORE_WALKERS, perc)
 
-    def keep_right_rule_percentage(self, actor: Vehicle, perc: float):
+    def keep_right_rule_percentage(self, actor: Vehicle, perc: float) -> None:
         """CARLA 0.10.0's name for keep_slow_lane_rule_percentage."""
         self._set(actor, _KEEP_RIGHT, perc)
 
-    def keep_slow_lane_rule_percentage(self, actor: Vehicle, perc: float):
+    def keep_slow_lane_rule_percentage(self, actor: Vehicle, perc: float) -> None:
         """Percent of the time the vehicle keeps to the slow lane (ue5-dev's name)."""
         self._set(actor, _KEEP_RIGHT, perc)
 
-    def set_desired_speed(self, actor: Vehicle, speed: float):
+    def set_desired_speed(self, actor: Vehicle, speed: float) -> None:
         """km/h"""
         self._set(actor, _DESIRED_SPEED, speed)
 
-    def vehicle_lane_offset(self, actor: Vehicle, offset: float):
+    def vehicle_lane_offset(self, actor: Vehicle, offset: float) -> None:
         self._set(actor, _LANE_OFFSET, offset)
 
-    def auto_lane_change(self, actor: Vehicle, enable: bool):
+    def auto_lane_change(self, actor: Vehicle, enable: bool) -> None:
         _check(tsc_traffic_manager_set_auto_lane_change(self._h.ptr, actor._h.ptr, int(int(enable))))
 
-    def force_lane_change(self, actor: Vehicle, direction: bool):
+    def force_lane_change(self, actor: Vehicle, direction: bool) -> None:
         """direction: True for left, False for right."""
         _check(tsc_traffic_manager_force_lane_change(self._h.ptr, actor._h.ptr, int(int(direction))))
 
-    def update_vehicle_lights(self, actor: Vehicle, do_update: bool):
+    def update_vehicle_lights(self, actor: Vehicle, do_update: bool) -> None:
         _check(tsc_traffic_manager_set_update_vehicle_lights(self._h.ptr, actor._h.ptr, int(int(do_update))))
 
-    def global_lane_offset(self, offset: float):
+    def global_lane_offset(self, offset: float) -> None:
         """Offset from the lane center for every vehicle, in meters (positive: right)."""
         _check(tsc_traffic_manager_set_global_lane_offset(self._h.ptr, offset))
 
-    def collision_detection(self, reference_actor: Vehicle, other_actor, detect_collision: bool):
+    def collision_detection(
+        self, reference_actor: Vehicle, other_actor: Actor, detect_collision: bool
+    ) -> None:
         """Whether `reference_actor` avoids `other_actor` (any actor)."""
         _check(
             tsc_traffic_manager_set_collision_detection(
@@ -192,16 +195,16 @@ class TrafficManager:
             )
         )
 
-    def set_osm_mode(self, mode_switch: bool):
+    def set_osm_mode(self, mode_switch: bool) -> None:
         _check(tsc_traffic_manager_set_osm_mode(self._h.ptr, int(int(mode_switch))))
 
-    def set_respawn_dormant_vehicles(self, mode_switch: bool):
+    def set_respawn_dormant_vehicles(self, mode_switch: bool) -> None:
         """Not in LibCarla ue58-dev or 1.0 (carla-simulator/carla#10254): a compile
         error when built for them."""
         carla_api_missing_in("TrafficManager.set_respawn_dormant_vehicles", "ue58-dev", "1.0")
         _check(tsc_traffic_manager_set_respawn_dormant_vehicles(self._h.ptr, int(int(mode_switch))))
 
-    def set_boundaries_respawn_dormant_vehicles(self, lower_bound: float, upper_bound: float):
+    def set_boundaries_respawn_dormant_vehicles(self, lower_bound: float, upper_bound: float) -> None:
         """Distances (m) from the hero within which dormant vehicles respawn.
         Not in LibCarla ue58-dev or 1.0: a compile error when built for them."""
         carla_api_missing_in("TrafficManager.set_boundaries_respawn_dormant_vehicles", "ue58-dev", "1.0")
@@ -209,20 +212,20 @@ class TrafficManager:
             tsc_traffic_manager_set_boundaries_respawn_dormant_vehicles(self._h.ptr, lower_bound, upper_bound)
         )
 
-    def set_hybrid_physics_radius(self, r: float):
+    def set_hybrid_physics_radius(self, r: float) -> None:
         _check(tsc_traffic_manager_set_hybrid_physics_radius(self._h.ptr, r))
 
-    def global_large_vehicle_wide_turn(self, enable: bool):
+    def global_large_vehicle_wide_turn(self, enable: bool) -> None:
         """Not in LibCarla 0.10.0: a compile error when built for it."""
         carla_api_missing_in("TrafficManager.global_large_vehicle_wide_turn", "0.10.0")
         _check(tsc_traffic_manager_set_global_large_vehicle_wide_turn(self._h.ptr, int(int(enable))))
 
-    def vehicle_large_vehicle_wide_turn(self, actor: Vehicle, enable: bool):
+    def vehicle_large_vehicle_wide_turn(self, actor: Vehicle, enable: bool) -> None:
         """Not in LibCarla 0.10.0: a compile error when built for it."""
         carla_api_missing_in("TrafficManager.vehicle_large_vehicle_wide_turn", "0.10.0")
         _check(tsc_traffic_manager_set_large_vehicle_wide_turn(self._h.ptr, actor._h.ptr, int(int(enable))))
 
-    def set_path(self, actor: Vehicle, path, empty_buffer: bool = True):
+    def set_path(self, actor: Vehicle, path: Sequence[Vector3D], empty_buffer: bool = True) -> None:
         """The vehicle follows these locations. path: a list of Location (a
         Vector3D element is accepted with a compatibility warning)."""
         n = len(path)
@@ -233,7 +236,7 @@ class TrafficManager:
             )._to_c()
         _check(tsc_traffic_manager_set_path(self._h.ptr, actor._h.ptr, buf, n, int(int(empty_buffer))))
 
-    def set_route(self, actor: Vehicle, path: list[str], empty_buffer: bool = True):
+    def set_route(self, actor: Vehicle, path: list[str], empty_buffer: bool = True) -> None:
         """The vehicle follows these road options ("Left", "Right", "Straight", ...).
         An unknown name raises CarlaError (the Python API sends an invalid code)."""
         n = len(path)
@@ -266,7 +269,7 @@ class TrafficManager:
         waypoints = _take_list(out[0])
         return [(_road_option_name(codes[i]), waypoints[i]) for i in range(len(codes))]
 
-    def shut_down(self):
+    def shut_down(self) -> None:
         """Stops this Traffic Manager (LibCarla deletes it: later settings are ignored)."""
         _check(tsc_traffic_manager_shut_down(self._h.ptr))
 

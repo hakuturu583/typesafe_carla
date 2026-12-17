@@ -8,7 +8,7 @@ from ctypes import (
 )
 from typing import ClassVar
 
-from ._eq import _f32, _fields_eq
+from ._eq import _fields_eq
 from ._ffi import (
     CWeather,
     tsc_weather_preset,
@@ -102,7 +102,7 @@ class WeatherParameters:
         mie_scattering_scale: float = 0.0,
         rayleigh_scattering_scale: float = 0.0331,
         dust_storm: float = 0.0,
-    ):
+    ) -> None:
         self.cloudiness = cloudiness
         self.precipitation = precipitation
         self.precipitation_deposits = precipitation_deposits
@@ -123,7 +123,7 @@ class WeatherParameters:
         return self._cloudiness
 
     @cloudiness.setter
-    def cloudiness(self, v: float):
+    def cloudiness(self, v: float) -> None:
         self._cloudiness = _f32(v)
 
     @property
@@ -131,7 +131,7 @@ class WeatherParameters:
         return self._precipitation
 
     @precipitation.setter
-    def precipitation(self, v: float):
+    def precipitation(self, v: float) -> None:
         self._precipitation = _f32(v)
 
     @property
@@ -139,7 +139,7 @@ class WeatherParameters:
         return self._precipitation_deposits
 
     @precipitation_deposits.setter
-    def precipitation_deposits(self, v: float):
+    def precipitation_deposits(self, v: float) -> None:
         self._precipitation_deposits = _f32(v)
 
     @property
@@ -147,7 +147,7 @@ class WeatherParameters:
         return self._wind_intensity
 
     @wind_intensity.setter
-    def wind_intensity(self, v: float):
+    def wind_intensity(self, v: float) -> None:
         self._wind_intensity = _f32(v)
 
     @property
@@ -155,7 +155,7 @@ class WeatherParameters:
         return self._sun_azimuth_angle
 
     @sun_azimuth_angle.setter
-    def sun_azimuth_angle(self, v: float):
+    def sun_azimuth_angle(self, v: float) -> None:
         self._sun_azimuth_angle = _f32(v)
 
     @property
@@ -163,7 +163,7 @@ class WeatherParameters:
         return self._sun_altitude_angle
 
     @sun_altitude_angle.setter
-    def sun_altitude_angle(self, v: float):
+    def sun_altitude_angle(self, v: float) -> None:
         self._sun_altitude_angle = _f32(v)
 
     @property
@@ -171,7 +171,7 @@ class WeatherParameters:
         return self._fog_density
 
     @fog_density.setter
-    def fog_density(self, v: float):
+    def fog_density(self, v: float) -> None:
         self._fog_density = _f32(v)
 
     @property
@@ -179,7 +179,7 @@ class WeatherParameters:
         return self._fog_distance
 
     @fog_distance.setter
-    def fog_distance(self, v: float):
+    def fog_distance(self, v: float) -> None:
         self._fog_distance = _f32(v)
 
     @property
@@ -187,7 +187,7 @@ class WeatherParameters:
         return self._fog_falloff
 
     @fog_falloff.setter
-    def fog_falloff(self, v: float):
+    def fog_falloff(self, v: float) -> None:
         self._fog_falloff = _f32(v)
 
     @property
@@ -195,7 +195,7 @@ class WeatherParameters:
         return self._wetness
 
     @wetness.setter
-    def wetness(self, v: float):
+    def wetness(self, v: float) -> None:
         self._wetness = _f32(v)
 
     @property
@@ -203,7 +203,7 @@ class WeatherParameters:
         return self._scattering_intensity
 
     @scattering_intensity.setter
-    def scattering_intensity(self, v: float):
+    def scattering_intensity(self, v: float) -> None:
         self._scattering_intensity = _f32(v)
 
     @property
@@ -211,7 +211,7 @@ class WeatherParameters:
         return self._mie_scattering_scale
 
     @mie_scattering_scale.setter
-    def mie_scattering_scale(self, v: float):
+    def mie_scattering_scale(self, v: float) -> None:
         self._mie_scattering_scale = _f32(v)
 
     @property
@@ -219,7 +219,7 @@ class WeatherParameters:
         return self._rayleigh_scattering_scale
 
     @rayleigh_scattering_scale.setter
-    def rayleigh_scattering_scale(self, v: float):
+    def rayleigh_scattering_scale(self, v: float) -> None:
         self._rayleigh_scattering_scale = _f32(v)
 
     @property
@@ -227,7 +227,7 @@ class WeatherParameters:
         return self._dust_storm
 
     @dust_storm.setter
-    def dust_storm(self, v: float):
+    def dust_storm(self, v: float) -> None:
         self._dust_storm = _f32(v)
 
     @staticmethod
@@ -330,7 +330,7 @@ def _World__is_weather_enabled(self: World) -> bool:
     return int(out[0]) != 0
 
 
-def _World__set_weather(self: World, weather: WeatherParameters):
+def _World__set_weather(self: World, weather: WeatherParameters) -> None:
     w = (CWeather * (1))()
     w[0] = weather._to_c()
     _check(tsc_world_set_weather(self._h.ptr, w))

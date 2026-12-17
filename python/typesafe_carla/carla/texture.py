@@ -11,7 +11,7 @@ from ctypes import (
 )
 
 from ._enum import _Enum, _finish
-from ._eq import _f32, _fields_eq
+from ._eq import _fields_eq
 from ._ffi import TSC_INVALID_ARGUMENT, CColor, CFloatColor, CTextureColor, CTextureFloatColor
 from ._rt import _f32
 from .blueprint import Color
@@ -37,7 +37,7 @@ class FloatColor:
     _a: float
     __slots__ = ("_r", "_g", "_b", "_a")
 
-    def __init__(self, r: float = 0.0, g: float = 0.0, b: float = 0.0, a: float = 1.0):
+    def __init__(self, r: float = 0.0, g: float = 0.0, b: float = 0.0, a: float = 1.0) -> None:
         self.r = r
         self.g = g
         self.b = b
@@ -48,7 +48,7 @@ class FloatColor:
         return self._r
 
     @r.setter
-    def r(self, v: float):
+    def r(self, v: float) -> None:
         self._r = _f32(v)
 
     @property
@@ -56,7 +56,7 @@ class FloatColor:
         return self._g
 
     @g.setter
-    def g(self, v: float):
+    def g(self, v: float) -> None:
         self._g = _f32(v)
 
     @property
@@ -64,7 +64,7 @@ class FloatColor:
         return self._b
 
     @b.setter
-    def b(self, v: float):
+    def b(self, v: float) -> None:
         self._b = _f32(v)
 
     @property
@@ -72,7 +72,7 @@ class FloatColor:
         return self._a
 
     @a.setter
-    def a(self, v: float):
+    def a(self, v: float) -> None:
         self._a = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -119,7 +119,7 @@ class TextureColor:
     _pixels: Array[CColor]
     __slots__ = ("_width", "_height", "_pixels")
 
-    def __init__(self, width: int = 0, height: int = 0):
+    def __init__(self, width: int = 0, height: int = 0) -> None:
         self._width = 0
         self._height = 0
         self._pixels = (CColor * 0)()
@@ -133,7 +133,7 @@ class TextureColor:
     def height(self) -> int:
         return self._height
 
-    def set_dimensions(self, width: int, height: int):
+    def set_dimensions(self, width: int, height: int) -> None:
         """Resizes the pixel buffer like LibCarla: the first min(old, new)
         pixels in row-major order are kept, new ones are Color(0, 0, 0, 0)."""
         n = _texture_pixels(width, height)
@@ -150,7 +150,7 @@ class TextureColor:
         p = self._pixels[_pixel_index(self._width, self._height, x, y)]
         return Color(int(p.r), int(p.g), int(p.b), int(p.a))
 
-    def set(self, x: int, y: int, value: Color):
+    def set(self, x: int, y: int, value: Color) -> None:
         """Raises IndexError outside the texture, CarlaError for a component
         outside [0, 255]."""
         i = _pixel_index(self._width, self._height, x, y)
@@ -178,7 +178,7 @@ class TextureFloatColor:
     _pixels: Array[CFloatColor]
     __slots__ = ("_width", "_height", "_pixels")
 
-    def __init__(self, width: int = 0, height: int = 0):
+    def __init__(self, width: int = 0, height: int = 0) -> None:
         self._width = 0
         self._height = 0
         self._pixels = (CFloatColor * 0)()
@@ -192,7 +192,7 @@ class TextureFloatColor:
     def height(self) -> int:
         return self._height
 
-    def set_dimensions(self, width: int, height: int):
+    def set_dimensions(self, width: int, height: int) -> None:
         """Resizes the pixel buffer like LibCarla: the first min(old, new)
         pixels in row-major order are kept, new ones are FloatColor(0, 0, 0, 1)."""
         n = _texture_pixels(width, height)
@@ -211,7 +211,7 @@ class TextureFloatColor:
         p = self._pixels[_pixel_index(self._width, self._height, x, y)]
         return FloatColor(float(p.r), float(p.g), float(p.b), float(p.a))
 
-    def set(self, x: int, y: int, value: FloatColor):
+    def set(self, x: int, y: int, value: FloatColor) -> None:
         """Raises IndexError outside the texture. Components are stored as float32."""
         i = _pixel_index(self._width, self._height, x, y)
         self._pixels[i] = CFloatColor(_f32(value.r), _f32(value.g), _f32(value.b), _f32(value.a))

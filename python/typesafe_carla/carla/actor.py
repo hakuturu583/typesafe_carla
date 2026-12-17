@@ -154,7 +154,7 @@ class Actor:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     @property
@@ -180,7 +180,7 @@ class Actor:
         _check(tsc_actor_get_transform(self._h.ptr, out))
         return Transform._from_c(out[0])
 
-    def set_transform(self, transform: Transform):
+    def set_transform(self, transform: Transform) -> None:
         t = (CTransform * (1))()
         t[0] = transform._to_c()
         _check(tsc_actor_set_transform(self._h.ptr, t))
@@ -190,7 +190,7 @@ class Actor:
         _check(tsc_actor_get_location(self._h.ptr, out))
         return Location._from_c(out[0])
 
-    def set_location(self, location):
+    def set_location(self, location: Vector3D) -> None:
         """location: Location (a Vector3D is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_set_location,
@@ -202,7 +202,7 @@ class Actor:
         _check(tsc_actor_get_velocity(self._h.ptr, out))
         return Vector3D._from_c(out[0])
 
-    def set_target_velocity(self, velocity):
+    def set_target_velocity(self, velocity: Vector3D) -> None:
         """velocity: Vector3D, m/s (a Location is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_set_target_velocity,
@@ -223,12 +223,12 @@ class Actor:
         _check(tsc_actor_get_bounding_box(self._h.ptr, out))
         return BoundingBox._from_c(out[0])
 
-    def _vector_call(self, fn, v: Vector3D):
+    def _vector_call(self, fn: Callable[..., int], v: Vector3D) -> None:
         p = (CVector3D * (1))()
         p[0] = v._to_c()
         _check(fn(self._h.ptr, p))
 
-    def set_target_angular_velocity(self, angular_velocity):
+    def set_target_angular_velocity(self, angular_velocity: Vector3D) -> None:
         """angular_velocity: Vector3D, degrees per second (a Location is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_set_target_angular_velocity,
@@ -238,21 +238,21 @@ class Actor:
             ),
         )
 
-    def add_impulse(self, impulse):
+    def add_impulse(self, impulse: Vector3D) -> None:
         """impulse: Vector3D (a Location is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_add_impulse,
             _vector_ref(impulse, "[tsc-compat] a Location passed as a Vector3D to Actor.add_impulse"),
         )
 
-    def add_force(self, force):
+    def add_force(self, force: Vector3D) -> None:
         """force: Vector3D (a Location is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_add_force,
             _vector_ref(force, "[tsc-compat] a Location passed as a Vector3D to Actor.add_force"),
         )
 
-    def add_angular_impulse(self, angular_impulse):
+    def add_angular_impulse(self, angular_impulse: Vector3D) -> None:
         """angular_impulse: Vector3D (a Location is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_add_angular_impulse,
@@ -261,17 +261,17 @@ class Actor:
             ),
         )
 
-    def add_torque(self, torque):
+    def add_torque(self, torque: Vector3D) -> None:
         """torque: Vector3D (a Location is accepted as in the Python API)."""
         self._vector_call(
             tsc_actor_add_torque,
             _vector_ref(torque, "[tsc-compat] a Location passed as a Vector3D to Actor.add_torque"),
         )
 
-    def set_simulate_physics(self, enabled: bool = True):
+    def set_simulate_physics(self, enabled: bool = True) -> None:
         _check(tsc_actor_set_simulate_physics(self._h.ptr, int(int(enabled))))
 
-    def set_enable_gravity(self, enabled: bool = True):
+    def set_enable_gravity(self, enabled: bool = True) -> None:
         _check(tsc_actor_set_enable_gravity(self._h.ptr, int(int(enabled))))
 
     def get_angular_velocity(self) -> Vector3D:
@@ -288,12 +288,12 @@ class Actor:
         _check(tsc_actor_get_actor_state(self._h.ptr, out))
         return int(out[0])
 
-    def _flag(self, fn) -> bool:
+    def _flag(self, fn: Callable[..., int]) -> bool:
         out = (c_int32 * (1))()
         _check(fn(self._h.ptr, out))
         return int(out[0]) != 0
 
-    def _string(self, fn) -> str:
+    def _string(self, fn: Callable[..., int]) -> str:
         out = (CString * (1))()
         _check(fn(self._h.ptr, out))
         return take_string(out)
@@ -345,10 +345,10 @@ class Actor:
 
     # --- Physics (issue #19) -------------------------------------------------
 
-    def set_collisions(self, enabled: bool = True):
+    def set_collisions(self, enabled: bool = True) -> None:
         _check(tsc_actor_set_collisions(self._h.ptr, int(int(enabled))))
 
-    def enable_constant_velocity(self, velocity):
+    def enable_constant_velocity(self, velocity: Vector3D) -> None:
         """velocity: Vector3D, m/s, in the actor's local space (a Location is
         accepted as in the Python API)."""
         self._vector_call(
@@ -358,10 +358,10 @@ class Actor:
             ),
         )
 
-    def disable_constant_velocity(self):
+    def disable_constant_velocity(self) -> None:
         _check(tsc_actor_disable_constant_velocity(self._h.ptr))
 
-    def enable_constant_acceleration(self, acceleration):
+    def enable_constant_acceleration(self, acceleration: Vector3D) -> None:
         """acceleration: Vector3D, m/s^2 (a Location is accepted as in the
         Python API). CARLA ue58-dev only."""
         carla_api_missing_in("Actor.enable_constant_acceleration", "0.10.0", "ue5-dev")
@@ -373,14 +373,14 @@ class Actor:
             ),
         )
 
-    def disable_constant_acceleration(self):
+    def disable_constant_acceleration(self) -> None:
         carla_api_missing_in("Actor.disable_constant_acceleration", "0.10.0", "ue5-dev")
         _check(tsc_actor_disable_constant_acceleration(self._h.ptr))
 
     def _vector_at_call(self, fn: Callable[[_cobj, Any, Any], int], v: Vector3D, location: Location) -> None:
         _check(fn(self._h.ptr, ref(v._to_c()), ref(location._to_c())))
 
-    def add_force_at_location(self, force, location):
+    def add_force_at_location(self, force: Vector3D, location: Vector3D) -> None:
         """force: Vector3D (N); location: Location, world space, where it acts.
         (A Location as the force, or a Vector3D as the location, is accepted as
         in the Python API.)"""
@@ -392,7 +392,7 @@ class Actor:
             ),
         )
 
-    def add_impulse_at_location(self, impulse, location):
+    def add_impulse_at_location(self, impulse: Vector3D, location: Vector3D) -> None:
         """impulse: Vector3D (N*s); location: Location, world space, where it
         acts. (A Location as the impulse, or a Vector3D as the location, is
         accepted as in the Python API.)"""
@@ -410,17 +410,17 @@ class Actor:
     # One RPC each. They need LibCarla and a server newer than CARLA 0.10.0
     # (ue5-dev); otherwise they raise CarlaError.
 
-    def _names(self, fn) -> list[str]:
+    def _names(self, fn: Callable[..., int]) -> list[str]:
         out = (CStringList * (1))()
         _check(fn(self._h.ptr, out))
         return take_string_list(out)
 
-    def _transforms(self, fn) -> list[Transform]:
+    def _transforms(self, fn: Callable[..., int]) -> list[Transform]:
         out = (CTransformList * (1))()
         _check(fn(self._h.ptr, out))
         return _take_transforms(out)
 
-    def _component_transform(self, fn, component_name: str) -> Transform:
+    def _component_transform(self, fn: Callable[..., int], component_name: str) -> Transform:
         out = (CTransform * (1))()
         _check(fn(self._h.ptr, *_cstr(component_name), out))
         return Transform._from_c(out[0])
@@ -1247,7 +1247,7 @@ class Actor:
 
 
 class Vehicle(Actor):
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         super().__init__(h)
 
     def apply_control(self, control: VehicleControl) -> None:  # ty: ignore[incompatible-method-override]  # narrower than Actor's compatibility shortcut
@@ -1264,11 +1264,11 @@ class Vehicle(Actor):
         """Every physics field of the vehicle, as the Python API returns it."""
         return VehiclePhysicsControl._get(self._h.ptr)
 
-    def apply_physics_control(self, physics_control: VehiclePhysicsControl):
+    def apply_physics_control(self, physics_control: VehiclePhysicsControl) -> None:
         """Applies every field; the wheel count must match the vehicle's."""
         physics_control._apply(self._h.ptr)
 
-    def set_light_state(self, light_state: int):
+    def set_light_state(self, light_state: int) -> None:
         """light_state: VehicleLightState flags, e.g. LowBeam | Brake."""
         _check_light_state(light_state)
         _check(tsc_vehicle_set_light_state(self._h.ptr, int(light_state)))
@@ -1295,7 +1295,7 @@ class Vehicle(Actor):
         _check(tsc_vehicle_is_at_traffic_light(self._h.ptr, out))
         return int(out[0]) != 0
 
-    def set_autopilot(self, enabled: bool = True, tm_port: int = TM_DEFAULT_PORT):
+    def set_autopilot(self, enabled: bool = True, tm_port: int = TM_DEFAULT_PORT) -> None:
         _check_port("tm_port", tm_port)
         _check(tsc_vehicle_set_autopilot(self._h.ptr, int(int(enabled)), int(tm_port)))
 
@@ -1305,7 +1305,7 @@ class Vehicle(Actor):
 
         return _Vehicle__get_traffic_light(self)
 
-    def apply_ackermann_control(self, control: VehicleAckermannControl):
+    def apply_ackermann_control(self, control: VehicleAckermannControl) -> None:
         """Drives with the server's Ackermann controller until the next apply_control."""
         from .vehicle import _Vehicle__apply_ackermann_control
 
@@ -1316,17 +1316,17 @@ class Vehicle(Actor):
 
         return _Vehicle__get_ackermann_controller_settings(self)
 
-    def apply_ackermann_controller_settings(self, settings: AckermannControllerSettings):
+    def apply_ackermann_controller_settings(self, settings: AckermannControllerSettings) -> None:
         from .vehicle import _Vehicle__apply_ackermann_controller_settings
 
         return _Vehicle__apply_ackermann_controller_settings(self, settings)
 
-    def open_door(self, door_idx: VehicleDoor):
+    def open_door(self, door_idx: VehicleDoor) -> None:
         from .vehicle import _Vehicle__open_door
 
         return _Vehicle__open_door(self, door_idx)
 
-    def close_door(self, door_idx: VehicleDoor):
+    def close_door(self, door_idx: VehicleDoor) -> None:
         from .vehicle import _Vehicle__close_door
 
         return _Vehicle__close_door(self, door_idx)
@@ -1341,7 +1341,7 @@ class Vehicle(Actor):
 
         return _Vehicle__get_failure_state(self)
 
-    def show_debug_telemetry(self, enabled: bool = True):
+    def show_debug_telemetry(self, enabled: bool = True) -> None:
         """Shows the vehicle's telemetry on the server's screen."""
         from .vehicle import _Vehicle__show_debug_telemetry
 
@@ -1360,7 +1360,7 @@ class Vehicle(Actor):
 
         return _Vehicle__get_wheel_steer_angle(self, wheel_location)
 
-    def set_wheel_steer_direction(self, wheel: VehicleWheelLocation, wheel_location: float):
+    def set_wheel_steer_direction(self, wheel: VehicleWheelLocation, wheel_location: float) -> None:
         """Turns the wheel's bone to `wheel_location` degrees (visual only; the
         physics is unaffected). The names mirror the official binding: it
         leaves the wheel positional-only and calls the angle `wheel_location`."""
@@ -1368,7 +1368,7 @@ class Vehicle(Actor):
 
         return _Vehicle__set_wheel_steer_direction(self, wheel, wheel_location)
 
-    def set_wheel_animation_override(self, enabled: bool):
+    def set_wheel_animation_override(self, enabled: bool) -> None:
         """While enabled, the wheels show only the values set with
         set_wheel_steer_direction, set_wheel_pitch_angle and
         set_wheel_suspension_offset, from the pose they had. Visual only. The
@@ -1378,7 +1378,7 @@ class Vehicle(Actor):
 
         return _Vehicle__set_wheel_animation_override(self, enabled)
 
-    def set_wheel_pitch_angle(self, wheel_location: VehicleWheelLocation, angle_in_deg: float):
+    def set_wheel_pitch_angle(self, wheel_location: VehicleWheelLocation, angle_in_deg: float) -> None:
         """The wheel's spin angle, degrees (visual). CarlaError unless the wheel
         animation override is enabled."""
         from .vehicle import _Vehicle__set_wheel_pitch_angle
@@ -1392,7 +1392,7 @@ class Vehicle(Actor):
 
         return _Vehicle__get_wheel_pitch_angle(self, wheel_location)
 
-    def set_wheel_suspension_offset(self, wheel_location: VehicleWheelLocation, offset: float):
+    def set_wheel_suspension_offset(self, wheel_location: VehicleWheelLocation, offset: float) -> None:
         """The wheel's suspension offset, m along the suspension axis, positive
         when compressed (visual). CarlaError unless the override is enabled."""
         from .vehicle import _Vehicle__set_wheel_suspension_offset
@@ -1412,13 +1412,13 @@ class Vehicle(Actor):
 
         return _Vehicle__get_vehicle_bone_world_transforms(self)
 
-    def enable_carsim(self, simfile_path: str = ""):
+    def enable_carsim(self, simfile_path: str = "") -> None:
         """Needs the server's CarSim plugin; otherwise the server ignores it."""
         from .vehicle import _Vehicle__enable_carsim
 
         return _Vehicle__enable_carsim(self, simfile_path)
 
-    def use_carsim_road(self, enabled: bool):
+    def use_carsim_road(self, enabled: bool) -> None:
         """Needs the server's CarSim plugin; otherwise the server ignores it."""
         from .vehicle import _Vehicle__use_carsim_road
 
@@ -1432,7 +1432,7 @@ class Vehicle(Actor):
         powetrain_json: str = "",
         tire_json: str = "",
         base_json_path: str = "",
-    ):
+    ) -> None:
         """Needs the server's Chrono plugin; otherwise the server ignores it.
 
         `powetrain_json` is spelled as in the official Python API."""
@@ -1476,7 +1476,7 @@ class ActorList:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     def __len__(self) -> int:

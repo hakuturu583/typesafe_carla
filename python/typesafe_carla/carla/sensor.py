@@ -54,7 +54,7 @@ from ._callbacks import (
     _unregister_stream,
 )
 from ._enum import _Enum, _finish
-from ._eq import _f32, _fields_eq
+from ._eq import _fields_eq
 from ._ffi import (
     TSC_DVS_EVENT_SIZE,
     TSC_ERROR,
@@ -166,7 +166,7 @@ class SensorData:
     _info: CSensorDataInfo
     __slots__ = ("_h", "_info")
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
         out = (CSensorDataInfo * (1))()
         _check(tsc_sensor_data_get_info(h.ptr, out))
@@ -456,7 +456,7 @@ class Image(_ArrayMeasurement[_CBgra, Color]):
     _c: CImage
     __slots__ = ("_c",)
 
-    def __init__(self, data: SensorData, c: CImage):
+    def __init__(self, data: SensorData, c: CImage) -> None:
         self.data = data
         self._c = c
         self._count = int(c.width) * int(c.height)
@@ -483,7 +483,7 @@ class Image(_ArrayMeasurement[_CBgra, Color]):
     def pixel(self, x: int, y: int) -> Color:
         return _pixel_at(self._items, self.width, self.height, x, y)
 
-    def convert(self, color_converter: int):
+    def convert(self, color_converter: int) -> None:
         """Converts the pixels in place (a ColorConverter value), like the
         Python API; raw_data views see the change."""
         _check(tsc_image_convert(self.data._h.ptr, int(color_converter)))
@@ -506,7 +506,7 @@ class LidarDetection:
     _intensity: float
     __slots__ = ("_point", "_intensity")
 
-    def __init__(self, point=Location(), intensity: float = 0.0):
+    def __init__(self, point: Vector3D = Location(), intensity: float = 0.0) -> None:
         """point: Location (a Vector3D is accepted as in the Python API)."""
         self._point = _location_arg(
             point, "[tsc-compat] a Vector3D passed as a Location to LidarDetection(point)"
@@ -518,7 +518,7 @@ class LidarDetection:
         return self._intensity
 
     @intensity.setter
-    def intensity(self, v: float):
+    def intensity(self, v: float) -> None:
         self._intensity = _f32(v)
 
     @property
@@ -526,7 +526,7 @@ class LidarDetection:
         return self._point
 
     @point.setter
-    def point(self, v):
+    def point(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._point = _location_arg(v, "[tsc-compat] a Vector3D passed as a Location to LidarDetection.point")
 
@@ -557,7 +557,7 @@ class LidarMeasurement(_ArrayMeasurement[CLidarPoint, LidarDetection]):
     _c: CLidar
     __slots__ = ("_c",)
 
-    def __init__(self, data: SensorData, c: CLidar):
+    def __init__(self, data: SensorData, c: CLidar) -> None:
         self.data = data
         self._c = c
         self._count = int(c.point_count)
@@ -600,8 +600,12 @@ class SemanticLidarDetection:
     __slots__ = ("_point", "_cos_inc_angle", "object_idx", "object_tag")
 
     def __init__(
-        self, point=Location(), cos_inc_angle: float = 0.0, object_idx: int = 0, object_tag: int = 0
-    ):
+        self,
+        point: Vector3D = Location(),
+        cos_inc_angle: float = 0.0,
+        object_idx: int = 0,
+        object_tag: int = 0,
+    ) -> None:
         """point: Location (a Vector3D is accepted as in the Python API)."""
         self._point = _location_arg(
             point, "[tsc-compat] a Vector3D passed as a Location to SemanticLidarDetection(point)"
@@ -615,7 +619,7 @@ class SemanticLidarDetection:
         return self._cos_inc_angle
 
     @cos_inc_angle.setter
-    def cos_inc_angle(self, v: float):
+    def cos_inc_angle(self, v: float) -> None:
         self._cos_inc_angle = _f32(v)
 
     @property
@@ -623,7 +627,7 @@ class SemanticLidarDetection:
         return self._point
 
     @point.setter
-    def point(self, v):
+    def point(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._point = _location_arg(
             v, "[tsc-compat] a Vector3D passed as a Location to SemanticLidarDetection.point"
@@ -644,7 +648,7 @@ class SemanticLidarMeasurement(_ArrayMeasurement[CSemanticLidarDetection, Semant
     _c: CSemanticLidar
     __slots__ = ("_c",)
 
-    def __init__(self, data: SensorData, c: CSemanticLidar):
+    def __init__(self, data: SensorData, c: CSemanticLidar) -> None:
         self.data = data
         self._c = c
         self._count = int(c.point_count)
@@ -696,7 +700,7 @@ class RadarDetection:
 
     def __init__(
         self, velocity: float = 0.0, azimuth: float = 0.0, altitude: float = 0.0, depth: float = 0.0
-    ):
+    ) -> None:
         self.velocity = velocity
         self.azimuth = azimuth
         self.altitude = altitude
@@ -707,7 +711,7 @@ class RadarDetection:
         return self._velocity
 
     @velocity.setter
-    def velocity(self, v: float):
+    def velocity(self, v: float) -> None:
         self._velocity = _f32(v)
 
     @property
@@ -715,7 +719,7 @@ class RadarDetection:
         return self._azimuth
 
     @azimuth.setter
-    def azimuth(self, v: float):
+    def azimuth(self, v: float) -> None:
         self._azimuth = _f32(v)
 
     @property
@@ -723,7 +727,7 @@ class RadarDetection:
         return self._altitude
 
     @altitude.setter
-    def altitude(self, v: float):
+    def altitude(self, v: float) -> None:
         self._altitude = _f32(v)
 
     @property
@@ -731,7 +735,7 @@ class RadarDetection:
         return self._depth
 
     @depth.setter
-    def depth(self, v: float):
+    def depth(self, v: float) -> None:
         self._depth = _f32(v)
 
     def __repr__(self) -> str:
@@ -744,7 +748,7 @@ class RadarMeasurement(_ArrayMeasurement[CRadarDetection, RadarDetection]):
     _WHAT: ClassVar[str] = "radar detection"
     __slots__ = ()
 
-    def __init__(self, data: SensorData, c: CRadar):
+    def __init__(self, data: SensorData, c: CRadar) -> None:
         self.data = data
         self._count = int(c.detection_count)
         self._items = _view(CRadarDetection, c.detections, self._count, data)
@@ -769,7 +773,7 @@ class DVSEvent:
     pol: bool  # True: brightness increased
     __slots__ = ("x", "y", "t", "pol")
 
-    def __init__(self, x: int = 0, y: int = 0, t: int = 0, pol: bool = False):
+    def __init__(self, x: int = 0, y: int = 0, t: int = 0, pol: bool = False) -> None:
         self.x = x
         self.y = y
         self.t = t
@@ -888,7 +892,7 @@ class OpticalFlowPixel:
     _y: float
     __slots__ = ("_x", "_y")
 
-    def __init__(self, x: float = 0.0, y: float = 0.0):
+    def __init__(self, x: float = 0.0, y: float = 0.0) -> None:
         self.x = x
         self.y = y
 
@@ -897,7 +901,7 @@ class OpticalFlowPixel:
         return self._x
 
     @x.setter
-    def x(self, v: float):
+    def x(self, v: float) -> None:
         self._x = _f32(v)
 
     @property
@@ -905,7 +909,7 @@ class OpticalFlowPixel:
         return self._y
 
     @y.setter
-    def y(self, v: float):
+    def y(self, v: float) -> None:
         self._y = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -1001,7 +1005,7 @@ class OpticalFlowImage(_ArrayMeasurement[COpticalFlowPixel, OpticalFlowPixel]):
     _c: COpticalFlow
     __slots__ = ("_c",)
 
-    def __init__(self, data: SensorData, c: COpticalFlow):
+    def __init__(self, data: SensorData, c: COpticalFlow) -> None:
         self.data = data
         self._c = c
         self._count = int(c.pixel_count)
@@ -1043,7 +1047,7 @@ class GnssMeasurement(_Measurement):
     altitude: float
     __slots__ = ("latitude", "longitude", "altitude")
 
-    def __init__(self, data: SensorData, c: CGnss):
+    def __init__(self, data: SensorData, c: CGnss) -> None:
         self.data = data
         self.latitude = c.latitude
         self.longitude = c.longitude
@@ -1062,7 +1066,7 @@ class IMUMeasurement(_Measurement):
     compass: float  # radians from north
     __slots__ = ("_accelerometer", "_gyroscope", "compass")
 
-    def __init__(self, data: SensorData, c: CImu):
+    def __init__(self, data: SensorData, c: CImu) -> None:
         self.data = data
         self._accelerometer = Vector3D._from_c(c.accelerometer)
         self._gyroscope = Vector3D._from_c(c.gyroscope)
@@ -1090,7 +1094,7 @@ class CollisionEvent(_Measurement):
     _normal_impulse: Vector3D
     __slots__ = ("actor_id", "other_actor_id", "_normal_impulse")
 
-    def __init__(self, data: SensorData, c: CCollision):
+    def __init__(self, data: SensorData, c: CCollision) -> None:
         self.data = data
         self.actor_id = int(c.actor_id)
         self.other_actor_id = int(c.other_actor_id)
@@ -1119,7 +1123,7 @@ class ObstacleDetectionEvent(_Measurement):
     distance: float  # m
     __slots__ = ("distance",)
 
-    def __init__(self, data: SensorData, distance: float):
+    def __init__(self, data: SensorData, distance: float) -> None:
         self.data = data
         self.distance = distance
 
@@ -1141,7 +1145,7 @@ class LaneInvasionEvent(_Measurement):
     crossed_lane_markings: list[LaneMarking]
     __slots__ = ("crossed_lane_markings",)
 
-    def __init__(self, data: SensorData, markings: list[LaneMarking]):
+    def __init__(self, data: SensorData, markings: list[LaneMarking]) -> None:
         self.data = data
         self.crossed_lane_markings = markings
 
@@ -1171,7 +1175,7 @@ def _sensor_callback(callback: Callable[[SensorData], object]) -> Callable[[int]
 
 
 class Sensor(Actor):
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         super().__init__(h)
 
     def listen(
@@ -1215,7 +1219,7 @@ class Sensor(Actor):
                 self._start(queue_size if queue_size is not None else 0)
                 _register_callback(self.id, self._h, cb)
 
-    def _start(self, queue_size: int):
+    def _start(self, queue_size: int) -> None:
         """Drops any previous callback, then replaces the stream (the caller
         registers the new callback). If LibCarla fails, no callback is left."""
         if queue_size < 0:
@@ -1223,7 +1227,7 @@ class Sensor(Actor):
         _unregister_stream(self.id)
         _check(tsc_sensor_listen(self._h.ptr, queue_size))
 
-    def stop(self):
+    def stop(self) -> None:
         """Stops the stream. In callback mode, also unregisters the callback
         and discards the measurements it has not received yet. While the
         callback thread runs (start_callback_thread()), waits for the callback
@@ -1266,7 +1270,7 @@ class Sensor(Actor):
             _check(tsc_sensor_pending_count(self._h.ptr, out))
         return out[0]
 
-    def _check_polling(self, what: str):
+    def _check_polling(self, what: str) -> None:
         if self.has_callback:
             raise CarlaError(
                 f"{what}: this sensor delivers to a callback; call listen() without one to poll", TSC_ERROR
@@ -1295,12 +1299,12 @@ class Sensor(Actor):
     # (lane invasion; carla.ClientSideSensor in the Python API, which lacks
     # them) they raise ActorTypeError.
 
-    def enable_for_ros(self):
+    def enable_for_ros(self) -> None:
         """Publishes this sensor's data on the server's ROS2 bridge (the server
         must be built with ROS2; otherwise the request does nothing)."""
         _check(tsc_sensor_enable_for_ros(self._h.ptr))
 
-    def disable_for_ros(self):
+    def disable_for_ros(self) -> None:
         _check(tsc_sensor_disable_for_ros(self._h.ptr))
 
     def is_enabled_for_ros(self) -> bool:
@@ -1336,7 +1340,7 @@ class Sensor(Actor):
             _check(tsc_sensor_is_listening_gbuffer(self._h.ptr, int(id), out))
         return int(out[0]) != 0
 
-    def stop_gbuffer(self, gbuffer_id: int):
+    def stop_gbuffer(self, gbuffer_id: int) -> None:
         """Stops the texture's stream and drops its callback and undelivered data."""
         id = _gbuffer_id(gbuffer_id)
         with _Locked():  # the callback thread (issue #86): see stop()

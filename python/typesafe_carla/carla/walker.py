@@ -49,7 +49,7 @@ from ._rt import _cstr
 from .actor import Actor
 from .control import WalkerControl
 from .errors import _check
-from .geometry import Location, Transform, _location_ref
+from .geometry import Location, Transform, Vector3D, _location_ref
 from .world import World
 
 
@@ -61,7 +61,7 @@ class bone_transform:
     _transform: Transform
     __slots__ = ("name", "_transform")
 
-    def __init__(self, name: str = "", transform: Optional[Transform] = None):
+    def __init__(self, name: str = "", transform: Optional[Transform] = None) -> None:
         self.name = name
         self._transform = transform._copy() if transform is not None else Transform()
 
@@ -70,7 +70,7 @@ class bone_transform:
         return self._transform
 
     @transform.setter
-    def transform(self, v: Transform):
+    def transform(self, v: Transform) -> None:
         self._transform = v._copy()
 
     def _copy(self) -> bone_transform:
@@ -96,7 +96,7 @@ class bone_transform_out:
         world: Optional[Transform] = None,
         component: Optional[Transform] = None,
         relative: Optional[Transform] = None,
-    ):
+    ) -> None:
         self.name = name
         self._world = world._copy() if world is not None else Transform()
         self._component = component._copy() if component is not None else Transform()
@@ -107,7 +107,7 @@ class bone_transform_out:
         return self._world
 
     @world.setter
-    def world(self, v: Transform):
+    def world(self, v: Transform) -> None:
         self._world = v._copy()
 
     @property
@@ -115,7 +115,7 @@ class bone_transform_out:
         return self._component
 
     @component.setter
-    def component(self, v: Transform):
+    def component(self, v: Transform) -> None:
         self._component = v._copy()
 
     @property
@@ -123,7 +123,7 @@ class bone_transform_out:
         return self._relative
 
     @relative.setter
-    def relative(self, v: Transform):
+    def relative(self, v: Transform) -> None:
         self._relative = v._copy()
 
     def _copy(self) -> bone_transform_out:
@@ -169,7 +169,7 @@ class WalkerBoneControlIn:
         return _copies(self._bone_transforms)
 
     @bone_transforms.setter
-    def bone_transforms(self, v: list[bone_transform]):
+    def bone_transforms(self, v: list[bone_transform]) -> None:
         """Stored as a copy (new bones, new transforms), as the official setter."""
         self._bone_transforms = _copies(v)
 
@@ -186,7 +186,7 @@ class WalkerBoneControlOut:
     _bone_transforms: list[bone_transform_out]
     __slots__ = ("_bone_transforms",)
 
-    def __init__(self, bone_transforms: Optional[list[bone_transform_out]] = None):
+    def __init__(self, bone_transforms: Optional[list[bone_transform_out]] = None) -> None:
         self._bone_transforms = _copies(bone_transforms) if bone_transforms is not None else []
 
     @property
@@ -205,7 +205,7 @@ class WalkerBoneControlOut:
 
 
 class Walker(Actor):
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         super().__init__(h)
 
     def apply_control(self, control: WalkerControl) -> None:  # ty: ignore[incompatible-method-override]  # narrower than Actor's compatibility shortcut
@@ -246,7 +246,7 @@ class Walker(Actor):
         control._bone_transforms = result
         return control
 
-    def set_bones(self, bones: WalkerBoneControlIn):
+    def set_bones(self, bones: WalkerBoneControlIn) -> None:
         """Sets the custom pose: each bone's transform relative to its parent."""
         n = len(bones._bone_transforms)
         buf = (CBoneTransform * (n if n > 0 else 1))()
@@ -255,19 +255,19 @@ class Walker(Actor):
             buf[i] = CBoneTransform(*_cstr(b.name), b.transform._to_c())
         _check(tsc_walker_set_bones(self._h.ptr, buf, n))
 
-    def blend_pose(self, blend: float):
+    def blend_pose(self, blend: float) -> None:
         """0 shows the animation, 1 the custom pose."""
         _check(tsc_walker_blend_pose(self._h.ptr, blend))
 
-    def show_pose(self):
+    def show_pose(self) -> None:
         """blend_pose(1.0)"""
         _check(tsc_walker_show_pose(self._h.ptr))
 
-    def hide_pose(self):
+    def hide_pose(self) -> None:
         """blend_pose(0.0)"""
         _check(tsc_walker_hide_pose(self._h.ptr))
 
-    def get_pose_from_animation(self):
+    def get_pose_from_animation(self) -> None:
         """Copies the current animation frame into the custom pose."""
         _check(tsc_walker_get_pose_from_animation(self._h.ptr))
 
@@ -275,16 +275,16 @@ class Walker(Actor):
 class WalkerAIController(Actor):
     """Steers the walker it is attached to (spawn with attach_to=walker)."""
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         super().__init__(h)
 
-    def start(self):
+    def start(self) -> None:
         _check(tsc_walker_ai_controller_start(self._h.ptr))
 
-    def stop(self):
+    def stop(self) -> None:
         _check(tsc_walker_ai_controller_stop(self._h.ptr))
 
-    def go_to_location(self, destination):
+    def go_to_location(self, destination: Vector3D) -> None:
         """destination: Location (a Vector3D is accepted as in the Python API)."""
         p = (CVector3D * (1))()
         p[0] = _location_ref(
@@ -292,7 +292,7 @@ class WalkerAIController(Actor):
         )._to_c()
         _check(tsc_walker_ai_controller_go_to_location(self._h.ptr, p))
 
-    def set_max_speed(self, speed: float):
+    def set_max_speed(self, speed: float) -> None:
         """m/s"""
         _check(tsc_walker_ai_controller_set_max_speed(self._h.ptr, speed))
 

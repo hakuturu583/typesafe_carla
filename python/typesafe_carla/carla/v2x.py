@@ -81,7 +81,7 @@ class ItsPduHeader:
     station_id: int
     __slots__ = ("protocol_version", "message_id", "station_id")
 
-    def __init__(self, protocol_version: int = 0, message_id: int = 0, station_id: int = 0):
+    def __init__(self, protocol_version: int = 0, message_id: int = 0, station_id: int = 0) -> None:
         self.protocol_version = protocol_version
         self.message_id = message_id
         self.station_id = station_id
@@ -120,7 +120,7 @@ class ValueConfidence:
     confidence: int
     __slots__ = ("value", "confidence")
 
-    def __init__(self, value: int = 0, confidence: int = 0):
+    def __init__(self, value: int = 0, confidence: int = 0) -> None:
         self.value = value
         self.confidence = confidence
 
@@ -150,7 +150,7 @@ class ReferencePosition:
         "altitude",
     )
 
-    def __init__(self, c: CItsReferencePosition):
+    def __init__(self, c: CItsReferencePosition) -> None:
         self.latitude = c.latitude
         self.longitude = c.longitude
         self.semi_major_confidence = c.semi_major_confidence
@@ -203,7 +203,7 @@ class CenDsrcTollingZone:
     cen_dsrc_tolling_zone_id: Optional[int]
     __slots__ = ("protected_zone_latitude", "protected_zone_longitude", "cen_dsrc_tolling_zone_id")
 
-    def __init__(self, latitude: int, longitude: int, zone_id: Optional[int]):
+    def __init__(self, latitude: int, longitude: int, zone_id: Optional[int]) -> None:
         self.protected_zone_latitude = latitude
         self.protected_zone_longitude = longitude
         self.cen_dsrc_tolling_zone_id = zone_id
@@ -266,7 +266,7 @@ class BasicVehicleContainerHighFrequency:
         "cen_dsrc_tolling_zone",
     )
 
-    def __init__(self, c: CCamBasicVehicleHf):
+    def __init__(self, c: CCamBasicVehicleHf) -> None:
         self.heading = ValueConfidence._from_c(c.heading)
         self.speed = ValueConfidence._from_c(c.speed)
         self.drive_direction = c.drive_direction
@@ -388,7 +388,7 @@ class ProtectedCommunicationZone:
         "protected_zone_id",
     )
 
-    def __init__(self, c: CItsProtectedZone):
+    def __init__(self, c: CItsProtectedZone) -> None:
         self.protected_zone_type = c.protected_zone_type
         self.expiry_time = _opt(c.has_expiry_time, c.expiry_time)
         self.protected_zone_latitude = c.protected_zone_latitude
@@ -439,7 +439,7 @@ class PathPoint:
     path_delta_time: Optional[int]
     __slots__ = ("delta_latitude", "delta_longitude", "delta_altitude", "path_delta_time")
 
-    def __init__(self, c: CItsPathPoint):
+    def __init__(self, c: CItsPathPoint) -> None:
         self.delta_latitude = c.delta_latitude
         self.delta_longitude = c.delta_longitude
         self.delta_altitude = c.delta_altitude
@@ -473,7 +473,7 @@ class BasicVehicleContainerLowFrequency:
     path_history: list[PathPoint]  # [] when empty (the Python API gives None)
     __slots__ = ("vehicle_role", "exterior_lights", "path_history")
 
-    def __init__(self, vehicle_role: int, exterior_lights: int, path_history: list[PathPoint]):
+    def __init__(self, vehicle_role: int, exterior_lights: int, path_history: list[PathPoint]) -> None:
         self.vehicle_role = vehicle_role
         self.exterior_lights = exterior_lights
         self.path_history = path_history
@@ -539,7 +539,7 @@ class CAM:
 
     def __init__(
         self, c: CCamMessage, zones: list[CItsProtectedZone], points: list[CItsPathPoint], power: float
-    ):
+    ) -> None:
         """A new CAM from LibCarla's values (each CAMMessage.get() builds one)."""
         self._power = power
         self.header = ItsPduHeader._from_c(c.header)
@@ -590,7 +590,7 @@ class CAMMessage:
 
     def __init__(
         self, power: float, c: CCamMessage, zones: list[CItsProtectedZone], points: list[CItsPathPoint]
-    ):
+    ) -> None:
         self.power = power
         self._c = c
         self._zones = zones
@@ -778,7 +778,7 @@ class CustomV2XMessage:
     _power: float  # the receive power: get()["Power"] (set by CustomV2XData.get())
     __slots__ = ("header", "data", "_power")
 
-    def __init__(self, header: ItsPduHeader, data: CustomV2XBytes):
+    def __init__(self, header: ItsPduHeader, data: CustomV2XBytes) -> None:
         self.header = header
         self.data = data
         self._power = 0.0
@@ -807,7 +807,7 @@ class CustomV2XData:
     _payload: CustomV2XBytes  # never handed out: get() copies it
     __slots__ = ("power", "_header", "_payload")
 
-    def __init__(self, power: float, header: CItsHeader, payload: CustomV2XBytes):
+    def __init__(self, power: float, header: CItsHeader, payload: CustomV2XBytes) -> None:
         self.power = power
         self._header = header
         self._payload = payload

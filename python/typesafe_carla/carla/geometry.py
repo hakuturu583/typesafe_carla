@@ -11,6 +11,8 @@ from ctypes import (
 from math import sqrt
 from typing import Optional, TypeVar, overload
 
+from typing_extensions import Self
+
 from ._eq import _fields_eq
 from ._ffi import (
     CBoundingBox,
@@ -77,7 +79,7 @@ class Vector3D:
         return self._x
 
     @x.setter
-    def x(self, v: float):
+    def x(self, v: float) -> None:
         self._x = _f32(v)
 
     @property
@@ -85,7 +87,7 @@ class Vector3D:
         return self._y
 
     @y.setter
-    def y(self, v: float):
+    def y(self, v: float) -> None:
         self._y = _f32(v)
 
     @property
@@ -93,7 +95,7 @@ class Vector3D:
         return self._z
 
     @z.setter
-    def z(self, v: float):
+    def z(self, v: float) -> None:
         self._z = _f32(v)
 
     # The methods compute as LibCarla does, in float32: a single + - * / or
@@ -106,15 +108,15 @@ class Vector3D:
     def squared_length(self) -> float:
         return _dot3(self._x, self._y, self._z, self._x, self._y, self._z)
 
-    def dot(self, vector) -> float:
+    def dot(self, vector: Vector3D) -> float:
         o = _upcast_vector(vector)
         return _dot3(self._x, self._y, self._z, o._x, o._y, o._z)
 
-    def dot_2d(self, vector) -> float:
+    def dot_2d(self, vector: Vector3D) -> float:
         o = _upcast_vector(vector)
         return _dot2(self._x, self._y, o._x, o._y)
 
-    def cross(self, vector) -> Vector3D:
+    def cross(self, vector: Vector3D) -> Vector3D:
         o = _upcast_vector(vector)
         return Vector3D(
             _f32(self._y * o._z) - _f32(self._z * o._y),
@@ -131,33 +133,33 @@ class Vector3D:
         k = _f32(1.0 / n)
         return Vector3D(self._x * k, self._y * k, self._z * k)
 
-    def distance(self, vector=None, location=None) -> float:
+    def distance(self, vector: Optional[Vector3D] = None, location: Optional[Vector3D] = None) -> float:
         """Takes `vector` (Vector3D.distance's official name) or `location`
         (Location.distance's), exactly one. Not a Location override: Codon
         dispatches that virtually, which rejects keywords."""
         if (vector is None) == (location is None):
             raise TypeError("distance() takes exactly one argument: vector or location")
-        if location is None:
-            return _f32(sqrt(self.distance_squared(vector)))
-        return _f32(sqrt(self.distance_squared(location)))
+        other = location if vector is None else vector
+        assert other is not None
+        return _f32(sqrt(self.distance_squared(other)))
 
-    def distance_squared(self, vector) -> float:
+    def distance_squared(self, vector: Vector3D) -> float:
         o = _upcast_vector(vector)
         dx = _f32(o._x - self._x)
         dy = _f32(o._y - self._y)
         dz = _f32(o._z - self._z)
         return _dot3(dx, dy, dz, dx, dy, dz)
 
-    def distance_2d(self, vector) -> float:
+    def distance_2d(self, vector: Vector3D) -> float:
         return _f32(sqrt(self.distance_squared_2d(vector)))
 
-    def distance_squared_2d(self, vector) -> float:
+    def distance_squared_2d(self, vector: Vector3D) -> float:
         o = _upcast_vector(vector)
         dx = _f32(o._x - self._x)
         dy = _f32(o._y - self._y)
         return _dot2(dx, dy, dx, dy)
 
-    def get_vector_angle(self, vector) -> float:
+    def get_vector_angle(self, vector: Vector3D) -> float:
         """The angle to `vector`, in radians, as LibCarla's Math::GetVectorAngle
         (float32): NaN if either is zero, or if rounding puts the cosine of
         nearly parallel vectors outside [-1, 1]."""
@@ -171,19 +173,19 @@ class Vector3D:
     # the Vector3D `v / k`, so on a subclass variable it is a compile error.
     # The scalar is a C++ `float` in LibCarla, so it is rounded first.
 
-    def __add__(self, other) -> Vector3D:
+    def __add__(self, other: Vector3D) -> Vector3D:
         o = _upcast_vector(other)
         return Vector3D(self._x + o._x, self._y + o._y, self._z + o._z)
 
-    def __sub__(self, other) -> Vector3D:
+    def __sub__(self, other: Vector3D) -> Vector3D:
         o = _upcast_vector(other)
         return Vector3D(self._x - o._x, self._y - o._y, self._z - o._z)
 
-    def __iadd__(self, other):
+    def __iadd__(self, other: Vector3D) -> Self:
         _add_into(self, other, 1.0)
         return self
 
-    def __isub__(self, other):
+    def __isub__(self, other: Vector3D) -> Self:
         _add_into(self, other, -1.0)
         return self
 
@@ -194,7 +196,7 @@ class Vector3D:
     def __rmul__(self, k: float) -> Vector3D:
         return self * k
 
-    def __imul__(self, k: float):
+    def __imul__(self, k: float) -> Self:
         _scale_into(self, k)
         return self
 
@@ -268,7 +270,7 @@ class Vector2D:
     def _copy(self) -> Vector2D:
         return Vector2D(self._x, self._y)
 
-    def __init__(self, x: float = 0.0, y: float = 0.0):
+    def __init__(self, x: float = 0.0, y: float = 0.0) -> None:
         self._x = _f32(x)
         self._y = _f32(y)
 
@@ -277,7 +279,7 @@ class Vector2D:
         return self._x
 
     @x.setter
-    def x(self, v: float):
+    def x(self, v: float) -> None:
         self._x = _f32(v)
 
     @property
@@ -285,7 +287,7 @@ class Vector2D:
         return self._y
 
     @y.setter
-    def y(self, v: float):
+    def y(self, v: float) -> None:
         self._y = _f32(v)
 
     def squared_length(self) -> float:
@@ -379,7 +381,7 @@ class Location(Vector3D):
     """
 
     @staticmethod
-    def from_vector(v) -> Location:
+    def from_vector(v: Vector3D) -> Location:
         """v: Vector3D or Location (generic, so late-inferred arguments bind)."""
         return Location(_upcast_vector(v))
 
@@ -391,11 +393,11 @@ class Location(Vector3D):
 
     # The in-place operators again, typed: inherited, they are compiled with
     # self: Vector3D, and `t.location += v` would then not compile.
-    def __iadd__(self, other) -> Location:
+    def __iadd__(self, other: Vector3D) -> Location:
         _add_into(self, other, 1.0)
         return self
 
-    def __isub__(self, other) -> Location:
+    def __isub__(self, other: Vector3D) -> Location:
         _add_into(self, other, -1.0)
         return self
 
@@ -416,11 +418,11 @@ class Velocity(Vector3D):
         return fmt_fields("Velocity", self)
 
     # Typed in-place operators, as Location's.
-    def __iadd__(self, other) -> Velocity:
+    def __iadd__(self, other: Vector3D) -> Velocity:
         _add_into(self, other, 1.0)
         return self
 
-    def __isub__(self, other) -> Velocity:
+    def __isub__(self, other: Vector3D) -> Velocity:
         _add_into(self, other, -1.0)
         return self
 
@@ -436,11 +438,11 @@ class AngularVelocity(Vector3D):
         return fmt_fields("AngularVelocity", self)
 
     # Typed in-place operators, as Location's.
-    def __iadd__(self, other) -> AngularVelocity:
+    def __iadd__(self, other: Vector3D) -> AngularVelocity:
         _add_into(self, other, 1.0)
         return self
 
-    def __isub__(self, other) -> AngularVelocity:
+    def __isub__(self, other: Vector3D) -> AngularVelocity:
         _add_into(self, other, -1.0)
         return self
 
@@ -456,11 +458,11 @@ class Acceleration(Vector3D):
         return fmt_fields("Acceleration", self)
 
     # Typed in-place operators, as Location's.
-    def __iadd__(self, other) -> Acceleration:
+    def __iadd__(self, other: Vector3D) -> Acceleration:
         _add_into(self, other, 1.0)
         return self
 
-    def __isub__(self, other) -> Acceleration:
+    def __isub__(self, other: Vector3D) -> Acceleration:
         _add_into(self, other, -1.0)
         return self
 
@@ -569,7 +571,7 @@ class Rotation:
     _roll: float
     __slots__ = ("_pitch", "_yaw", "_roll")
 
-    def __init__(self, pitch: float = 0.0, yaw: float = 0.0, roll: float = 0.0):
+    def __init__(self, pitch: float = 0.0, yaw: float = 0.0, roll: float = 0.0) -> None:
         self._pitch = _f32(pitch)
         self._yaw = _f32(yaw)
         self._roll = _f32(roll)
@@ -579,7 +581,7 @@ class Rotation:
         return self._pitch
 
     @pitch.setter
-    def pitch(self, v: float):
+    def pitch(self, v: float) -> None:
         self._pitch = _f32(v)
 
     @property
@@ -587,7 +589,7 @@ class Rotation:
         return self._yaw
 
     @yaw.setter
-    def yaw(self, v: float):
+    def yaw(self, v: float) -> None:
         self._yaw = _f32(v)
 
     @property
@@ -595,7 +597,7 @@ class Rotation:
         return self._roll
 
     @roll.setter
-    def roll(self, v: float):
+    def roll(self, v: float) -> None:
         self._roll = _f32(v)
 
     # The basis vectors are the columns of LibCarla's rotation matrix: CARLA
@@ -755,7 +757,7 @@ class Transform:
     _rotation: Rotation
     __slots__ = ("_location", "_rotation")
 
-    def __init__(self, location=None, rotation: Optional[Rotation] = None):
+    def __init__(self, location: Optional[Vector3D] = None, rotation: Optional[Rotation] = None) -> None:
         """location: Optional[Location] (a Vector3D is accepted as in the Python API)."""
         self._location = _location_or(
             location, "[tsc-compat] a Vector3D passed as a Location to Transform(location=...)"
@@ -767,7 +769,7 @@ class Transform:
         return self._location
 
     @location.setter
-    def location(self, v):
+    def location(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._location = _location_arg(
             v, "[tsc-compat] a Vector3D passed as a Location to Transform.location"
@@ -778,7 +780,7 @@ class Transform:
         return self._rotation
 
     @rotation.setter
-    def rotation(self, r: Rotation):
+    def rotation(self, r: Rotation) -> None:
         self._rotation = _rotation_or(r)
 
     def _copy(self) -> Transform:
@@ -869,7 +871,12 @@ class BoundingBox:
     _rotation: Rotation
     __slots__ = ("_location", "_extent", "_rotation")
 
-    def __init__(self, location=None, extent=None, rotation: Optional[Rotation] = None):
+    def __init__(
+        self,
+        location: Optional[Vector3D] = None,
+        extent: Optional[Vector3D] = None,
+        rotation: Optional[Rotation] = None,
+    ) -> None:
         """location: Optional[Location], extent: Optional[Vector3D] (each accepts the
         other type as in the Python API)."""
         self._location = _location_or(
@@ -885,7 +892,7 @@ class BoundingBox:
         return self._location
 
     @location.setter
-    def location(self, v):
+    def location(self, v: Vector3D) -> None:
         """v: Location (a Vector3D is accepted, as in the Python API); stored as a copy."""
         self._location = _location_arg(
             v, "[tsc-compat] a Vector3D passed as a Location to BoundingBox.location"
@@ -896,7 +903,7 @@ class BoundingBox:
         return self._extent
 
     @extent.setter
-    def extent(self, v):
+    def extent(self, v: Vector3D) -> None:
         """v: Vector3D (a Location is accepted, as in the Python API); stored as a copy."""
         self._extent = _vector_arg(v, "[tsc-compat] a Location passed as a Vector3D to BoundingBox.extent")
 
@@ -905,7 +912,7 @@ class BoundingBox:
         return self._rotation
 
     @rotation.setter
-    def rotation(self, r: Rotation):
+    def rotation(self, r: Rotation) -> None:
         self._rotation = _rotation_or(r)
 
     def _copy(self) -> BoundingBox:
@@ -928,7 +935,7 @@ class BoundingBox:
     def __repr__(self) -> str:
         return f"BoundingBox({self.location}, {fmt_fields('Extent', self.extent)}, {self.rotation})"
 
-    def contains(self, world_point, point: Transform) -> bool:
+    def contains(self, world_point: Vector3D, point: Transform) -> bool:
         """Whether `world_point` (a Location) is inside this box placed by the
         transform `point` (box space to world; the official name). As in
         LibCarla, the box's own rotation is not applied."""
@@ -1037,7 +1044,7 @@ class Quaternion:
         return self._x
 
     @x.setter
-    def x(self, v: float):
+    def x(self, v: float) -> None:
         self._x = _f32(v)
 
     @property
@@ -1045,7 +1052,7 @@ class Quaternion:
         return self._y
 
     @y.setter
-    def y(self, v: float):
+    def y(self, v: float) -> None:
         self._y = _f32(v)
 
     @property
@@ -1053,7 +1060,7 @@ class Quaternion:
         return self._z
 
     @z.setter
-    def z(self, v: float):
+    def z(self, v: float) -> None:
         self._z = _f32(v)
 
     @property
@@ -1061,7 +1068,7 @@ class Quaternion:
         return self._w
 
     @w.setter
-    def w(self, v: float):
+    def w(self, v: float) -> None:
         self._w = _f32(v)
 
     def _from_rotation(self, rotation: Rotation) -> None:

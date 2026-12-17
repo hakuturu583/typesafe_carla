@@ -21,7 +21,7 @@ from typing import Optional
 
 from ._carla_ref import carla_api_missing_in
 from ._enum import _Enum, _finish
-from ._eq import _copies, _f32, _fields_eq
+from ._eq import _copies, _fields_eq
 from ._ffi import (
     TSC_INVALID_ARGUMENT,
     CAckermannControllerSettings,
@@ -109,7 +109,7 @@ class VehicleAckermannControl:
         speed: float = 0.0,
         acceleration: float = 0.0,
         jerk: float = 0.0,
-    ):
+    ) -> None:
         self.steer = steer
         self.steer_speed = steer_speed
         self.speed = speed
@@ -121,7 +121,7 @@ class VehicleAckermannControl:
         return self._steer
 
     @steer.setter
-    def steer(self, v: float):
+    def steer(self, v: float) -> None:
         self._steer = _f32(v)
 
     @property
@@ -129,7 +129,7 @@ class VehicleAckermannControl:
         return self._steer_speed
 
     @steer_speed.setter
-    def steer_speed(self, v: float):
+    def steer_speed(self, v: float) -> None:
         self._steer_speed = _f32(v)
 
     @property
@@ -137,7 +137,7 @@ class VehicleAckermannControl:
         return self._speed
 
     @speed.setter
-    def speed(self, v: float):
+    def speed(self, v: float) -> None:
         self._speed = _f32(v)
 
     @property
@@ -145,7 +145,7 @@ class VehicleAckermannControl:
         return self._acceleration
 
     @acceleration.setter
-    def acceleration(self, v: float):
+    def acceleration(self, v: float) -> None:
         self._acceleration = _f32(v)
 
     @property
@@ -153,7 +153,7 @@ class VehicleAckermannControl:
         return self._jerk
 
     @jerk.setter
-    def jerk(self, v: float):
+    def jerk(self, v: float) -> None:
         self._jerk = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -193,7 +193,7 @@ class AckermannControllerSettings:
         accel_kp: float = 0.0,
         accel_ki: float = 0.0,
         accel_kd: float = 0.0,
-    ):
+    ) -> None:
         self.speed_kp = speed_kp
         self.speed_ki = speed_ki
         self.speed_kd = speed_kd
@@ -206,7 +206,7 @@ class AckermannControllerSettings:
         return self._speed_kp
 
     @speed_kp.setter
-    def speed_kp(self, v: float):
+    def speed_kp(self, v: float) -> None:
         self._speed_kp = _f32(v)
 
     @property
@@ -214,7 +214,7 @@ class AckermannControllerSettings:
         return self._speed_ki
 
     @speed_ki.setter
-    def speed_ki(self, v: float):
+    def speed_ki(self, v: float) -> None:
         self._speed_ki = _f32(v)
 
     @property
@@ -222,7 +222,7 @@ class AckermannControllerSettings:
         return self._speed_kd
 
     @speed_kd.setter
-    def speed_kd(self, v: float):
+    def speed_kd(self, v: float) -> None:
         self._speed_kd = _f32(v)
 
     @property
@@ -230,7 +230,7 @@ class AckermannControllerSettings:
         return self._accel_kp
 
     @accel_kp.setter
-    def accel_kp(self, v: float):
+    def accel_kp(self, v: float) -> None:
         self._accel_kp = _f32(v)
 
     @property
@@ -238,7 +238,7 @@ class AckermannControllerSettings:
         return self._accel_ki
 
     @accel_ki.setter
-    def accel_ki(self, v: float):
+    def accel_ki(self, v: float) -> None:
         self._accel_ki = _f32(v)
 
     @property
@@ -246,7 +246,7 @@ class AckermannControllerSettings:
         return self._accel_kd
 
     @accel_kd.setter
-    def accel_kd(self, v: float):
+    def accel_kd(self, v: float) -> None:
         self._accel_kd = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -281,7 +281,7 @@ class WheelTelemetryData:
     _omega: float  # angular velocity
     __slots__ = ("_lat_slip", "_long_slip", "_omega")
 
-    def __init__(self, lat_slip: float = 0.0, long_slip: float = 0.0, omega: float = 0.0):
+    def __init__(self, lat_slip: float = 0.0, long_slip: float = 0.0, omega: float = 0.0) -> None:
         self.lat_slip = lat_slip
         self.long_slip = long_slip
         self.omega = omega
@@ -294,7 +294,7 @@ class WheelTelemetryData:
         return self._lat_slip
 
     @lat_slip.setter
-    def lat_slip(self, v: float):
+    def lat_slip(self, v: float) -> None:
         self._lat_slip = _f32(v)
 
     @property
@@ -302,7 +302,7 @@ class WheelTelemetryData:
         return self._long_slip
 
     @long_slip.setter
-    def long_slip(self, v: float):
+    def long_slip(self, v: float) -> None:
         self._long_slip = _f32(v)
 
     @property
@@ -310,7 +310,7 @@ class WheelTelemetryData:
         return self._omega
 
     @omega.setter
-    def omega(self, v: float):
+    def omega(self, v: float) -> None:
         self._omega = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -349,7 +349,7 @@ class VehicleTelemetryData:
         engine_rpm: float = 0.0,
         gear: int = 0,
         wheels: Optional[list[WheelTelemetryData]] = None,
-    ):
+    ) -> None:
         self.speed = speed
         self.steer = steer
         self.throttle = throttle
@@ -363,7 +363,7 @@ class VehicleTelemetryData:
         return self._speed
 
     @speed.setter
-    def speed(self, v: float):
+    def speed(self, v: float) -> None:
         self._speed = _f32(v)
 
     @property
@@ -371,7 +371,7 @@ class VehicleTelemetryData:
         return self._steer
 
     @steer.setter
-    def steer(self, v: float):
+    def steer(self, v: float) -> None:
         self._steer = _f32(v)
 
     @property
@@ -379,7 +379,7 @@ class VehicleTelemetryData:
         return self._throttle
 
     @throttle.setter
-    def throttle(self, v: float):
+    def throttle(self, v: float) -> None:
         self._throttle = _f32(v)
 
     @property
@@ -387,7 +387,7 @@ class VehicleTelemetryData:
         return self._brake
 
     @brake.setter
-    def brake(self, v: float):
+    def brake(self, v: float) -> None:
         self._brake = _f32(v)
 
     @property
@@ -395,7 +395,7 @@ class VehicleTelemetryData:
         return self._engine_rpm
 
     @engine_rpm.setter
-    def engine_rpm(self, v: float):
+    def engine_rpm(self, v: float) -> None:
         self._engine_rpm = _f32(v)
 
     @property
@@ -404,7 +404,7 @@ class VehicleTelemetryData:
         return _copies(self._wheels)
 
     @wheels.setter
-    def wheels(self, v: list[WheelTelemetryData]):
+    def wheels(self, v: list[WheelTelemetryData]) -> None:
         self._wheels = _copies(v)
 
     def __eq__(self, other: object) -> bool:
@@ -419,7 +419,7 @@ class VehicleTelemetryData:
         return fmt_fields("VehicleTelemetryData", self)
 
 
-def _Vehicle__apply_ackermann_control(self: Vehicle, control: VehicleAckermannControl):
+def _Vehicle__apply_ackermann_control(self: Vehicle, control: VehicleAckermannControl) -> None:
     """Drives with the server's Ackermann controller until the next apply_control."""
     c = (CVehicleAckermannControl * (1))()
     c[0] = control._to_c()
@@ -432,17 +432,19 @@ def _Vehicle__get_ackermann_controller_settings(self: Vehicle) -> AckermannContr
     return AckermannControllerSettings._from_c(out[0])
 
 
-def _Vehicle__apply_ackermann_controller_settings(self: Vehicle, settings: AckermannControllerSettings):
+def _Vehicle__apply_ackermann_controller_settings(
+    self: Vehicle, settings: AckermannControllerSettings
+) -> None:
     c = (CAckermannControllerSettings * (1))()
     c[0] = settings._to_c()
     _check(tsc_vehicle_apply_ackermann_controller_settings(self._h.ptr, c))
 
 
-def _Vehicle__open_door(self: Vehicle, door_idx: VehicleDoor):
+def _Vehicle__open_door(self: Vehicle, door_idx: VehicleDoor) -> None:
     _check(tsc_vehicle_open_door(self._h.ptr, _i32(door_idx.value, "door_idx")))
 
 
-def _Vehicle__close_door(self: Vehicle, door_idx: VehicleDoor):
+def _Vehicle__close_door(self: Vehicle, door_idx: VehicleDoor) -> None:
     _check(tsc_vehicle_close_door(self._h.ptr, _i32(door_idx.value, "door_idx")))
 
 
@@ -458,7 +460,7 @@ def _Vehicle__get_failure_state(self: Vehicle) -> VehicleFailureState:
     return VehicleFailureState(int(out[0]))
 
 
-def _Vehicle__show_debug_telemetry(self: Vehicle, enabled: bool = True):
+def _Vehicle__show_debug_telemetry(self: Vehicle, enabled: bool = True) -> None:
     """Shows the vehicle's telemetry on the server's screen."""
     _check(tsc_vehicle_show_debug_telemetry(self._h.ptr, int(int(enabled))))
 
@@ -489,14 +491,16 @@ def _Vehicle__get_wheel_steer_angle(self: Vehicle, wheel_location: VehicleWheelL
     return out[0]
 
 
-def _Vehicle__set_wheel_steer_direction(self: Vehicle, wheel: VehicleWheelLocation, wheel_location: float):
+def _Vehicle__set_wheel_steer_direction(
+    self: Vehicle, wheel: VehicleWheelLocation, wheel_location: float
+) -> None:
     """Turns the wheel's bone to `wheel_location` degrees (visual only; the
     physics is unaffected). The names mirror the official binding: it
     leaves the wheel positional-only and calls the angle `wheel_location`."""
     _check(tsc_vehicle_set_wheel_steer_direction(self._h.ptr, _i32(wheel.value, "wheel"), wheel_location))
 
 
-def _Vehicle__set_wheel_animation_override(self: Vehicle, enabled: bool):
+def _Vehicle__set_wheel_animation_override(self: Vehicle, enabled: bool) -> None:
     """While enabled, the wheels show only the values set with
     set_wheel_steer_direction, set_wheel_pitch_angle and
     set_wheel_suspension_offset, from the pose they had. Visual only. The
@@ -506,7 +510,9 @@ def _Vehicle__set_wheel_animation_override(self: Vehicle, enabled: bool):
     _check(tsc_vehicle_set_wheel_animation_override(self._h.ptr, int(int(enabled))))
 
 
-def _Vehicle__set_wheel_pitch_angle(self: Vehicle, wheel_location: VehicleWheelLocation, angle_in_deg: float):
+def _Vehicle__set_wheel_pitch_angle(
+    self: Vehicle, wheel_location: VehicleWheelLocation, angle_in_deg: float
+) -> None:
     """The wheel's spin angle, degrees (visual). CarlaError unless the wheel
     animation override is enabled."""
     carla_api_missing_in("Vehicle.set_wheel_pitch_angle", "0.10.0", "ue5-dev")
@@ -526,7 +532,9 @@ def _Vehicle__get_wheel_pitch_angle(self: Vehicle, wheel_location: VehicleWheelL
     return out[0]
 
 
-def _Vehicle__set_wheel_suspension_offset(self: Vehicle, wheel_location: VehicleWheelLocation, offset: float):
+def _Vehicle__set_wheel_suspension_offset(
+    self: Vehicle, wheel_location: VehicleWheelLocation, offset: float
+) -> None:
     """The wheel's suspension offset, m along the suspension axis, positive
     when compressed (visual). CarlaError unless the override is enabled."""
     carla_api_missing_in("Vehicle.set_wheel_suspension_offset", "0.10.0", "ue5-dev")
@@ -556,12 +564,12 @@ def _Vehicle__get_vehicle_bone_world_transforms(self: Vehicle) -> list[Transform
     return [Transform._from_c(buf[i]) for i in range(n)]
 
 
-def _Vehicle__enable_carsim(self: Vehicle, simfile_path: str = ""):
+def _Vehicle__enable_carsim(self: Vehicle, simfile_path: str = "") -> None:
     """Needs the server's CarSim plugin; otherwise the server ignores it."""
     _check(tsc_vehicle_enable_carsim(self._h.ptr, *_cstr(simfile_path)))
 
 
-def _Vehicle__use_carsim_road(self: Vehicle, enabled: bool):
+def _Vehicle__use_carsim_road(self: Vehicle, enabled: bool) -> None:
     """Needs the server's CarSim plugin; otherwise the server ignores it."""
     _check(tsc_vehicle_use_carsim_road(self._h.ptr, int(int(enabled))))
 
@@ -574,7 +582,7 @@ def _Vehicle__enable_chrono_physics(
     powetrain_json: str = "",
     tire_json: str = "",
     base_json_path: str = "",
-):
+) -> None:
     """Needs the server's Chrono plugin; otherwise the server ignores it.
 
     `powetrain_json` is spelled as in the official Python API."""

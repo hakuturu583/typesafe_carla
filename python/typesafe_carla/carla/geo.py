@@ -15,7 +15,7 @@ from ._eq import _fields_eq_exact
 from ._ffi import CGeoLocation, CGeoProjection
 from ._fmt import fmt_f
 from ._rt import _unwrap
-from .geometry import Location, _location_ref
+from .geometry import Location, Vector3D, _location_ref
 
 TSC_GEO_PROJECTION_TM = 0
 TSC_GEO_PROJECTION_UTM = 1
@@ -29,7 +29,7 @@ class GeoLocation:
     altitude: float
     __slots__ = ("latitude", "longitude", "altitude")
 
-    def __init__(self, latitude: float = 0.0, longitude: float = 0.0, altitude: float = 0.0):
+    def __init__(self, latitude: float = 0.0, longitude: float = 0.0, altitude: float = 0.0) -> None:
         self.latitude = latitude
         self.longitude = longitude
         self.altitude = altitude
@@ -69,7 +69,7 @@ class GeoEllipsoid:
     f_inv: float
     __slots__ = ("a", "f_inv")
 
-    def __init__(self, a: float = 6378137.0, f_inv: float = inf):
+    def __init__(self, a: float = 6378137.0, f_inv: float = inf) -> None:
         self.a = a
         self.f_inv = f_inv
 
@@ -97,14 +97,14 @@ class GeoOffsetTransform:
 
     def __init__(
         self, offset_x: float = 0.0, offset_y: float = 0.0, offset_z: float = 0.0, offset_hdg: float = 0.0
-    ):
+    ) -> None:
         self.offset_x = offset_x
         self.offset_y = offset_y
         self.offset_z = offset_z
         self.offset_cos_h = cos(-offset_hdg)
         self.offset_sin_h = sin(-offset_hdg)
 
-    def ApplyTransformation(self, location) -> Location:
+    def ApplyTransformation(self, location: Vector3D) -> Location:
         """As LibCarla's OffsetTransform::ApplyTransformation (float results).
 
         location: Location (a Vector3D is accepted as in the Python API)."""
@@ -199,7 +199,7 @@ class GeoProjectionTM:
         x_0: float = 0.0,
         y_0: float = 0.0,
         ellps: Optional[GeoEllipsoid] = None,
-    ):
+    ) -> None:
         self.lat_0 = lat_0
         self.lon_0 = lon_0
         self.k = k
@@ -248,7 +248,7 @@ class GeoProjectionUTM:
         north: bool = True,
         ellps: Optional[GeoEllipsoid] = None,
         offset: Optional[GeoOffsetTransform] = None,
-    ):
+    ) -> None:
         self.zone = zone
         self.north = north
         self.ellps = _ellipsoid_or_default(ellps)
@@ -285,7 +285,7 @@ class GeoProjectionWebMerc:
     ellps: GeoEllipsoid
     __slots__ = ("ellps",)
 
-    def __init__(self, ellps: Optional[GeoEllipsoid] = None):
+    def __init__(self, ellps: Optional[GeoEllipsoid] = None) -> None:
         self.ellps = _ellipsoid_or_default(ellps)
 
     def _to_c(self) -> CGeoProjection:
@@ -324,7 +324,7 @@ class GeoProjectionLCC2SP:
         x_0: float = 0.0,
         y_0: float = 0.0,
         ellps: Optional[GeoEllipsoid] = None,
-    ):
+    ) -> None:
         self.lat_0 = lat_0
         self.lat_1 = lat_1
         self.lat_2 = lat_2

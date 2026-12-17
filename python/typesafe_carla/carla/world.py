@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from ctypes import (
     c_uint32,
     c_uint64,
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Optional, overload
 
 from ._callbacks import _await_tick_callbacks, _dispatch_point
 from ._carla_ref import carla_api_missing_in
-from ._eq import _f32, _f32_eq
+from ._eq import _f32_eq
 from ._ffi import (
     TSC_NOT_FOUND,
     CTransform,
@@ -43,7 +43,7 @@ from .actor import Actor, ActorList, _make_actor
 from .blueprint import ActorBlueprint, BlueprintLibrary
 from .constants import AttachmentType
 from .errors import _actor_id, _check, _i32, _is_actor_id
-from .geometry import Transform
+from .geometry import Transform, Vector3D
 from .labels import CityObjectLabel
 from .map import Map
 from .snapshot import WorldSnapshot
@@ -113,7 +113,7 @@ class WorldSettings:
         actor_active_distance: float = 2000.0,
         spectator_as_ego: bool = True,
         adjust_signs_height_to_ground: bool = False,
-    ):
+    ) -> None:
         self.synchronous_mode = synchronous_mode
         self.no_rendering_mode = no_rendering_mode
         self.fixed_delta_seconds = fixed_delta_seconds
@@ -132,7 +132,7 @@ class WorldSettings:
         return self._max_culling_distance
 
     @max_culling_distance.setter
-    def max_culling_distance(self, v: float):
+    def max_culling_distance(self, v: float) -> None:
         self._max_culling_distance = _f32(v)
 
     @property
@@ -140,7 +140,7 @@ class WorldSettings:
         return self._tile_stream_distance
 
     @tile_stream_distance.setter
-    def tile_stream_distance(self, v: float):
+    def tile_stream_distance(self, v: float) -> None:
         self._tile_stream_distance = _f32(v)
 
     @property
@@ -148,7 +148,7 @@ class WorldSettings:
         return self._actor_active_distance
 
     @actor_active_distance.setter
-    def actor_active_distance(self, v: float):
+    def actor_active_distance(self, v: float) -> None:
         self._actor_active_distance = _f32(v)
 
     def __eq__(self, other: object) -> bool:
@@ -259,7 +259,7 @@ class World:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, h: Handle):
+    def __init__(self, h: Handle) -> None:
         self._h = h
 
     @property
@@ -456,7 +456,7 @@ class World:
 
         return _World__is_weather_enabled(self)
 
-    def set_weather(self, weather: WeatherParameters):
+    def set_weather(self, weather: WeatherParameters) -> None:
         from .weather import _World__set_weather
 
         return _World__set_weather(self, weather)
@@ -497,12 +497,12 @@ class World:
 
         return _World__get_traffic_lights_in_junction(self, junction_id)
 
-    def freeze_all_traffic_lights(self, frozen: bool):
+    def freeze_all_traffic_lights(self, frozen: bool) -> None:
         from .world_queries import _World__freeze_all_traffic_lights
 
         return _World__freeze_all_traffic_lights(self, frozen)
 
-    def reset_all_traffic_lights(self):
+    def reset_all_traffic_lights(self) -> None:
         from .world_queries import _World__reset_all_traffic_lights
 
         return _World__reset_all_traffic_lights(self)
@@ -524,7 +524,7 @@ class World:
 
         return _World__get_environment_objects(self, object_type)
 
-    def enable_environment_objects(self, env_objects_ids: list[int], enable: bool):
+    def enable_environment_objects(self, env_objects_ids: list[int], enable: bool) -> None:
         """Shows or hides environment objects by id (EnvironmentObject.id)."""
         from .world_queries import _World__enable_environment_objects
 
@@ -535,41 +535,45 @@ class World:
 
         return _World__get_names_of_all_objects(self)
 
-    def cast_ray(self, initial_location, final_location) -> list[LabelledPoint]:
+    def cast_ray(self, initial_location: Vector3D, final_location: Vector3D) -> list[LabelledPoint]:
         """Every hit between the two locations, nearest first."""
         from .world_queries import _World__cast_ray
 
         return _World__cast_ray(self, initial_location, final_location)
 
-    def project_point(self, location, direction, search_distance: float = 10000.0) -> Optional[LabelledPoint]:
+    def project_point(
+        self, location: Vector3D, direction: Vector3D, search_distance: float = 10000.0
+    ) -> Optional[LabelledPoint]:
         """The first hit from location along direction (a Vector3D), or None."""
         from .world_queries import _World__project_point
 
         return _World__project_point(self, location, direction, search_distance)
 
-    def ground_projection(self, location, search_distance: float = 10000.0) -> Optional[LabelledPoint]:
+    def ground_projection(
+        self, location: Vector3D, search_distance: float = 10000.0
+    ) -> Optional[LabelledPoint]:
         """The first hit straight down from location, or None."""
         from .world_queries import _World__ground_projection
 
         return _World__ground_projection(self, location, search_distance)
 
-    def load_map_layer(self, map_layers: int):
+    def load_map_layer(self, map_layers: int) -> None:
         """Loads the MapLayer flags given (for the "_Opt" maps)."""
         from .world_queries import _World__load_map_layer
 
         return _World__load_map_layer(self, map_layers)
 
-    def unload_map_layer(self, map_layers: int):
+    def unload_map_layer(self, map_layers: int) -> None:
         from .world_queries import _World__unload_map_layer
 
         return _World__unload_map_layer(self, map_layers)
 
-    def set_pedestrians_seed(self, seed: int):
+    def set_pedestrians_seed(self, seed: int) -> None:
         from .world_queries import _World__set_pedestrians_seed
 
         return _World__set_pedestrians_seed(self, seed)
 
-    def set_pedestrians_cross_factor(self, percentage: float):
+    def set_pedestrians_cross_factor(self, percentage: float) -> None:
         """The fraction (0..1) of pedestrians that may cross roads."""
         from .world_queries import _World__set_pedestrians_cross_factor
 
@@ -581,7 +585,7 @@ class World:
 
         return _World__get_imu_sensor_gravity(self)
 
-    def set_imu_sensor_gravity(self, gravity: float):
+    def set_imu_sensor_gravity(self, gravity: float) -> None:
         """Raises CarlaError with LibCarla 0.10.0, which lacks it (ue5-dev has it)."""
         from .world_queries import _World__set_imu_sensor_gravity
 
@@ -599,12 +603,12 @@ class World:
 
         return _World__get_publish_tf(self)
 
-    def set_publish_tf(self, publish_tf: bool):
+    def set_publish_tf(self, publish_tf: bool) -> None:
         from .world_queries import _World__set_publish_tf
 
         return _World__set_publish_tf(self, publish_tf)
 
-    def spawn_custom_mesh(self, vertices: list[float], triangles: list[int], material: str = "grass"):
+    def spawn_custom_mesh(self, vertices: list[float], triangles: list[int], material: str = "grass") -> None:
         """Spawns a static mesh: vertices holds x, y, z per vertex (world
         frame, meters), triangles three vertex indices per triangle."""
         from .world_queries import _World__spawn_custom_mesh
@@ -648,7 +652,7 @@ class World:
 
         _World__set_sky_light_map(self, _sky_panorama(width, height, pixels), intensity, face_size)
 
-    def clear_sky_light_map(self):
+    def clear_sky_light_map(self) -> None:
         from .world_queries import _World__clear_sky_light_map
 
         return _World__clear_sky_light_map(self)
@@ -658,14 +662,16 @@ class World:
 
         return _World__has_sky_light_map(self)
 
-    def apply_color_texture_to_object(self, object_name: str, material_parameter: int, texture: TextureColor):
+    def apply_color_texture_to_object(
+        self, object_name: str, material_parameter: int, texture: TextureColor
+    ) -> None:
         from .world_queries import _World__apply_color_texture_to_object
 
         return _World__apply_color_texture_to_object(self, object_name, material_parameter, texture)
 
     def apply_color_texture_to_objects(
         self, objects_name_list: list[str], material_parameter: int, texture: TextureColor
-    ):
+    ) -> None:
         """material_parameter: a MaterialParameter. Names: get_names_of_all_objects()."""
         from .world_queries import _World__apply_color_texture_to_objects
 
@@ -673,14 +679,14 @@ class World:
 
     def apply_float_color_texture_to_object(
         self, object_name: str, material_parameter: int, texture: TextureFloatColor
-    ):
+    ) -> None:
         from .world_queries import _World__apply_float_color_texture_to_object
 
         return _World__apply_float_color_texture_to_object(self, object_name, material_parameter, texture)
 
     def apply_float_color_texture_to_objects(
         self, objects_name_list: list[str], material_parameter: int, texture: TextureFloatColor
-    ):
+    ) -> None:
         from .world_queries import _World__apply_float_color_texture_to_objects
 
         return _World__apply_float_color_texture_to_objects(
@@ -694,7 +700,7 @@ class World:
         emissive_texture: TextureFloatColor,
         normal_texture: TextureFloatColor,
         ao_roughness_metallic_emissive_texture: TextureFloatColor,
-    ):
+    ) -> None:
         from .world_queries import _World__apply_textures_to_object
 
         return _World__apply_textures_to_object(
@@ -713,7 +719,7 @@ class World:
         emissive_texture: TextureFloatColor,
         normal_texture: TextureFloatColor,
         ao_roughness_metallic_emissive_texture: TextureFloatColor,
-    ):
+    ) -> None:
         from .world_queries import _World__apply_textures_to_objects
 
         return _World__apply_textures_to_objects(
@@ -725,7 +731,7 @@ class World:
             ao_roughness_metallic_emissive_texture,
         )
 
-    def on_tick(self, callback, queue_size: Optional[int] = None) -> int:
+    def on_tick(self, callback: Callable[[WorldSnapshot], object], queue_size: Optional[int] = None) -> int:
         """Calls callback(snapshot: WorldSnapshot) for every world tick, and
         returns an id for remove_on_tick().
 
@@ -742,7 +748,7 @@ class World:
 
         return _World__on_tick(self, callback, queue_size)
 
-    def remove_on_tick(self, callback_id: int):
+    def remove_on_tick(self, callback_id: int) -> None:
         """Removes an on_tick callback of this world's client (also one
         registered before load_world) and drops its undelivered snapshots.
         An unknown id is ignored, as in LibCarla."""

@@ -84,7 +84,9 @@ class ContentPackInfo:
     maps: list[str]
     __slots__ = ("name", "version", "base_release", "path", "mounted", "maps")
 
-    def __init__(self, name: str, version: str, base_release: str, path: str, mounted: bool, maps: list[str]):
+    def __init__(
+        self, name: str, version: str, base_release: str, path: str, mounted: bool, maps: list[str]
+    ) -> None:
         self.name = name
         self.version = version
         self.base_release = base_release
@@ -141,7 +143,7 @@ class OpendriveGenerationParameters:
         smooth_junctions: bool = True,
         enable_mesh_visibility: bool = True,
         enable_pedestrian_navigation: bool = True,
-    ):
+    ) -> None:
         self.vertex_distance = vertex_distance
         self.max_road_length = max_road_length
         self.wall_height = wall_height
@@ -173,7 +175,7 @@ def _category(c: str) -> int:
     return ord(c)
 
 
-def _stop_destroyed_gbuffers(commands: list[Command]):
+def _stop_destroyed_gbuffers(commands: list[Command]) -> None:
     """G-buffer streams of sensors a DestroyActor will destroy stop before the
     batch is sent (see _callbacks._stop_gbuffers)."""
     for c in commands:
@@ -185,7 +187,7 @@ class Client:
     _h: Handle
     __slots__ = ("_h",)
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 2000, worker_threads: int = 0):
+    def __init__(self, host: str = "127.0.0.1", port: int = 2000, worker_threads: int = 0) -> None:
         """Creates a client. Like LibCarla, no connection is made until the first call.
         `worker_threads` is the number of asynchronous threads LibCarla spawns at
         construction (0: one per hardware thread), as in LibCarla and Python;
@@ -197,7 +199,7 @@ class Client:
         _check(tsc_client_create(*_cstr(host), int(port), worker_threads, out))
         self._h = Handle(out[0])
 
-    def set_timeout(self, seconds: float):
+    def set_timeout(self, seconds: float) -> None:
         _check(tsc_client_set_timeout(self._h.ptr, seconds))
 
     def get_timeout(self) -> float:
@@ -293,7 +295,7 @@ class Client:
         _check(tsc_client_unmount_content_pack(self._h.ptr, *_cstr(name), out))
         return out[0] != int(0)
 
-    def request_file(self, name: str):
+    def request_file(self, name: str) -> None:
         """Downloads one file from the server into the files base folder."""
         _check(tsc_client_request_file(self._h.ptr, *_cstr(name)))
 
@@ -303,7 +305,7 @@ class Client:
         _check(tsc_client_set_files_base_folder(self._h.ptr, *_cstr(path), out))
         return int(out[0]) != 0
 
-    def apply_batch(self, commands: list[Command], do_tick: bool = False):
+    def apply_batch(self, commands: list[Command], do_tick: bool = False) -> None:
         """Sends all commands in one RPC without waiting for their results."""
         records, n = _flatten(commands)
         _stop_destroyed_gbuffers(commands)  # registry steps lock themselves (#86)
@@ -368,7 +370,7 @@ class Client:
             )
         return take_string(out)
 
-    def stop_recorder(self):
+    def stop_recorder(self) -> None:
         _check(tsc_client_stop_recorder(self._h.ptr))
 
     def show_recorder_file_info(self, name: str, show_all: bool = False) -> str:
@@ -436,16 +438,16 @@ class Client:
             _check(rc)
         return take_string(out)
 
-    def stop_replayer(self, keep_actors: bool = False):
+    def stop_replayer(self, keep_actors: bool = False) -> None:
         _check(tsc_client_stop_replayer(self._h.ptr, int(int(keep_actors))))
 
-    def set_replayer_time_factor(self, time_factor: float = 1.0):
+    def set_replayer_time_factor(self, time_factor: float = 1.0) -> None:
         _check(tsc_client_set_replayer_time_factor(self._h.ptr, time_factor))
 
-    def set_replayer_ignore_hero(self, ignore_hero: bool):
+    def set_replayer_ignore_hero(self, ignore_hero: bool) -> None:
         _check(tsc_client_set_replayer_ignore_hero(self._h.ptr, int(int(ignore_hero))))
 
-    def set_replayer_ignore_spectator(self, ignore_spectator: bool):
+    def set_replayer_ignore_spectator(self, ignore_spectator: bool) -> None:
         _check(tsc_client_set_replayer_ignore_spectator(self._h.ptr, int(int(ignore_spectator))))
 
     def get_trafficmanager(self, port: int = TM_DEFAULT_PORT) -> TrafficManager:
