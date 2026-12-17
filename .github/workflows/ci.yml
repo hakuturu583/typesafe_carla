@@ -162,8 +162,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/node" && cd "$RUNNER_TEMP/node"
           npm install --no-save "pyodide@${{ steps.v.outputs.PYODIDE_VERSION }}"
+          # The package's pure-Python dependency: no micropip network in Node.
+          python3 -m pip download --no-deps -d wheels typing_extensions
           cp "$GITHUB_WORKSPACE"/pyodide/tests/{smoke.mjs,slice.py} .
-          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl
+          node smoke.mjs "$GITHUB_WORKSPACE"/dist-pyodide/*.whl --with wheels/typing_extensions-*.whl
       - uses: actions/upload-artifact@v4
         with:
           name: typesafe-carla-pyodide
