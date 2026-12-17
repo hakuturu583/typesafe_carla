@@ -1,12 +1,15 @@
 # typesafe_carla
 
-A statically typed CARLA client for [Codon](https://github.com/exaloop/codon).
-Programs written against it are type-checked by the Codon compiler before they
-run, and they call LibCarla through a narrow C ABI. CPython and the `carla`
-Python package are not involved.
+A statically typed CARLA (UE5) client for Python. `import typesafe_carla.carla
+as carla` has the CARLA Python API's names, and every function is annotated
+precisely (`py.typed`), so a type checker such as
+[ty](https://github.com/astral-sh/ty) finds a wrong argument or a method the
+actor does not have before the program runs. It calls LibCarla through a
+narrow C ABI (`ctypes` over `libtypesafe_carla_ffi.so`); the official `carla`
+package is not involved.
 
 ```python
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 
 client = carla.Client("localhost", 2000)
 world = client.get_world()
@@ -14,10 +17,13 @@ vehicle = world.get_actors()[0].as_vehicle()
 vehicle.apply_control(carla.VehicleControl(throttle=0.2, steer=0.0))
 
 vehicle.apply_control(carla.Transform())
-# error: 'Transform' does not match expected type 'VehicleControl'   <- at compile time
+# ty: error[invalid-argument-type] Argument to bound method `Vehicle.apply_control` is incorrect:
+#     Expected `VehicleControl`, found `Transform`
 ```
 
-See [docs/design.md](docs/design.md) for the full design.
+Version 1.0 removed Codon: earlier releases were a Codon library with a
+bundled compiler (`typesafe-codon`). See [docs/migration.md](docs/migration.md).
+The design is in [docs/design.md](docs/design.md).
 
 ## Status
 
@@ -28,7 +34,7 @@ Milestones (design section 43):
 | 0: proof of concept | ✅ verified against a CARLA 0.10.0 server |
 | 1: usable vehicle API | ✅ verified against a CARLA 0.10.0 server |
 | 2: sensors | ✅ verified against a CARLA 0.10.0 server |
-| 3: distribution | ✅ release pipeline verified end to end (manylinux wheels from CI, clean-container `uv sync` → `build` → `./main` against a CARLA server); publishing to PyPI needs the one-time setup in [docs/releasing.md](docs/releasing.md) |
+| 3: distribution | ✅ release pipeline verified end to end (manylinux wheels from CI, clean-container `uv sync` → `build` → `./main` against a CARLA server with the Codon releases; since 1.0 `tests/distribution/clean_env.sh` checks `uv sync` → `ty check` → `python main.py`); publishing to PyPI needs the one-time setup in [docs/releasing.md](docs/releasing.md) |
 | 4: broader compatibility | ✅ verified against a CARLA 0.10.0 server |
 | 5: binding generation | ✅ 252 C ABI functions generated from `bindings/*.yaml`, spec validated against LibCarla 0.10.0 and ue5-dev with libclang, [coverage report](docs/coverage.md) |
 
@@ -36,7 +42,7 @@ Milestones (design section 43):
 |---|---|
 | Client | `Client` (`host="127.0.0.1"`, `port=2000`, `worker_threads=0`), `set_timeout`, `get_timeout`, `get_world`, `load_world` (`map_layers`: `MapLayer` flags), `reload_world`, `get_server_version`, `get_client_version`, `apply_batch`, `apply_batch_sync`, `get_trafficmanager`, `generate_opendrive_world` (+ `OpendriveGenerationParameters`), `get_available_maps`, `load_world_if_different` (`map_layers`; → `Optional[World]`), file transfer: `get_required_files`, `request_file`, `set_files_base_folder`; recorder: `start_recorder`, `stop_recorder`, `show_recorder_file_info`, `show_recorder_collisions`, `show_recorder_actors_blocked`, `replay_file`, `stop_replayer`, `set_replayer_time_factor`, `set_replayer_ignore_hero`, `set_replayer_ignore_spectator`; CARLA ue58-dev and 1.0 only: `get_content_packs`, `mount_content_pack(path)` (→ `ContentPackInfo`: `name`, `version`, `base_release`, `path`, `mounted`, `maps`), `unmount_content_pack(name)` (→ `bool`) |
 | World | `id`, `get_actors` (also `get_actors(actor_ids: List[int])`: unknown ids are left out), `get_actor` (→ `Optional[Actor]`), `get_blueprint_library`, `spawn_actor`, `try_spawn_actor` (→ `Optional[Actor]`; both with `attach_to`, `attachment_type`), `tick`, `wait_for_tick`, `get_snapshot`, `get_map`, `get_settings`, `apply_settings`, `get_weather` / `set_weather` / `is_weather_enabled`, `get_random_location_from_navigation` (→ `Optional`), `debug` (`DebugHelper`: `draw_point`, `draw_line`, `draw_arrow`, `draw_box`, `draw_string`, `clear_debug_shape` / `clear_debug_string` (LibCarla ue5-dev)), `get_spectator`, traffic lights and signs: `get_traffic_light_from_opendrive_id` (→ `Optional[TrafficLight]`), `get_traffic_sign(landmark)` (→ `Optional[TrafficSign]`), `get_traffic_light(landmark)` (→ `Optional[TrafficLight]`), `get_traffic_lights_from_waypoint`, `get_traffic_lights_in_junction`, `freeze_all_traffic_lights`, `reset_all_traffic_lights`; `get_vehicles_light_states` (→ `Dict[int, int]`); environment: `get_environment_objects` (`EnvironmentObject`), `enable_environment_objects`, `get_level_bbs`, `get_names_of_all_objects` (`CityObjectLabel`); queries: `cast_ray`, `project_point` / `ground_projection` (→ `Optional[LabelledPoint]`); `load_map_layer` / `unload_map_layer` (`MapLayer`); `set_pedestrians_seed`, `set_pedestrians_cross_factor`, `get_imu_sensor_gravity` / `set_imu_sensor_gravity` (LibCarla ue5-dev); CARLA ue58-dev and 1.0 only: `get_ego_spawn_points`, `get_publish_tf` / `set_publish_tf`, `WorldSettings.adjust_signs_height_to_ground`, `spawn_custom_mesh(vertices, triangles, material="grass")`, `set_sky_light_map` (a `TextureFloatColor` panorama, or `width, height, pixels`), `clear_sky_light_map`, `has_sky_light_map`; `on_tick` / `remove_on_tick` (dispatched like sensor callbacks); textures: `apply_color_texture_to_object(s)`, `apply_float_color_texture_to_object(s)`, `apply_textures_to_object(s)`; CARLA ue58-dev only: `get_static_actors` (the actors that branch leaves out of the per-tick world snapshot -- static props, traffic signs and lights, AI walker controllers -- which `get_actors` still lists) |
-| Actor | `id`, `type_id`, `is_alive`, `bounding_box`, `get/set_transform`, `get/set_location`, `get_velocity`, `set_target_velocity`, `get_acceleration`, `get_angular_velocity`, `destroy`, `set_target_angular_velocity`, `add_impulse`, `add_force`, `add_angular_impulse`, `add_torque`, `set_simulate_physics`, `set_enable_gravity`, `get_world` (issue #33); issue #19: `actor_state` (`ActorState`), `is_active`, `is_dormant`, `attributes` (`Dict[str, str]`), `parent` (→ `Optional[Actor]`), `semantic_tags` (`List[int]` of `CityObjectLabel`), `get_actor_name`, `get_actor_class_name`, `set_collisions`, `enable_constant_velocity` / `disable_constant_velocity`, `add_force_at_location`, `add_impulse_at_location`, `apply_texture` (`TextureColor` / `TextureFloatColor`, `MaterialParameter`), skeleton queries `get_bone_names`, `get_bone_world_transforms`, `get_bone_relative_transforms`, `get_component_names`, `get_component_world_transform`, `get_component_relative_transform`, `get_socket_names`, `get_socket_world_transforms`, `get_socket_relative_transforms` (LibCarla newer than 0.10.0 only, see below); checked `as_vehicle` / `as_sensor` / `as_walker` / `as_walker_ai_controller` / `as_traffic_light` / `as_traffic_sign`; the methods of Vehicle, Walker, WalkerAIController, TrafficLight, TrafficSign (`trigger_volume`, for signs and lights) and Sensor, as in the Python API (on a plain `Actor` only; checked at run time, `ActorTypeError` on the wrong kind; compile errors with `--strict`); CARLA ue58-dev and 1.0 only: `enable_constant_acceleration` / `disable_constant_acceleration` |
+| Actor | `id`, `type_id`, `is_alive`, `bounding_box`, `get/set_transform`, `get/set_location`, `get_velocity`, `set_target_velocity`, `get_acceleration`, `get_angular_velocity`, `destroy`, `set_target_angular_velocity`, `add_impulse`, `add_force`, `add_angular_impulse`, `add_torque`, `set_simulate_physics`, `set_enable_gravity`, `get_world` (issue #33); issue #19: `actor_state` (`ActorState`), `is_active`, `is_dormant`, `attributes` (`Dict[str, str]`), `parent` (→ `Optional[Actor]`), `semantic_tags` (`List[int]` of `CityObjectLabel`), `get_actor_name`, `get_actor_class_name`, `set_collisions`, `enable_constant_velocity` / `disable_constant_velocity`, `add_force_at_location`, `add_impulse_at_location`, `apply_texture` (`TextureColor` / `TextureFloatColor`, `MaterialParameter`), skeleton queries `get_bone_names`, `get_bone_world_transforms`, `get_bone_relative_transforms`, `get_component_names`, `get_component_world_transform`, `get_component_relative_transform`, `get_socket_names`, `get_socket_world_transforms`, `get_socket_relative_transforms` (LibCarla newer than 0.10.0 only, see below); checked `as_vehicle` / `as_sensor` / `as_walker` / `as_walker_ai_controller` / `as_traffic_light` / `as_traffic_sign`; the methods of Vehicle, Walker, WalkerAIController, TrafficLight, TrafficSign (`trigger_volume`, for signs and lights) and Sensor, as in the Python API (on a plain `Actor` only; checked at run time, `ActorTypeError` on the wrong kind; `@deprecated`, so a type checker reports them); CARLA ue58-dev and 1.0 only: `enable_constant_acceleration` / `disable_constant_acceleration` |
 | Vehicle | `apply_control`, `get_control`, `set_autopilot`, `get_physics_control` / `apply_physics_control` (every LibCarla UE5 field), `set_light_state` / `get_light_state` (`VehicleLightState`), `get_speed_limit`, `get_traffic_light_state`, `is_at_traffic_light`, `get_traffic_light` (→ `Optional`); issue #20: `apply_ackermann_control` (`VehicleAckermannControl`), `get_ackermann_controller_settings` / `apply_ackermann_controller_settings` (`AckermannControllerSettings`), `open_door` / `close_door` (`VehicleDoor`), `get_failure_state` (`VehicleFailureState`; every CARLA ref but ue58-dev, which dropped it from the per-tick actor records), `get_telemetry_data` (`VehicleTelemetryData`, `WheelTelemetryData`; LibCarla ue5-dev only), `show_debug_telemetry`, `get_wheel_steer_angle` / `set_wheel_steer_direction` (`VehicleWheelLocation`), `get_vehicle_bone_world_transforms` (LibCarla ue5-dev only), CARLA ue58-dev and 1.0 only: `set_wheel_animation_override`, `set_wheel_pitch_angle` / `get_wheel_pitch_angle`, `set_wheel_suspension_offset` / `get_wheel_suspension_offset`, `enable_carsim`, `use_carsim_road`, `enable_chrono_physics` (server plugins) |
 | Walkers | `Walker` (`apply_control(WalkerControl)`, `get_control`; issue #20: `get_bones` (→ `WalkerBoneControlOut` of `bone_transform_out`), `set_bones` (`WalkerBoneControlIn` of `bone_transform` or `(name, Transform)` pairs), `blend_pose`, `show_pose`, `hide_pose`, `get_pose_from_animation`), `WalkerAIController` (`start`, `stop`, `go_to_location`, `set_max_speed`) |
 | Traffic signs | `TrafficSign` (`trigger_volume`; CARLA ue58-dev and 1.0 only: `get_stop_waypoints`, `get_affected_lane_waypoints`, which `TrafficLight` has on every ref), from `as_traffic_sign()` on a traffic sign or a traffic light (issue #19) |
@@ -46,16 +52,16 @@ Milestones (design section 43):
 | Weather | `WeatherParameters` (all 14 fields; LibCarla's 23 named presets as class attributes, `WeatherParameters.ClearNoon` & co., shared objects as in the Python API, and as copies through `WeatherParameters.preset("ClearNoon")`) |
 | Map | `carla.Map(name, xodr_content)` (client-side, from an OpenDRIVE string), `name`, `get_spawn_points`, `get_waypoint` (→ `Optional[Waypoint]`), `get_waypoint_xodr` (→ `Optional[Waypoint]`), `generate_waypoints`, `to_opendrive`, `save_to_disk`, `cook_in_memory_map`, `get_topology`, `get_crosswalks`, `get_all_landmarks`, `get_all_landmarks_of_type`, `get_all_landmarks_from_id`, `get_landmark_group`; geo-referencing: `get_georeference`, `transform_to_geolocation`, and with CARLA ue5-dev `get_geoprojection`, `geolocation_to_transform` and explicit projections (`GeoLocation`, `GeoEllipsoid`, `GeoOffsetTransform`, `GeoProjectionTM` / `UTM` / `WebMerc` / `LCC2SP`, `GeoProjection`); `LaneType`, `Junction` (`id`, `bounding_box`, `get_waypoints`); CARLA ue58-dev and 1.0 only: `get_roads`, `get_road`, `get_lane_section`, `get_lane` (→ `Optional`), `get_junctions`, `get_junction_by_id` (→ `Optional[Junction]`) |
 | Waypoint | `id`, `transform`, `road_id`, `section_id`, `lane_id`, `s`, `is_junction`, `is_intersection`, `junction_id`, `lane_width`, `lane_type`, `lane_change` (`LaneChange`), `left_lane_marking` / `right_lane_marking` (→ `Optional[LaneMarking]`: `LaneMarkingType`, `LaneMarkingColor`), `is_rht`, `next`, `previous`, `next_until_lane_end`, `previous_until_lane_start`, `get_left_lane` / `get_right_lane` / `get_junction` (→ `Optional`), `get_landmarks`, `get_landmarks_of_type`; CARLA ue58-dev and 1.0 only: `get_road`, `get_lane` (→ `Optional`) |
-| Road, LaneSection, Lane | CARLA ue58-dev's (and 1.0's) road model (a compile error in a program built for ue5-dev or 0.10.0). `Road`: `id`, `name`, `length`, `is_junction`, `junction_id`, `is_rht`, `successor_id`, `predecessor_id`, `get_next_road` / `get_previous_road`, `get_lanes(s, lane_type)`, `get_lane(section_id, lane_id)`, `get_lane_at(s, lane_id)`, `get_sections`, `get_section` / `get_section_at`, `get_junction`, `get_transform_at(s)`, `get_waypoints_at(s, lane_type)`, `get_waypoints(distance, lane_type)`; `LaneSection`: `id`, `road_id`, `s_start`, `length`, `get_road`, `get_lanes`, `get_lane`, `contains_lane`, `get_next_section` / `get_previous_section`; `Lane`: `id`, `road_id`, `section_id`, `type`, `length`, `s_start`, `level`, `is_straight`, `is_positive_direction`, `get_road`, `get_section`, `get_width(s)`, `get_transform(s)`, `get_right_lane` / `get_left_lane`, `get_next_lane` / `get_previous_lane`, `get_waypoint(s)`, `get_waypoints(distance)`; `Junction` gains `get_connecting_roads`, `get_adjacent_roads`, `get_entry_lanes` / `get_exit_lanes`, `get_entry_waypoints` / `get_exit_waypoints`. Lookups that find nothing return `None` |
+| Road, LaneSection, Lane | CARLA ue58-dev's (and 1.0's) road model (`NotImplementedError` with the ue5-dev or 0.10.0 library). `Road`: `id`, `name`, `length`, `is_junction`, `junction_id`, `is_rht`, `successor_id`, `predecessor_id`, `get_next_road` / `get_previous_road`, `get_lanes(s, lane_type)`, `get_lane(section_id, lane_id)`, `get_lane_at(s, lane_id)`, `get_sections`, `get_section` / `get_section_at`, `get_junction`, `get_transform_at(s)`, `get_waypoints_at(s, lane_type)`, `get_waypoints(distance, lane_type)`; `LaneSection`: `id`, `road_id`, `s_start`, `length`, `get_road`, `get_lanes`, `get_lane`, `contains_lane`, `get_next_section` / `get_previous_section`; `Lane`: `id`, `road_id`, `section_id`, `type`, `length`, `s_start`, `level`, `is_straight`, `is_positive_direction`, `get_road`, `get_section`, `get_width(s)`, `get_transform(s)`, `get_right_lane` / `get_left_lane`, `get_next_lane` / `get_previous_lane`, `get_waypoint(s)`, `get_waypoints(distance)`; `Junction` gains `get_connecting_roads`, `get_adjacent_roads`, `get_entry_lanes` / `get_exit_lanes`, `get_entry_waypoints` / `get_exit_waypoints`. Lookups that find nothing return `None` |
 | Landmark | every field of the Python API (`id`, `name`, `type`, `road_id`, `s`, `t`, `distance`, `orientation` (`LandmarkOrientation`), `h_offset`, `pitch`, `roll`, `is_dynamic`, ...), `waypoint` (→ `Optional[Waypoint]`), `get_lane_validities`; `LandmarkType` |
 | Snapshots | `WorldSnapshot` (`id`, `frame` / `frame_count`, `timestamp`, `elapsed_seconds`, `delta_seconds`, `platform_timestamp`, `find` → `Optional`, `has_actor`, indexing, iteration), `ActorSnapshot`, `Timestamp` (`frame` / `frame_count`) |
-| Sensors | `Actor.as_sensor()` (checked), `Sensor.listen(callback)` (dispatched on the program's thread at `tick` / `wait_for_tick` / `carla.dispatch_sensor_callbacks()`, or on the callback thread: `carla.start_callback_thread()` / `stop_callback_thread()` / `callback_thread_running()`, issue #86), `Sensor.listen(queue_size)` / `stop` / `destroy` / `poll` (→ `Optional[SensorData]`) / `wait_for_data` / `has_callback` / `pending_count` / `dropped_count`, `enable_for_ros` / `disable_for_ros` / `is_enabled_for_ros`, `listen_to_gbuffer` / `is_listening_gbuffer` / `stop_gbuffer` (`GBufferTextureID`; issue #33); `SensorData` (`frame`, `frame_number`, `timestamp`, `transform`) with checked `as_image()` / `as_lidar()` / `as_semantic_lidar()` / `as_radar()` / `as_gnss()` / `as_imu()` / `as_collision()` / `as_obstacle()` / `as_lane_invasion()` / `as_dvs()` / `as_optical_flow()`; `Image` (`raw_data` → read-only `RawData` view, zero-copy `raw_data_ptr()`, indexing and iteration → `Color`, `pixel`, `convert(ColorConverter)`, `save_to_disk(path, ColorConverter)` as PNG), `ColorConverter` (`Raw`, `Depth`, `LogarithmicDepth`, `CityScapesPalette`), `LidarMeasurement` (`raw_data`, zero-copy `raw_data_ptr()` / `raw_points()`, iteration, `get_point_count`, `save_to_disk` as PLY), `SemanticLidarMeasurement` / `SemanticLidarDetection`, `RadarMeasurement` / `RadarDetection`, `DVSEventArray` / `DVSEvent` (`to_image`, `to_array`, `to_array_x/y/t/pol`), `OpticalFlowImage` / `OpticalFlowPixel` (`get_color_coded_flow` → `FakeImage`) — all zero-copy views of LibCarla's buffers; `GnssMeasurement`, `IMUMeasurement`, `CollisionEvent` / `ObstacleDetectionEvent` (`actor`, `other_actor` → `Optional[Actor]`, `distance`), `LaneInvasionEvent` (`crossed_lane_markings` → `List[LaneMarking]`, `actor`), `LaneInvasionSensor`, `ServerSideSensor`, `ClientSideSensor`, `LaneMarking` / `LaneMarkingType` / `LaneMarkingColor` / `LaneChange`; V2X (issue #42, LibCarla ue5-dev only): `Sensor.send(CustomV2XBytes)` / `send(str)`, `as_cam_event()` → `CAMEvent` (`get_message_count`, indexing, iteration → `CAMMessage`: `power`, `get()` → typed `CAM`), `as_custom_v2x_event()` → `CustomV2XEvent` (→ `CustomV2XData`: `power`, `get()` → `CustomV2XMessage`), `CustomV2XBytes` (`get_string` / `set_string` / `get_bytes` / `set_bytes` / `data_size` / `max_data_size` / `get`); the Python API's dict keys on every `get()` result, resolved at compile time (`get()["Message"]["Message"]["DataSize"]`, issue #85) |
+| Sensors | `Actor.as_sensor()` (checked), `Sensor.listen(callback)` (dispatched on the program's thread at `tick` / `wait_for_tick` / `carla.dispatch_sensor_callbacks()`, or on the callback thread: `carla.start_callback_thread()` / `stop_callback_thread()` / `callback_thread_running()`, issue #86), `Sensor.listen(queue_size)` / `stop` / `destroy` / `poll` (→ `Optional[SensorData]`) / `wait_for_data` / `has_callback` / `pending_count` / `dropped_count`, `enable_for_ros` / `disable_for_ros` / `is_enabled_for_ros`, `listen_to_gbuffer` / `is_listening_gbuffer` / `stop_gbuffer` (`GBufferTextureID`; issue #33); `SensorData` (`frame`, `frame_number`, `timestamp`, `transform`) with checked `as_image()` / `as_lidar()` / `as_semantic_lidar()` / `as_radar()` / `as_gnss()` / `as_imu()` / `as_collision()` / `as_obstacle()` / `as_lane_invasion()` / `as_dvs()` / `as_optical_flow()`; `Image` (`raw_data` → read-only `RawData` view, zero-copy `raw_data_ptr()`, indexing and iteration → `Color`, `pixel`, `convert(ColorConverter)`, `save_to_disk(path, ColorConverter)` as PNG), `ColorConverter` (`Raw`, `Depth`, `LogarithmicDepth`, `CityScapesPalette`), `LidarMeasurement` (`raw_data`, zero-copy `raw_data_ptr()` / `raw_points()`, iteration, `get_point_count`, `save_to_disk` as PLY), `SemanticLidarMeasurement` / `SemanticLidarDetection`, `RadarMeasurement` / `RadarDetection`, `DVSEventArray` / `DVSEvent` (`to_image`, `to_array`, `to_array_x/y/t/pol`), `OpticalFlowImage` / `OpticalFlowPixel` (`get_color_coded_flow` → `FakeImage`) — all zero-copy views of LibCarla's buffers; `GnssMeasurement`, `IMUMeasurement`, `CollisionEvent` / `ObstacleDetectionEvent` (`actor`, `other_actor` → `Optional[Actor]`, `distance`), `LaneInvasionEvent` (`crossed_lane_markings` → `List[LaneMarking]`, `actor`), `LaneInvasionSensor`, `ServerSideSensor`, `ClientSideSensor`, `LaneMarking` / `LaneMarkingType` / `LaneMarkingColor` / `LaneChange`; V2X (issue #42, LibCarla ue5-dev only): `Sensor.send(CustomV2XBytes)` / `send(str)`, `as_cam_event()` → `CAMEvent` (`get_message_count`, indexing, iteration → `CAMMessage`: `power`, `get()` → typed `CAM`), `as_custom_v2x_event()` → `CustomV2XEvent` (→ `CustomV2XData`: `power`, `get()` → `CustomV2XMessage`), `CustomV2XBytes` (`get_string` / `set_string` / `get_bytes` / `set_bytes` / `data_size` / `max_data_size` / `get`); the Python API's dict keys on every `get()` result, type-checked per literal key (`get()["Message"]["Message"]["DataSize"]`, issue #85) |
 | Batch commands | `carla.command.SpawnActor(...).then(...)`, `FutureActor`, `DestroyActor`, `ApplyVehicleControl`, `ApplyWalkerControl`, `ApplyTransform`, `ApplyLocation`, `ApplyTargetVelocity`, `ApplyTargetAngularVelocity`, `ApplyImpulse`, `ApplyForce`, `ApplyAngularImpulse`, `ApplyTorque`, `SetAutopilot`, `SetSimulatePhysics`, `SetEnableGravity`, `SetVehicleLightState`, `SetTrafficLightState`, `ApplyVehicleAckermannControl`, `ShowDebugTelemetry`, `ApplyVehiclePhysicsControl`, `ApplyWalkerState`; `CommandResponse` |
 | Blueprints | `BlueprintLibrary` (`find`, `filter`, `filter_by_attribute`, indexing, iteration), `ActorBlueprint` (`id`, `tags`, `has_tag`, `match_tags`, `has_attribute`, `get_attribute`, `set_attribute`, `len()` and iteration over its attributes), `ActorAttribute` (typed `as_bool/as_int/as_float/as_str/as_color`, `int()` / `float()` / `bool()`, `recommended_values`) |
 | Values | `TextureColor`, `TextureFloatColor`, `FloatColor`, `MaterialParameter`, `CityObjectLabel`, `ActorState` (issue #19), `MapLayer`, `EnvironmentObject`, `LabelledPoint` (issue #21), `Location`, `Rotation` (`get_forward_vector` / `get_right_vector` / `get_up_vector`, `get_normalized`), `Transform` (`get_forward_vector` / `get_right_vector` / `get_up_vector`, `get_matrix`, `get_inverse_matrix`, `transform` (a point or a list of points, in place), `transform_vector`), `Vector2D` (`length`, `squared_length`, `make_unit_vector`), `Vector3D`, `Velocity`, `AngularVelocity`, `Acceleration`, `Quaternion`, `BoundingBox` (`contains`, `get_local_vertices`, `get_world_vertices`), `VehicleControl`, `VehiclePhysicsControl` and `WheelPhysicsControl` (all fields: curves, gear ratios, wheels), `WorldSettings` (every LibCarla field, including `max_culling_distance`, `deterministic_ragdolls`, `tile_stream_distance`, `actor_active_distance`, `spectator_as_ego`), `Color`, `VehicleAckermannControl`, `AckermannControllerSettings`, `VehicleTelemetryData`, `WheelTelemetryData`, `WalkerBoneControlIn` / `WalkerBoneControlOut`, `bone_transform` / `bone_transform_out`; enumerations `VehicleDoor`, `VehicleWheelLocation`, `VehicleFailureState`, `AttachmentType`; constants `GBufferTextureID` |
 | Errors | `CarlaError`, `TimeoutError`, `ActorTypeError`, `VersionError` (plus `IndexError` for lookups by key or index) |
 | Sensor sources | ABI 5.3: a plugin (`TYPESAFE_CARLA_SENSOR_PLUGIN`, or a package's `typesafe_carla.sensor_plugins` entry point) can supply the measurements and ROS 2 output of the sensors it claims instead of the CARLA server, with no change to the program (`listen`, `poll`, `wait_for_data`, `enable_for_ros`); used by [carla_canvas](https://github.com/hakuturu583/carla_canvas) to swap CARLA's camera/LiDAR rendering for 3D Gaussian splatting or another renderer over gRPC ([design](docs/design.md#sensor-sources-abi-53)) |
-| Tooling | `typesafe-codon` launcher, `typesafe-carla-toolchain` (bundled Codon), uv workspace + `uv.lock`, CI, PyPI release workflow, binding generator ([docs/bindgen.md](docs/bindgen.md)) |
+| Tooling | typed package (`py.typed`, checked with ty and ruff), uv + `uv.lock`, CI, PyPI release workflow, binding generator ([docs/bindgen.md](docs/bindgen.md)) |
 
 Notes on issue #22 (map, waypoint, landmark and traffic light gaps):
 - **Geo projections need CARLA ue5-dev.** `get_georeference` and
@@ -83,7 +89,7 @@ Notes on issue #22 (map, waypoint, landmark and traffic light gaps):
   be mirrored, so they can disagree with the client's `transform_to_geolocation`.
 - `get_geoprojection()` returns a `GeoProjection`, a Union of the four
   projection classes; tell them apart with `isinstance`. Projection arguments
-  are checked at compile time (a Union parameter would accept anything).
+  are type-checked (a Union parameter would accept anything).
 - `Waypoint.is_rht` is always `True` with CARLA 0.10.0, which has no
   left-hand traffic (its lane markings use the right-hand layout).
 - `Landmark.waypoint` is `None` for landmarks from `Map.get_all_landmarks*`,
@@ -111,12 +117,12 @@ Notes on issue #22 (map, waypoint, landmark and traffic light gaps):
 
 Notes on issue #23 (Client, Traffic Manager, blueprint, debug and value-type gaps):
 - **Rotation convention follows LibCarla.** CARLA ue5-dev flipped the sign of the pitch and roll terms of `Rotation`'s basis vectors and of `Transform`'s matrices relative to 0.10.0 (yaw-only rotations are the same). `get_forward_vector`, `get_right_vector`, `get_up_vector`, `get_matrix`, `get_inverse_matrix`, `transform`, `transform_vector` and `BoundingBox`'s methods take the rotation matrix from the LibCarla this library is built from, as the official Python API built from the same sources does; the rest of the math is Codon. `Quaternion` (only in ue5-dev's LibCarla and Python API) is pure Codon with ue5-dev's math, so with a LibCarla 0.10.0 build its basis vectors can differ from `Rotation`'s for a non-zero pitch or roll.
-- **ue5-dev only.** `TrafficManager.global_large_vehicle_wide_turn` / `vehicle_large_vehicle_wide_turn` and `DebugHelper.clear_debug_shape` / `clear_debug_string` are a compile error in a program built for CARLA 0.10.0, whose LibCarla has no such functions (a `CarlaError` at run time with `TYPESAFE_CARLA_CHECK_REF=none` or from Python; [docs/usage.md](docs/usage.md#which-carla)). Clearing also needs a server with those RPCs (newer than 0.10.0).
+- **ue5-dev only.** `TrafficManager.global_large_vehicle_wide_turn` / `vehicle_large_vehicle_wide_turn` and `DebugHelper.clear_debug_shape` / `clear_debug_string` raise `NotImplementedError` in a program running on built for CARLA 0.10.0, whose LibCarla has no such functions (a `CarlaError` at run time with `TYPESAFE_CARLA_CHECK_REF=none` or from Python; [docs/usage.md](docs/usage.md#which-carla)). Clearing also needs a server with those RPCs (newer than 0.10.0).
 - **Typed results.** `Client.load_world_if_different` returns the new `World`, or `None` when the map is already loaded (the Python API always returns `None`). `TrafficManager.get_next_action` returns a `(road option, Waypoint)` tuple and `get_all_actions` a list of them (Python: two-element lists). `set_route` raises `CarlaError` for an unknown road option name (Python sends an invalid code). `get_next_action` / `get_all_actions` raise `IndexError` when there is no plan (a vehicle this Traffic Manager does not drive yet, or a shut-down Traffic Manager), with every LibCarla: ue5-dev returns an empty plan there and 0.10.0 throws. They need a Traffic Manager in this process: LibCarla's `TrafficManagerServer` binds these RPCs without returning the result (an upstream bug), so a remote one cannot answer. `Transform.transform(point)` returns the same type it is given (Python: a `Vector3D`); like Python it also transforms the point in place.
 - **Files.** `get_required_files(download=True)` and `request_file` write into the files base folder on this machine (`~/carlaCache/` by default, `<folder>/<LibCarla version>/<file>`), like the Python API.
 - **`WorldSettings()`** has the Python API's defaults (`deterministic_ragdolls=False`, `tile_stream_distance=3000`, `actor_active_distance=2000`, `spectator_as_ego=True`); `apply_settings` sends every field, so `world.apply_settings(carla.WorldSettings(synchronous_mode=True))` also resets the server's culling and streaming fields to these defaults, as in the Python API; modify the result of `get_settings()` to keep them.
 - **Constants only.** `GBufferTextureID` is defined; `Sensor.listen_to_gbuffer` and its companions take it (issue #33).
-- **`AttachmentType` is a distinct type like `VehicleDoor`** (issue #34): an int is a compile error and a value outside the enumeration raises `CarlaError`, from `try_spawn_actor` too. The batch `command.SpawnActor` has no attachment type, as in the Python API.
+- **`AttachmentType` is a distinct type like `VehicleDoor`** (issue #34): an int is a type error and a value outside the enumeration raises `CarlaError`, from `try_spawn_actor` too. The batch `command.SpawnActor` has no attachment type, as in the Python API.
 
 Notes on issue #21 (World API gaps):
 - **`on_tick` callbacks run on the program's thread**, like sensor callbacks:
@@ -155,7 +161,7 @@ Notes on issue #21 (World API gaps):
   does not check). `FloatColor` channels are stored as float32.
 
 Notes on Milestone 4:
-- **C ABI 2.0.** `tsc_command_t` gained a field (walker speed), an incompatible change made before the first release. The Codon module checks the major version on import.
+- **C ABI 2.0.** `tsc_command_t` gained a field (walker speed), an incompatible change made before the first release. The Python package checks the major version when it loads the library.
 - **Weather depends on the server.** It can be disabled there: CARLA 0.10.0 (the Docker image used for testing) reports `is_weather_enabled() == False`, and `set_weather` has no effect, exactly as with the official Python API.
 - **Traffic Manager.** It runs inside LibCarla in the client process. In synchronous mode, call `tm.set_synchronous_mode(True)` as well.
 - **Enumerations.** `TrafficLightState`, `VehicleLightState` and `LaneType` are integer constants, as in the Python API (`VehicleLightState` values combine with `|`).
@@ -163,22 +169,23 @@ Notes on Milestone 4:
   `names` (member name → member) and `values` (value → member; where members
   share a value, the last one declared, e.g. `LaneMarkingColor.values[0]` is
   `White`). The integer enumerations (`TrafficLightState`, `LaneType`,
-  `CityObjectLabel`, ...) are each the one instance of a class whose fields are
-  the members, so `names` / `values` come from one shared implementation
-  (`_enum.codon`); a misspelt member is a compile error naming that class
-  (`'_TrafficLightState' object has no attribute 'Purple'`). Their `names` and
-  `values` build a new dict on each access; in the Python API they are shared
-  class attributes. The members are the same as the official CARLA 0.10.0
+  `CityObjectLabel`, ...) are `IntEnum` classes (`IntFlag` for the bit flags),
+  so `names` / `values` come from one shared implementation (`_enum.py`); a
+  misspelt member is a type error (`Class TrafficLightState has no attribute
+  Purple`). `names` and `values` are class attributes, as in the Python API.
+  The members are the same as the official CARLA 0.10.0
   module's (checked by `tests/test_runtime.py`).
 
 Notes on issue #20 (Vehicle and Walker API gaps):
 - **Typed enumerations.** `VehicleDoor`, `VehicleWheelLocation` and `VehicleFailureState`
   are distinct types, not `int` constants (unlike `TrafficLightState` and the bit-flag
   enumerations): `vehicle.open_door(carla.VehicleWheelLocation.FL_Wheel)` and
-  `vehicle.open_door(0)` do not compile. The official API rejects an `int` there too.
+  `vehicle.open_door(0)` are type errors. The official API rejects an `int` there too.
   `int(carla.VehicleDoor.All)` gives the value. `VehicleDoor` has the Python API's
   members (`FL`, `FR`, `RL`, `RR`, `All`); LibCarla's `Hood` and `Trunk` have no named
-  members, as in the Python API; their raw values 4 and 5 (`carla.VehicleDoor(4)`) pass through.
+  members, as in the Python API, and `carla.VehicleDoor(4)` raises `ValueError` (the Python API
+  accepts any int there). As `IntEnum`s, members print as their value with `str()` on Python
+  3.11+ (`str(carla.VehicleDoor.RL)` is `"2"`, the Python API's is `"RL"`); use `.name`.
 - **Depends on the LibCarla version.** `Vehicle.get_telemetry_data()` and
   `Vehicle.get_vehicle_bone_world_transforms()` call LibCarla methods that ue5-dev has
   and CARLA 0.10.0 does not. Built against LibCarla 0.10.0, they raise `CarlaError`
@@ -209,7 +216,8 @@ Notes on issue #20 (Vehicle and Walker API gaps):
 
 Notes on Milestone 5:
 - **Generated plumbing, hand-written API.** 252 C ABI functions are generated from
-  `bindings/*.yaml`: the C declarations, the C++ shim and the Codon FFI. Each one is a handle check,
+  `bindings/*.yaml`: the C declarations and the C++ shim (the Python `ctypes` declarations are
+  generated from the header, `tools/ffi_ctypes.py`). Each one is a handle check,
   argument conversions and a single LibCarla call. The ABI is unchanged; libclang compared every
   prototype and struct size before and after the migration. See [docs/bindgen.md](docs/bindgen.md).
 - **Validated against LibCarla.** `tools.bindgen validate` parses the shim with libclang
@@ -221,11 +229,11 @@ Notes on Milestone 5:
 Notes on Milestone 2:
 - **No callbacks on LibCarla threads (design §15).** LibCarla's threads only fill a per-sensor queue. `listen(callback)` runs the callback on the program's own thread, at `World.tick()`, `World.wait_for_tick()`, `Client.apply_batch(_sync)(do_tick=True)` and `carla.dispatch_sensor_callbacks()`; or, after `carla.start_callback_thread()` (issue #86), on one background thread as soon as data arrives, as the Python API does. Its queue is unbounded by default. `stop()`, `destroy()` (through any handle) and batch `DestroyActor` unregister it. `listen()` / `listen(queue_size)` is polling mode: the program reads a bounded queue (64 by default) with `poll()` / `wait_for_data()`, and the oldest measurement is dropped when it is full (`dropped_count`). `queue_size=0` means unbounded in both modes. Call `stop()` (or destroy the sensor) when done.
 - **Zero copy (design §16).** `Image.raw_data_ptr()` (BGRA) and `LidarMeasurement.raw_points()` point into LibCarla's buffer and stay valid while the measurement object is alive. The `raw_data` property (issue #78) is a read-only view of the same bytes that keeps the measurement alive itself.
-- `World.spawn_actor(..., attach_to=...)` accepts any actor subclass (e.g. a `Vehicle`) or an `Optional` of one, and rejects non-actors at compile time.
+- `World.spawn_actor(..., attach_to=...)` accepts any actor subclass (e.g. a `Vehicle`) or an `Optional` of one; a non-actor is a type error.
 
 Notes on Milestone 1:
 - **Physics control.** `VehiclePhysicsControl` and `WheelPhysicsControl` have every field of LibCarla UE5's `rpc::VehiclePhysicsControl` / `rpc::WheelPhysicsControl` (identical in 0.10.0 and ue5-dev), with the Python API's names and LibCarla's defaults: the torque and steering curves and each wheel's `lateral_slip_graph` (`List[Vector2D]`), `forward_gear_ratios` / `reverse_gear_ratios` (`List[float]`; the official 0.10.0 Python API cannot read or set these), the engine, transmission, chassis and suspension scalars, and the `uint8_t` codes (`differential_type`, `axle_type`, ...) as `int` in [0, 255]. The list fields are values, as in the Python API: `pc.wheels`, `pc.torque_curve`, ... return a new list of copies on each read, so change the list and assign it back (`wheels = pc.wheels; wheels[0].wheel_radius = 40.0; pc.wheels = wheels`); `pc.wheels[0].wheel_radius = 40.0` changes only a copy. `apply_physics_control` reads the vehicle's current control and overwrites every field, so fields a newer LibCarla adds keep the server's values; the wheel count must match the vehicle's. CARLA 0.10.0 applies changes a few frames later, ignores per-wheel fields such as `max_brake_torque`, `max_steer_angle`, `wheel_radius` and `cornering_stiffness`, and puts two default keys in front of every curve it is given (so each apply grows `torque_curve` and `steering_curve` by two points), all exactly as the official Python API reads back.
-- **Batch commands.** As in the Python API, a command's actor (and `SpawnActor`'s parent) is an `Actor` of any kind or its id, given positionally or by the official keywords `actor_id=` / `actor=` (`parent_id=` / `parent=`); passing both, or neither, is a compile error. An `Optional` actor such as `world.get_actor(id)` is accepted too and raises `CarlaError` when it is `None` at run time; a literal `None` (on which the official 0.10.0 module crashes), an `Optional[int]` or any other type is a compile error. Unlike the official overloads, either keyword takes either form (`actor_id=vehicle` works). Every constructor returns one `Command` type, so one list can mix command kinds. `SetAutopilot` in `apply_batch_sync` also registers the vehicle with the Traffic Manager, like the Python API. `ApplyVehiclePhysicsControl` copies the control when the command is made and sends all of it; unlike `Vehicle.apply_physics_control()`, it cannot check the wheel count against the vehicle's.
+- **Batch commands.** As in the Python API, a command's actor (and `SpawnActor`'s parent) is an `Actor` of any kind or its id, given positionally or by the official keywords `actor_id=` / `actor=` (`parent_id=` / `parent=`); passing both, or neither, is a type error. A literal `None` (on which the official 0.10.0 module crashes) or any other type is a type error too; an `Optional` actor such as `world.get_actor(id)` must be narrowed first. Unlike the official overloads, either keyword takes either form (`actor_id=vehicle` works). Every constructor returns one `Command` type, so one list can mix command kinds. `SetAutopilot` in `apply_batch_sync` also registers the vehicle with the Traffic Manager, like the Python API. `ApplyVehiclePhysicsControl` copies the control when the command is made and sends all of it; unlike `Vehicle.apply_physics_control()`, it cannot check the wheel count against the vehicle's.
 
 ### Supported CARLA versions
 
@@ -256,8 +264,8 @@ commit on or before that day; `<version>-<CARLA ref>-<YYYYMMDD>` (e.g.
 Only `CMakeLists.txt`, `CMake/` and `LibCarla/` are fetched, as a shallow,
 blob-filtered, sparse checkout (a few MB, not the multi-GB repository). A
 moving branch is re-fetched only on `-DTSC_CARLA_REFRESH=ON`. The ref and the
-resolved commit are compiled in: `typesafe-codon info`,
-`carla.libcarla_git_ref()` / `carla.libcarla_git_commit()` in Codon, and
+resolved commit are compiled in: `carla.libcarla_git_ref()` /
+`carla.libcarla_git_commit()`, `typesafe_carla.paths.native_info()`, and
 `_native/BUILD_INFO.json` in the wheel. When the ref is a commit SHA resolved
 from a branch or tag (CI and releases build that way), `TSC_CARLA_REF_NAME`
 names that branch or tag, and it is what is recorded as the ref: e.g.
@@ -267,7 +275,7 @@ The fetched LibCarla gets the fixes in
 [`cmake/carla-patches`](cmake/carla-patches/README.md) that upstream does not
 have yet (e.g. the Traffic Manager's `InMemoryMap` leak); a
 `TSC_CARLA_SOURCE_DIR` tree is used as it is. The patch id is recorded next to
-the commit (`BUILD_INFO.json`, `typesafe-codon info`, a LibCarla prebuilt's
+the commit (`BUILD_INFO.json`, `typesafe_carla.paths.native_info()`, a LibCarla prebuilt's
 manifest and name).
 
 A client must match its server's branch, because what the two send each other
@@ -281,12 +289,12 @@ together, so `get_actors`, `get_actor`, `is_alive`, `get_transform`, the
 semantic tags and `destroy` behave as before; `World.get_static_actors()`
 (that branch only) lists what left the snapshot, and only `get_snapshot()` and
 `on_tick()` see the shorter list. The same change dropped the vehicle failure
-state from the actor records, so `Vehicle.get_failure_state()` is a compile
-error in a program built for `ue58-dev` (`_carla_ref.codon`) and `TSC_ERROR`
-in one that is not built for a particular ref.
+state from the actor records, so `Vehicle.get_failure_state()` raises
+`NotImplementedError` with the `ue58-dev` library (`_carla_ref.py`).
 
 | typesafe_carla | ABI | Codon | Python | CARLA | Platform | Tested |
 |---|---|---|---|---|---|---|
+| 1.0.0 | 5.4 | none | ≥ 3.10 | UE5: `ue5-dev` (default), `ue58-dev`, `1.0` | Linux x86_64 and aarch64 (manylinux_2_28) | the mock suites and CARLA's `unit` tests in CI on every ref |
 | 0.1.0 | 4.5 | 0.19.x | ≥ 3.10 (launcher only) | UE5: `ue5-dev` (default), `0.10.0` | Linux x86_64: Ubuntu 22.04 (GCC 11), 24.04 (GCC 13), 26.04 (GCC 15); Linux aarch64: Ubuntu 24.04 (GCC 13); PyPI wheels for both (manylinux_2_28) | `0.10.0`: integration and compatibility tests pass against a CARLA 0.10.0 server (x86_64). `ue5-dev` and `0.10.0`: build, link and pass the C ABI tests in CI on each of those Ubuntu LTS releases with its default GCC |
 
 ### Backends
@@ -299,33 +307,26 @@ in one that is not built for a particular ref.
   depends only on libstdc++/libc and exports only the `tsc_*` functions.
 * **`mock`**: an in-memory stand-in for LibCarla (`native/mock`) with the same
   class and method signatures, a fake "server" per `host:port`, and a toy
-  vehicle model. It is used for the compile and runtime test suites and for
+  vehicle model. It is used for the type-check and runtime test suites and for
   development without CARLA. It is not a simulator.
 
-`typesafe-codon info` and `typesafe_carla.backend()` report which one you
-have.
+`typesafe_carla.carla.backend()` and `typesafe_carla.paths.native_info()`
+report which one you have.
 
 ## Installation
 
 See [docs/usage.md](docs/usage.md) for using typesafe_carla from your own
-project. Once it is published:
+project:
 
 ```sh
 uv add typesafe-carla        # or: pip install typesafe-carla
-uv run typesafe-codon run main.py
+uv run python main.py
 ```
 
-Python 3.10 or newer (CI tests 3.10 and 3.14). Python only runs the
-`typesafe-codon` launcher; your programs are compiled by Codon.
-`typesafe-carla` depends on `typesafe-carla-toolchain`, which bundles a
-pinned Codon. Requirements and building for another CARLA ref are in
-[docs/usage.md](docs/usage.md); the release process is in
-[docs/releasing.md](docs/releasing.md).
-
-### From CPython: `import typesafe_carla.carla as carla`
-
-CPython programs (a scenario framework, a test harness) use the same library
-with the CARLA Python API's names, in place of the `carla` package:
+Python 3.10 or newer (CI tests 3.10 and 3.14). The wheel carries the typed
+package and a native library per CARLA ref; nothing is compiled at install or
+import time. Programs (a scenario framework, a test harness, a script) use the
+CARLA Python API's names, in place of the `carla` package:
 
 ```python
 import typesafe_carla.carla as carla
@@ -334,34 +335,18 @@ client = carla.Client("localhost", 2000)
 world = client.get_world()
 ```
 
-`typesafe_carla.carla` is the library compiled with `codon build --pyext`
-(`typesafe_carla.pycarla`; CARLA's own PythonAPI tests run unmodified on it,
-see below). **The released wheel carries it prebuilt**
-(`typesafe_carla/carla/_prebuilt`, added by the release workflow): `pip
-install typesafe-carla` imports it with nothing to compile. One build serves
-every Python 3.10+: Codon's output does not depend on the Python version, and
-the package finds the native library and the Codon runtime at run time.
-
-Where no prebuilt package matches the installation (a source checkout, an
-sdist install, edited Codon sources, another `typesafe-carla-toolchain`
-release), the first import builds it instead, into
-`~/.cache/typesafe_carla/pycarla/<version>-<key>`; that takes 15 to 50 minutes
-and ~14 GB of memory and needs `cc`. `typesafe-codon pycarla` does the same
-ahead of time (and says so when the wheel's build already applies). When the
-wheel's prebuilt package is there but does not match, the import first says
-why: the installed files that differ from what the wheel installed (checked
-against its RECORD; e.g. an installation edited through uv's hardlinked
-cache: `uv cache clean typesafe-carla`, then reinstall), or the toolchain
-release it was built with. Like the prebuilt package, a cache build finds the
-native library and the Codon runtime of the importing installation at run
-time, so `<key>` covers only what it is compiled from (the Codon sources, the
-generator, the Codon toolchain): every virtual environment with the same
-`typesafe-carla` and toolchain shares one build.
-`TYPESAFE_CARLA_PYCARLA_DIR` chooses the build directory (and wins over the
-prebuilt package), and `TYPESAFE_CARLA_PYCARLA_BUILD=0` makes a missing build
-an `ImportError` instead of a build (`python/typesafe_carla/carla_build.py`).
 It does not take the `carla` import name, so it can sit next to the official
-package.
+package. Check programs with a type checker; with ty, make the `deprecated`
+rule an error so the Python-API compatibility shortcuts are reported too
+([Writing new scenarios](#writing-new-scenarios-use-the-statically-checked-style)):
+
+```sh
+uv run ty check --error deprecated main.py
+```
+
+Requirements and building for another CARLA ref are in
+[docs/usage.md](docs/usage.md); the release process is in
+[docs/releasing.md](docs/releasing.md).
 
 A measurement's `raw_data` is a read-only `memoryview` of the measurement's
 own bytes, as in CARLA's Python API: viewed in place (it keeps the
@@ -374,16 +359,11 @@ while they wait: `World.tick()`, `wait_for_tick()`, `apply_settings()`,
 `load_world_if_different()`, `generate_opendrive_world()`, `replay_file()`,
 `apply_batch_sync()` and `Sensor.wait_for_data()` (issue #122). Other Python
 threads keep running meanwhile, e.g. a thread writing the camera frames that
-callbacks hand it. `TYPESAFE_CARLA_HOLD_GIL=1` keeps the GIL held, as before.
-
-The same import compiles with Codon (`codon/typesafe_carla/carla.codon` is the
-library under that name), so one source both runs on CPython and is checked by
-the Codon compiler. Codon 0.19 resolves the module only in this form, not as
-`from typesafe_carla import carla`.
+callbacks hand it. `TYPESAFE_CARLA_HOLD_GIL=1` keeps the GIL held.
 
 ## Testing against a real CARLA server
 
-`tests/integration/*.codon` and `tests/compatibility/` need a running CARLA
+`tests/integration/*.py` and `tests/compatibility/` need a running CARLA
 UE5 server and the `libcarla` backend built from the matching ref (a
 `0.10.0` server needs `-DTSC_CARLA_GIT_REF=0.10.0`):
 
@@ -401,28 +381,23 @@ CARLA's test suite (`PythonAPI/test`: `unit`, `smoke`, `API` and the
 top-level files; the few that need a map no ue5-dev package ships run as
 ports under `tests/upstream/ported`, and interactive scripts are skipped)
 runs against typesafe_carla, from the CARLA commit
-the native library was built from, in two modes:
-
-- **cpython**: the tests run unmodified under CPython, with `import carla`
-  being typesafe_carla built as a CPython extension (`tools/pycarla.py`,
-  `codon build --pyext`);
-- **codon**: the tests are converted mechanically and compiled with
-  `typesafe-codon`.
+the native library was built from: the tests run unmodified under CPython,
+with `import carla` redirected to `typesafe_carla.carla`.
 
 [tests/upstream/expectations.yaml](tests/upstream/expectations.yaml)
-records the expected result per mode, CARLA ref and test. pytest and CI fail
+records the expected result per CARLA ref and test. pytest and CI fail
 on an unexpected failure and on an unexpected pass, so that list only shrinks.
 [tests/upstream/GAPS.md](tests/upstream/GAPS.md) groups the failures by root
-cause, separating missing typesafe_carla features from harness and Codon
-limits. `unit` needs no server and runs in pytest and in CI: codon mode on
-every `libcarla` leg, cpython mode on one leg per CARLA ref. The others run
+cause, separating missing typesafe_carla features from harness limits.
+`unit` needs no server and runs in pytest and in CI on every `libcarla` leg.
+The others run
 only with `TSC_CARLA_PORT` set. See
 [tests/upstream/README.md](tests/upstream/README.md).
 
 ```sh
-uv run python -m tools.upstream_tests --mode all --suite unit -v
+uv run python -m tools.upstream_tests --suite unit -v
 TSC_CARLA_HOST=127.0.0.1 TSC_CARLA_PORT=2000 TYPESAFE_CARLA_BUILD_DIR=build-carla \
-  uv run python -m tools.upstream_tests --mode all --suite smoke --suite API --suite top -j1 -v
+  uv run python -m tools.upstream_tests --suite smoke --suite API --suite top -j1 -v
 ```
 
 ### Without a CARLA server: mini-carla
@@ -441,30 +416,28 @@ besides any `.xodr` file ([Maps](simulator/README.md#maps)).
 ```sh
 cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue58-dev && cmake --build build-carla -j
 pip install mini-carla && mini-carla --port 2000 &       # or, from the checkout: (cd simulator && cargo run --release -- --port 2000) &
-TYPESAFE_CARLA_LIB=$PWD/build-carla/libtypesafe_carla_ffi.so TYPESAFE_CARLA_CHECK_REF=ue58-dev \
-  uv run typesafe-codon run examples/traffic.py
+TYPESAFE_CARLA_LIB=$PWD/build-carla/libtypesafe_carla_ffi.so uv run python examples/traffic.py
 ```
 
 ## Quick start (development)
 
 Requirements: Linux x86_64 or aarch64, a C++20 compiler (GCC ≥ 11; CI builds with the default GCC of
 Ubuntu 22.04, 24.04 and 26.04, and of 24.04 on aarch64), git, CMake ≥ 3.27.2, and uv.
-Codon is installed by `uv sync` from the `toolchain/` workspace member.
 
 ```sh
 TSC_BACKEND=mock uv sync                # fast: editable install with the mock backend
-uv run typesafe-codon info
 
 # Mock backend: everything the test suites need.
 cmake -S . -B build -DTSC_BACKEND=mock && cmake --build build -j
 ctest --test-dir build                  # C ABI tests
-uv run pytest                           # compile-pass/fail, runtime and launcher tests
-uv run typesafe-codon run examples/connect.py
+uv run ruff check python && uv run ty check   # lint, strict type check of the package
+uv run pytest                           # type-check pass/fail, runtime, architecture tests
+uv run python examples/connect.py
 
 # Real backend: LibCarla from CARLA ue5-dev (first build fetches and compiles
 # LibCarla and its dependencies; takes a while).
 cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue5-dev && cmake --build build-carla -j
-TYPESAFE_CARLA_BUILD_DIR=build-carla uv run typesafe-codon run examples/connect.py
+TYPESAFE_CARLA_BUILD_DIR=build-carla uv run python examples/connect.py
 ```
 
 If GitHub archive downloads are blocked by your network but git works, add
@@ -483,11 +456,6 @@ cached (about 155 MB each) in `~/.cache/typesafe-carla/libcarla-prebuilt`
 (or under `$TYPESAFE_CARLA_CACHE_DIR`) and removed after 30 days unused;
 `tools/fetch_libcarla_prebuilt.py --prune` empties it. See
 [docs/releasing.md](docs/releasing.md#libcarla-prebuilt).
-
-`typesafe-codon` passes its arguments to `codon` after setting `CODON_PATH`
-(the Codon sources), `TYPESAFE_CARLA_LIB` (the native library) and
-`LD_LIBRARY_PATH`. For `build`, it also gives the executable an RPATH to the
-native library, so the result runs without the launcher.
 
 ## Continuing a cloud session locally
 
@@ -509,29 +477,27 @@ context for new sessions is in `CLAUDE.md`.
 ```
 cmake/FetchCarla.cmake     fetches CARLA UE5 sources at a ref (default ue5-dev)
 cmake/carla-patches/       LibCarla fixes applied to the fetched sources until upstream has them
-codon/typesafe_carla/      Codon API (what users import)
-  _ffi.codon               raw C declarations, POD mirrors, handle ownership
+python/typesafe_carla/carla/    `import typesafe_carla.carla as carla`: the typed API
+  _ffi_c.py                generated ctypes declarations of the C ABI (tools/ffi_ctypes.py)
+  _ffi.py, _loader.py      handle ownership, status codes, loading the native library
+python/typesafe_carla/paths.py  native library and CARLA ref discovery
 native/include/.../ffi.h   the C ABI
 native/src/                C ABI implementation over LibCarla
 native/mock/               in-memory LibCarla stand-in (mock backend)
-python/typesafe_carla/     typesafe-codon launcher, path and toolchain discovery
-toolchain/                 typesafe-carla-toolchain: pinned Codon as a wheel
 tools/check_wheel.py       release checks on a built wheel
 tools/release_tag.py       release tags <version>-<CARLA ref>-<YYYYMMDD>
-tools/bump_version.py      bumps the package version (Python and Codon)
+tools/bump_version.py      bumps the package version (Python and mini-carla)
 tools/bindgen/             binding generator, libclang spec validation, coverage
+tools/ffi_ctypes.py        generates _ffi_c.py from ffi.h
 bindings/                  binding spec (YAML) for the generated C ABI functions
 native/src/generated/      generated C++ shim (do not edit)
 .github/workflows/         CI (mock + LibCarla builds) and PyPI release
 tests/native/              C ABI tests (ctest)
-tests/compile/pass|fail/   programs that must / must not compile
-tests/compile/strict_fail/ programs that compile only outside strict mode
-tests/unit/                Codon runtime tests against the mock backend
+tests/typecheck/pass|fail/ programs ty must accept / reject (`# E: <rule>` markers)
+tests/unit/                runtime tests against the mock backend
+tests/runtime_fail/        programs that must fail at run time (`# expect-error:`)
 tests/upstream/            CARLA's own PythonAPI tests: expectations, unittest shim
-tools/upstream_tests.py    runs those tests (cpython and codon modes), writes GAPS.md
-tools/pycarla.py           the checkout's `carla` build for them (typesafe_carla.pycarla, --package carla)
-python/typesafe_carla/pycarla/  typesafe_carla as a CPython package (codon --pyext): generator, runtime, pruned-overload cache
-python/typesafe_carla/carla/    `import typesafe_carla.carla as carla` (built on first use, carla_build.py)
+tools/upstream_tests.py    runs those tests, writes GAPS.md
 examples/                  example programs
 simulator/                 mini-carla: CARLA-compatible (ue58-dev) traffic simulator in Rust, no rendering
 ```
@@ -541,64 +507,64 @@ simulator/                 mini-carla: CARLA-compatible (ue58-dev) traffic simul
 typesafe_carla has two ways to write the same thing. The **compatibility**
 style exists so that code written for the CARLA Python API ports with few
 changes. The **statically checked** style is what the type checker can verify
-at compile time. **For new scenarios, write the statically checked style, and
-enforce it with strict mode.**
+before the program runs. **For new scenarios, write the statically checked
+style, and enforce it with a strict check.**
 
 | | Compatibility style (ported code) | Statically checked style (recommended) |
 |---|---|---|
 | Vehicle methods on an actor from `get_actor` | `world.get_actor(i).apply_control(c)`: the actor kind is checked at run time (`ActorTypeError`) | `world.get_actor(i).as_vehicle().apply_control(c)`, or keep the `Vehicle` from `spawn_actor(...).as_vehicle()` |
-| A position where a vector is expected | `actor.set_target_velocity(target_location)`: compiles, and a position silently becomes a velocity | `actor.set_target_velocity(target_location.as_vector())`, or compute a real `Vector3D` |
+| A position where a vector is expected | `actor.set_target_velocity(target_location)`: type-checks, and a position silently becomes a velocity | `actor.set_target_velocity(target_location.as_vector())`, or compute a real `Vector3D` |
 | A vector where a position is expected | `carla.Transform(loc + offset, rot)` | `carla.Transform(carla.Location(loc + offset), rot)` |
 
 Use the statically checked style even where the compatibility style happens to work. The
-compatibility style moves mistakes that would be compile errors (the wrong
+compatibility style moves mistakes that would be type errors (the wrong
 actor kind, a position passed as a velocity) to run time, or makes them
 silent.
 
-**Warnings.** Every compatibility path a program uses is reported twice. At
-compile time, `typesafe-codon` lists every one the program contains before it
-runs:
+**Warnings.** The `Actor` shortcuts (the methods of `Vehicle`, `Sensor`, ...
+on a plain `Actor`) are declared `@deprecated`, so a type checker reports
+every use:
 
 ```
-typesafe-codon: compile-time warning: Actor.apply_control(VehicleControl) without as_vehicle(): Python-API compatibility path, not statically checked (use --strict to make this an error)
+main.py:7:1: warning[deprecated] The function `apply_control` is deprecated: Actor.apply_control is a compatibility shortcut: call as_vehicle() or as_walker() first
 ```
 
-At run time, each one is reported once, when it is first taken:
+A `Location` passed as a `Vector3D` (or the reverse) type-checks, because a
+`Location` is a `Vector3D`; it is reported only at run time. At run time,
+each compatibility path is reported once, when it is first taken:
 
 ```
 typesafe_carla: warning: Actor.apply_control(VehicleControl) without as_vehicle() is a Python-API compatibility path that is not statically checked; call as_vehicle() first (...)
 ```
 
-`TYPESAFE_CARLA_COMPAT_WARNINGS=0` silences both, e.g. while porting a large
-script. A program that uses only the statically checked style gets no
-warnings at all.
+`TYPESAFE_CARLA_COMPAT_WARNINGS=0` silences the run-time warnings, e.g. while
+porting a large script. A program that uses only the statically checked style
+gets no warnings at all.
 
-**Strict mode** turns every compatibility path into a compile error; the last line of the
-trace is the line using it:
+**Strict check.** Make the `deprecated` rule an error, and every `Actor`
+shortcut is a type error:
 
 ```sh
-uv run typesafe-codon --strict run main.py           # or: build
-TYPESAFE_CARLA_STRICT=1 uv run typesafe-codon run main.py
+uv run ty check --error deprecated main.py
 ```
 
 ```
-_strict.codon:26 (9-108): error: strict mode: call as_vehicle() first (Actor.apply_control is a Python-API compatibility shortcut)
-├─ _actor_compat.codon:46 (9-24): error: during the realization of compat_shortcut(...)
-╰─ main.py:7 (1-52): error: during the realization of apply_control(self: Actor, control: VehicleControl, S: Actor)
+error[deprecated] The function `apply_control` is deprecated: Actor.apply_control is a compatibility shortcut: call as_vehicle() or as_walker() first
+ --> main.py:7:1
 ```
 
-Enable it in CI for new projects (`TYPESAFE_CARLA_STRICT=1`), so code stays in
-the statically checked style. Strict mode only adds errors: a program that
-compiles in strict mode behaves the same without it. Some things are checked
-in every mode, strict or not:
-- a typed actor never gets another kind's methods (`vehicle.listen()` does
-  not compile);
-- argument types are always checked (`apply_control(carla.Transform())` does
-  not compile).
+`TYPESAFE_CARLA_STRICT=1` makes every compatibility path a `TypeError` at run
+time, the `Location` / `Vector3D` conversions included. Enable both in CI for
+new projects, so code stays in the statically checked style. Some things are
+checked whatever the settings:
+- a typed actor never gets another kind's methods (`vehicle.listen()` is a
+  type error, and an `AttributeError` at run time);
+- argument types are always checked (`apply_control(carla.Transform())` is a
+  type error).
 
 ## Differences from the CARLA Python API
 
-Most code ports by changing `import carla` to `import typesafe_carla as carla`.
+Most code ports by changing `import carla` to `import typesafe_carla.carla as carla`.
 Keyword arguments use the official parameter names (issue #41), so calls
 with keywords port too: `TrafficManager`'s per-vehicle methods take `actor`
 (and `perc` or `percentage`, as each official method does),
@@ -613,7 +579,7 @@ is the angle). The names used before issue #41 (`vehicle=`, `percentage=`
 where the official name is `perc`, `seed=`, `enabled=` for
 `set_synchronous_mode`, `seconds=`, `other=`, `actor_id=` for
 `ActorList.find`, `in_vector=`, `bbox_transform=`, `angle_in_deg=`) are now
-compile errors ("... is an invalid keyword argument").
+type errors (and a `TypeError` at run time).
 
 Deliberate differences, all in favour of static checking:
 
@@ -621,34 +587,25 @@ Deliberate differences, all in favour of static checking:
   Python API, `world.get_actor(id).apply_control(...)` works. The Vehicle,
   Walker, WalkerAIController, TrafficLight, TrafficSign and Sensor methods on `Actor`
   convert with the matching `as_*()` and raise `ActorTypeError` when the actor
-  is of another kind; argument types are still checked at compile time. Each
-  such shortcut warns once at compile time (launcher) and at run time
-  (`TYPESAFE_CARLA_COMPAT_WARNINGS=0` silences both); `typesafe-codon --strict`
-  makes them compile errors. The static path is `as_vehicle()` & co., which
+  is of another kind; argument types are still type-checked. Each such
+  shortcut is `@deprecated` (a type checker reports it; `ty check --error
+  deprecated` makes it an error) and warns once at run time
+  (`TYPESAFE_CARLA_COMPAT_WARNINGS=0` silences that; `TYPESAFE_CARLA_STRICT=1`
+  makes it a `TypeError`). The static path is `as_vehicle()` & co., which
   return a typed `Vehicle`, `Walker`, ... Limits: `Actor.get_control()`
   returns a `VehicleControl` (a walker's needs `as_walker().get_control()`).
   Only a plain `Actor` has the shortcuts: on a typed subclass, another kind's
-  method is a compile error in every mode (`vehicle.listen()`: "Vehicle has
-  no method listen()"), as in the Python API, where `carla.Vehicle` has no
+  method is a type error (`vehicle.listen()`: "Object of type `Vehicle` has
+  no attribute `listen`") and an `AttributeError` at run time, as in the Python API, where `carla.Vehicle` has no
   `listen`.
-* **A `Vector3D` does not become a `Location` on assignment to a variable.**
-  As in CARLA 0.10.0, `Location` arithmetic gives a `Vector3D`, and the
-  Python API converts it back implicitly. API parameters and field setters
-  do the same here, with a warning (see docs/usage.md): `t.location = loc +
-  offset` and `t.location /= k` store a `Location`, as in Python. A
-  variable cannot convert, because Codon has no hook for it and a variable
-  keeps one static type: a rebound local (`loc = actor.get_location()`
-  followed by `loc = loc + offset` in a loop, or a conditional
-  `loc = loc + offset`) does not compile (`'Vector3D' does not match
-  expected type 'Location'`). Write `loc += offset` (in place: `loc` stays a
-  `Location`, as in Python) or `loc = carla.Location(loc + offset)`.
-* **No `/=` on a `Location`.** The Python API has no in-place `/=`, so
-  `loc /= k` rebinds `loc` to the `Vector3D` `loc / k`. A variable keeps one
-  static type here, so on a `Location`, `Velocity`, `AngularVelocity` or
-  `Acceleration` variable it is a compile error (`'Vector3D' does not match
-  expected type 'Location'`); write `loc *= 1.0 / k` (in place) or
-  `v = loc / k`. On a `Vector3D` or `Vector2D` it works as in Python, and on
-  a field (`t.location /= k`) the setter converts, as above.
+* **A `Vector3D` passed as a `Location` converts with a warning.** As in
+  CARLA 0.10.0, `Location` arithmetic gives a `Vector3D`, and the Python API
+  converts it back implicitly. API parameters and field setters do the same
+  here, with a run-time warning (see docs/usage.md; an error with
+  `TYPESAFE_CARLA_STRICT=1`): `t.location = loc + offset` stores a
+  `Location`. A type checker accepts it (a `Location` is a `Vector3D`, and the
+  parameters take either), so write `carla.Location(loc + offset)` or
+  `loc += offset` (in place: `loc` stays a `Location`) in new code.
 * **Vector arithmetic otherwise matches the Python API.** Arithmetic across `Vector3D`, `Location`, `Velocity`,
   `AngularVelocity`, `Acceleration` and `Vector2D` matches the Python API
   (`tests/compatibility/arithmetic_cases.py`): `+` and `-` mix any of the
@@ -656,9 +613,9 @@ Deliberate differences, all in favour of static checking:
   `Vector3D` (a `Vector2D` on a `Vector2D`), and `k / v` is `v / k`, as
   LibCarla computes it; `+=`, `-=` and `*=` update the left operand in place
   and keep its type (`t.location += v` changes `t`). Mixing a `Vector2D`
-  with the Vector3D family, or any other type (`loc + rotation`), is a
-  compile error. One difference: a `bool` scalar (`v * True`) does not
-  compile.
+  with the Vector3D family, or any other type (`loc + rotation`), is a type
+  error and a `TypeError` at run time. `loc /= k` rebinds `loc` to the
+  `Vector3D` `loc / k`, as in Python.
 * **Value semantics.** The Python API's vectors and transforms are C++
   values, and typesafe_carla copies where it does: constructors and field
   setters store copies (`t.location = loc`, then `loc += v`, leaves `t`
@@ -678,12 +635,11 @@ Deliberate differences, all in favour of static checking:
   `ApplyVehicleAckermannControl`, `ApplyVehiclePhysicsControl`), and
   `EnvironmentObject(...)` copies its transform and bounding box.
 * **`get_landmarks_of_type(distance, type)`**: pass the type by position.
-  Codon 0.19 cannot compile these methods with a parameter named `type`, so
-  it is `landmark_type` (as in `Map.get_all_landmarks_of_type`).
+  The parameter is named `landmark_type` (as in
+  `Map.get_all_landmarks_of_type`).
 * **`distance` takes either keyword.** The Python API names the argument
   `vector` in `Vector3D.distance` and `location` in `Location.distance`.
-  Codon dispatches a `Location` override virtually, which rejects keywords,
-  so here `distance` accepts `vector=` or `location=` (exactly one) on any
+  Here `distance` accepts `vector=` or `location=` (exactly one) on any
   vector, a superset of the Python API.
 * **Attribute values are typed.** `ActorAttribute.as_int()` raises when the
   attribute is not an int. Read values with `as_int()`, `as_float()`,
@@ -700,8 +656,8 @@ Deliberate differences, all in favour of static checking:
   threads** (see the callback thread below for the Python API's model).
   `sensor.listen(lambda data: ...)` works, but the callback receives a
   `SensorData` (convert it with `as_image()` etc.; a callback typed
-  `(image: carla.Image)` does not compile) and runs on the program's own
-  thread: inside `World.tick()`, `World.wait_for_tick()`,
+  `(image: carla.Image)` is a type error). Without the callback thread
+  (below) it runs on the program's own thread: inside `World.tick()`, `World.wait_for_tick()`,
   `Client.apply_batch_sync(..., do_tick=True)` (after the server has
   answered), `Client.apply_batch(..., do_tick=True)` (right after sending: it
   does not wait), or when the program calls
@@ -717,75 +673,36 @@ Deliberate differences, all in favour of static checking:
   sensors before the program exits. Callback mode
   queues without bound by default (`listen(cb, queue_size=n)` bounds it);
   `poll()` / `wait_for_data()` are for polling mode only.
-* **The callback thread (issue #86) is opt-in.** In the Python API, sensor
-  and `on_tick` callbacks run on LibCarla's streaming threads, so a program
-  can tick and then block on its own queue (`queue.get(True, 10.0)`) while
-  the data arrives. Here that pattern starves unless the program calls
-  `carla.start_callback_thread()`. Then one background thread runs every
-  callback as soon as its data is queued; `tick()` and the other dispatch
-  points no longer run callbacks, and `dispatch_callbacks()` returns 0.
-  `carla.stop_callback_thread()` returns to dispatch points (undelivered
-  data is kept); the thread is also stopped at exit (a callback still running
-  2 s later is reported and abandoned). The switch is process-wide (the
-  callback registry is), not per client. Unlike the Python API: callbacks run
-  one at a time, on that one thread (not concurrently with each other); per
-  stream in arrival order; `stop()` / `destroy()` / `listen()` wait for the
-  callback in progress, so no callback of the stream starts after they
-  return (do not make a callback wait for the main thread while it may be
-  stopping a sensor: deadlock; and do not listen/stop a sensor from a
-  callback while the main thread destroys it); an exception in a callback is printed to
-  stderr and delivery goes on.
-
-  **Codon has no GIL, so callbacks race with the main thread.** Every access
-  to data shared with a callback, reads included (`len`, indexing, iterating
-  a list a callback appends to), must hold the same `threading.Lock`; an
-  unguarded `List.append` from two threads corrupts memory. Codon 0.19 has no
-  `queue.Queue` or `threading.Condition`, so a blocking get polls with a
-  short sleep:
-
-  ```python
-  class SensorQueue:
-      lock: threading.Lock
-      items: List[carla.SensorData]
-      def __init__(self):
-          self.lock = threading.Lock()
-          self.items = []
-      def put(self, data: carla.SensorData):   # sensor.listen(q.put)
-          with self.lock:
-              self.items.append(data)
-      def get(self, timeout: float) -> carla.SensorData:
-          deadline = time.time() + timeout
-          while True:
-              with self.lock:
-                  if len(self.items) > 0:
-                      return self.items.pop(0)
-              if time.time() > deadline:
-                  raise carla.TimeoutError("no sensor data")
-              time.sleep(0.001)
-  ```
-
-  That is why it is off by default: existing programs whose callbacks append
-  to unguarded lists stay correct. `TYPESAFE_CARLA_CALLBACK_THREAD=1` starts
-  the thread at the first callback registration (`listen(callback)`,
-  `listen_to_gbuffer`, `on_tick`) **without changing the program: it makes an
-  unchanged program multithreaded**, so set it only for programs whose
-  callbacks follow the rule above. An explicit `start_callback_thread()` or
-  `stop_callback_thread()` overrides it.
+* **The callback thread (issue #86).** In the Python API, sensor and
+  `on_tick` callbacks run on LibCarla's streaming threads, so a program can
+  tick and then block on its own queue (`queue.get(True, 10.0)`) while the
+  data arrives. Here one background thread, the callback thread, starts at
+  the first callback registration (`listen(callback)`, `listen_to_gbuffer`,
+  `on_tick`) and runs every callback as soon as its data is queued; `tick()`
+  and the other dispatch points then run no callbacks, and
+  `dispatch_callbacks()` returns 0. `TYPESAFE_CARLA_CALLBACK_THREAD=0` keeps
+  callbacks at the dispatch points until `carla.start_callback_thread()`;
+  `carla.stop_callback_thread()` returns to dispatch points (undelivered data
+  is kept); the thread is also stopped at exit (a callback still running 2 s
+  later is reported and abandoned). The switch is process-wide (the callback
+  registry is), not per client. Unlike the Python API: callbacks run one at a
+  time, on that one thread (not concurrently with each other); per stream in
+  arrival order; `stop()` / `destroy()` / `listen()` wait for the callback in
+  progress, so no callback of the stream starts after they return (do not
+  make a callback wait for the main thread while it may be stopping a sensor:
+  deadlock; and do not listen/stop a sensor from a callback while the main
+  thread destroys it); an exception in a callback is printed to stderr and
+  delivery goes on. The thread waits for LibCarla without holding the GIL.
 
   A program (or wrapper) may instead run its own dispatcher thread:
   `carla.set_auto_dispatch(False)`, then loop on `seen =
   carla.queue_signal_count()`, `carla.dispatch_callbacks()`,
-  `carla.wait_queue_signal(seen, timeout)`; the registry is then locked as
-  with the callback thread. A thread not created by Codon calls
-  `carla.attach_current_thread()` first (under pycarla any Python thread
-  calling in is registered for each call anyway, issue #122). pycarla, serialized
-  by the GIL, passes `set_auto_dispatch(False, lock=False)`: then `stop()`
-  does not wait for a callback already running, and
-  `start_callback_thread()` / `TYPESAFE_CARLA_CALLBACK_THREAD` are refused
-  or ignored.
+  `carla.wait_queue_signal(seen, timeout)`. `carla.attach_current_thread()`
+  is kept for earlier programs and does nothing.
 * **`TrafficLight` is not statically a `TrafficSign`.** In the Python API
   `carla.TrafficLight` derives from `carla.TrafficSign`. Here both derive from
-  `Actor` (see [Codon limitation 9](#codon-limitations-found-while-building-this)):
+  `Actor` (kept from the Codon releases, which could not compile deeper
+  hierarchies):
   a `TrafficLight` has `trigger_volume` itself, `is_traffic_sign()` is true
   for it, and `light.as_traffic_sign()` converts it where a `TrafficSign` is
   expected (`isinstance(light, carla.TrafficSign)` is false).
@@ -804,8 +721,8 @@ Deliberate differences, all in favour of static checking:
   the Python API reads or writes out of bounds.
 * **`World.on_tick` callbacks also run at dispatch points**, with the same
   rules as sensor callbacks (above): the callback receives a `WorldSnapshot`
-  (a callback typed for anything else does not compile) on the program's own
-  thread, not on LibCarla's. `tick()` / `wait_for_tick()` wait until the
+  (a callback typed for anything else is a type error), on the callback
+  thread or the program's own thread, not on LibCarla's. `tick()` / `wait_for_tick()` wait until the
   returned frame's snapshot is queued before dispatching it.
 * **`apply_*_texture_to_objects([])` raises `CarlaError`** for an empty name
   list; the Python API sends a request that does nothing.
@@ -818,7 +735,7 @@ Deliberate differences, all in favour of static checking:
   rounded to float32 on construction, on assignment and for every arithmetic
   result, so `Location(0.1).x` is `0.10000000149011612`,
   `Location(16777217).x` is `16777216.0` and `Vector3D(1e30) * 1e10` is
-  `inf`. The fields are Codon `float`s holding float32 values; reading them
+  `inf`. The fields are Python `float`s holding float32 values; reading them
   costs nothing and the C ABI is unchanged. `+ - * /` (the scalar rounded to
   float32 first, as LibCarla's `float` parameter), `length`,
   `squared_length`, `dot`, `cross`, `distance*`, `make_unit_vector` and
@@ -878,30 +795,26 @@ Deliberate differences, all in favour of static checking:
   bool attribute raise in both, and `fov_attr == 90` is `True`. Write
   `attr.as_int() == 4`, `int(attr) == 4` (Python API only) or
   `attr.as_bool()` instead. `as_bool()` accepts "true"/"false" in any case
-  and raises on anything else, as LibCarla. Comparing unrelated types does
-  not compile; the Python API answers `False`.
+  and raises on anything else, as LibCarla. Comparing unrelated types gives
+  `False`, as in the Python API (`ty` reports `==` between unrelated types
+  only with `comparison-overlap`-style checks such as mypy's).
 
 * **Sensor data (issue #24).**
   - `raw_data` is a property, as in the Python API (issue #78), on `Image`,
     `LidarMeasurement`, `SemanticLidarMeasurement`, `RadarMeasurement`,
     `DVSEventArray`, `OpticalFlowImage` and `FakeImage`. It returns a
-    `RawData`, a read-only zero-copy view standing in for the `memoryview`
-    (`len`, indexing, slicing with any step, iteration, `in`, `==`, `hash`,
-    `nbytes`, `readonly`, `tolist()`, `tobytes()`); writing through it is a
-    compile error, and it keeps the measurement's buffer alive. `repr` /
-    `str` give `<memory of N bytes>` where a `memoryview` gives
-    `<memory at 0x...>`. For a `FakeImage`, `append` / `extend` move the
-    bytes to a new buffer, so an earlier view keeps showing the bytes it was
-    taken of (a Python `memoryview` would block the resize instead); `del`
-    shifts them in place, and an earlier view sees the shifted bytes.
-    `FakeImage(width, height, fov, data)` copies `data`: changing the
-    caller's list afterwards does not change the image. Codon
-    has no `bytes`: `bytes(m.raw_data)` becomes `m.raw_data.tobytes()` (a
-    copy in a `str`), and, as Codon's `np.frombuffer`
-    takes only a `str`, `np.frombuffer(m.raw_data, dtype=np.uint8)` becomes
-    `np.frombuffer(m.raw_data.tobytes(), dtype=np.uint8)`. The zero-copy
-    pointer is `raw_data_ptr()` (a `Ptr[u8]`, valid while the measurement is
-    alive), with `raw_size()` in bytes. Reading an element (`image[i]`,
+    read-only `memoryview` (format `"B"`) of LibCarla's buffer, with no copy,
+    that keeps the measurement alive; writing through it raises `TypeError`
+    ("cannot modify read-only memory"). Unlike the Python API's, it is not
+    hashable (`hash(bytes(m.raw_data))` is). `np.frombuffer(m.raw_data, dtype=np.uint8)` and
+    `bytes(m.raw_data)` work as with the Python API. For a `FakeImage`,
+    `raw_data` is a snapshot of its bytes, so `append` / `extend` stay
+    possible while an earlier view is alive (a Python `memoryview` of the
+    buffer would block the resize). `FakeImage(width, height, fov, data)`
+    copies `data`: changing the caller's list afterwards does not change the
+    image. The zero-copy
+    pointer is `raw_data_ptr()` (a ctypes `c_uint8` array, valid while the
+    measurement is alive), with `raw_size()` in bytes. Reading an element (`image[i]`,
     `radar[i]`, ...) gives a copy; assigning one (`image[i] =
     carla.Color(...)`, issue #33) writes into LibCarla's buffer, as in the
     Python API, so `raw_data` views see it. A field that does not fit
@@ -937,14 +850,14 @@ Deliberate differences, all in favour of static checking:
     API's byte vector, indexing, assignment, `del`, iteration, `in`, `append`
     and `extend` on single bytes (issue #33; slices are not supported).
   - DVS events are packed 13-byte records in LibCarla; `DVSEventArray` reads
-    them in place, and `to_image()` / `to_array*()` are computed in Codon
+    them in place, and `to_image()` / `to_array*()` are computed in Python
     from that view (same results as LibCarla's `ToImage` / `ToArray*`).
   - **V2X depends on the LibCarla version** (issue #42). `Sensor.send`,
     `SensorData.as_cam_event()` / `as_custom_v2x_event()` and the
     `CAMEvent` / `CAMMessage` / `CustomV2XEvent` / `CustomV2XData` types
     need LibCarla ue5-dev, which has `ServerSideSensor::Send` and the V2X
     measurement types. Built against LibCarla 0.10.0, which has neither,
-    they compile but raise `CarlaError` ("... is not available in LibCarla
+    they raise `CarlaError` ("... is not available in LibCarla
     0.10.0"); no measurement is ever `SensorDataType.CAM` / `CustomV2X`.
     A CARLA 0.10.0 server has no `sensor.other.v2x*` blueprints at all.
     `CustomV2XBytes` is a plain value and works with both.
@@ -971,8 +884,8 @@ Deliberate differences, all in favour of static checking:
   - **The Python API's dict keys work on the typed results** (issue #85), so
     `event[0].get()["Message"]["Message"]["DataSize"]` (upstream
     `smoke/test_v2x.py`) ports unchanged. Each literal key is resolved at
-    compile time and has its own static type, mirroring the dict of
-    `PythonAPI/carla/src/V2XData.cpp` level by level: `get()` has `"Power"`
+    type-check time and has its own static type, mirroring the dict of
+    `PythonAPI/carla/src/V2XData.cpp` level by level (an overload per key): `get()` has `"Power"`
     and `"Message"`; `["Message"]` has `"Header"` (`"Protocol Version"`,
     `"Message ID"`, `"Station ID"`) and `"Message"`: for a custom message
     `"DataSize"`, `"MaxDataSize"`, `"Bytes"`, for a CAM `"Generation Delta
@@ -983,18 +896,15 @@ Deliberate differences, all in favour of static checking:
     as `None` is an `Optional` (`"Acceleration Control"`, an empty `"Path
     History"`), and a key the dict leaves out (the container that is not
     present, an absent `"Expiry Time"`) raises `KeyError`. `"Bytes"` is a
-    `str` of the raw bytes (Codon's `b"..."` literal is a `str` too, so
-    `payload["Bytes"] == b"hello v2x"` compiles and holds). An unknown key
-    (`"Altitude"`, which the dict lacks) is a compile error listing the
-    dict's keys, and so is a computed (non-literal) key: use the typed
-    attributes for those. Check a `None`-valued key with `is None` before
-    indexing into it: `hf["Steering Wheel Angle"]["Value"]` compiles (Codon
-    unwraps the `Optional` implicitly) but fails at run time when the value
-    is absent. The levels are views of one `get()` snapshot (no copy). This
+    `bytes` object of the raw bytes. An unknown key (`"Altitude"`, which the
+    dict lacks) is a type error, and a `KeyError` listing the dict's keys at
+    run time; use the typed attributes for computed keys. Check a
+    `None`-valued key with `is None` before indexing into it (a type checker
+    asks for it). The levels are views of one `get()` snapshot (no copy). This
     is statically checked, so it is not a compatibility path and does not
     warn.
-  - `CustomV2XBytes.get_bytes()` / `set_bytes()` use `List[int]` (Codon has
-    no `bytes`); `set_bytes` rejects values outside [0, 255] with
+  - `CustomV2XBytes.get_bytes()` returns a `list[int]` (the Python API:
+    `bytes`); `set_bytes()` takes a sequence of ints or `bytes` and rejects values outside [0, 255] with
     `CarlaError`. `data_size` can be set within [0, 100] only (the Python
     API accepts any uint8 and then reads past the 100-byte buffer).
     `CustomV2XBytes.get()` returns the object itself, which takes the
@@ -1058,16 +968,12 @@ actor, while the mock backend reports `False`.
 Python-style code works without changes in most cases: `if world.get_actor(id) is None`,
 `if wp:`, and using the value directly when it is known to exist
 (`world.try_spawn_actor(bp, t).destroy()`, `m.get_waypoint(loc).next(2.0)`).
-The exception is a chained lookup passed into *annotated* code, which needs
-an explicit `unwrap()` (see [Codon limitation 5](#codon-limitations-found-while-building-this)).
-The return type is `Optional[T]`, which only adds static information: the
-checker knows what the value is when it is not `None`, so
-`actor.set_transform(m.get_waypoint(loc))` is a compile error. Two details
-differ at run time:
+The return type is `Optional[T]`, which only adds static information: a
+type checker asks for an `is None` check before the value is used, so
+`actor.set_transform(m.get_waypoint(loc))` is a type error (narrow it with
+`if wp is not None:` or `assert wp is not None`). One detail differs at run
+time:
 
-* Using a `None` value raises `ValueError` (`optional unpack failed: expected
-  Actor, got None`) where Python raises `AttributeError` (`'NoneType' object
-  has no attribute ...`).
 * For an id outside the uint32 range (e.g. `-1`), `get_actor` and the `find`
   lookups return `None`; the official API raises `OverflowError`.
 
@@ -1091,63 +997,6 @@ cases differ:
   (`SensorData`, `CAMEvent`, `CustomV2XEvent`, `Junction`, `Landmark`, ...)
   keep a descriptive typesafe_carla repr.
 
-## Codon limitations found while building this
-
-These affect how the design's guarantees should be read:
-
-1. **Codon only type-checks functions that are called.** A function nobody
-   calls is not checked, even with full annotations, so a downstream library
-   is checked where an application uses it, not on its own. Every program in
-   `tests/compile` calls its functions so the tests really exercise the
-   checker. The programs are compiled, never run.
-2. **Exceptions do not form a catchable hierarchy.** User exceptions must
-   derive `Static[Exception]`, and `except CarlaError` does not catch
-   `TimeoutError`. Catch the specific classes. Each one carries the native
-   status in `.status`.
-3. **`__del__` is not registered automatically in Codon 0.19.3.**
-   `class_alloc` passes an untyped pointer to `register_finalizer`, so
-   finalizers never run. `_ffi.Handle` registers its own, which is what
-   releases native handles. `tests/unit/test_ownership.codon` checks this.
-4. **`-D` defines take integer values only**, so the library path can't be
-   baked in at compile time. It comes from `TYPESAFE_CARLA_LIB` at run time,
-   with the RPATH as the fallback.
-5. **`Optional[T]` is implicitly unwrapped.** Codon accepts an
-   `Optional[Waypoint]` where a `Waypoint` is expected and raises at run
-   time if it is `None`, so forgetting the `is None` check after
-   `get_actor`, `get_left_lane` and similar calls is not a compile error.
-   Codon does not narrow types after an `is not None` check either.
-   Implicit unwrapping also has a gap: the result of an `Optional`-returning
-   method called on an `Optional` value (`left = wp.get_left_lane()` where
-   `wp = m.get_waypoint(loc)`) cannot go where a non-`Optional` type is
-   *annotated* (a typed parameter, `x: Waypoint = ...`, a `-> Waypoint`
-   return): Codon reports `'Waypoint' does not match expected type
-   'Optional[Waypoint]'`, even after an `is not None` check. Unannotated
-   code is not affected. Unwrap explicitly with Codon's `unwrap()`:
-   `unwrap(wp).get_left_lane()` or `unwrap(wp.get_left_lane())`.
-6. **Subclass values do not upcast inside `Optional`, `isinstance` is exact,
-   and arguments typed late bind badly.** `Location` derives from `Vector3D`,
-   but Codon rejects an `Optional[Location]` for an `Optional[Vector3D]`
-   parameter, and `isinstance(location, Vector3D)` is `False`. An argument
-   reached through an implicitly unwrapped `Optional` can be bound to a
-   `Vector3D` parameter before Codon knows that it is a `Location`. The vector
-   and location parameters of the API (and of `Vector3D`'s methods) are
-   therefore generic and checked statically. This is also what lets a
-   `Location` passed as a `Vector3D`, or a `Vector3D` passed as a `Location`
-   (both implicit in the Python API), warn, or fail in strict mode. Other
-   types still fail with `'Rotation' does not match expected type 'Vector3D'`.
-7. **`-D` defines are visible only in the main file**, not in imported
-   modules. The launcher passes the strict-mode setting to the library
-   through a generated module (`_tsc_build_config`) instead.
-8. Float format specifiers (`f"{x:.6f}"`) need an installed `en_US` locale in
-   Codon 0.19.3, so `str()` formats floats with its own `%f` / `%g`
-   implementation (`typesafe_carla/_fmt.codon`).
-9. **Class hierarchies two levels deep are miscompiled.** With `class B(A)`
-   and `class C(B)`, a method `C` inherits from `B` reads `A`'s fields at the
-   wrong offset (a `C(3)` reports `x == 0` through `B`'s methods), and
-   `super().__init__()` chains through both levels crash. The API keeps every
-   class one level below `Actor`: `TrafficLight` and `TrafficSign` are
-   siblings (see Differences).
-
 ## License
 
 typesafe_carla is released under the [MIT License](LICENSE). LibCarla (MIT)
@@ -1167,5 +1016,4 @@ Their notices are shipped as `_native/THIRD_PARTY_NOTICES`. The build collects
 them from the fetched sources ([`cmake/ThirdPartyNotices.cmake`](cmake/ThirdPartyNotices.cmake)),
 with each component's version, license and source path. Configuring fails if
 a license text is missing, or if LibCarla links a library (directly or
-transitively) or vendors third-party code the notices do not cover. Codon (Apache-2.0) is redistributed by `typesafe-carla-toolchain` with
-its license.
+transitively) or vendors third-party code the notices do not cover.

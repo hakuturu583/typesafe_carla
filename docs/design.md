@@ -5,20 +5,20 @@
 
 ## 1. Overview
 
-typesafe_carla is a statically typed CARLA client library designed primarily for Codon.
+typesafe_carla is a statically typed CARLA client library for Python.
 
-The goal is to provide an API that is as close as practical to the existing CARLA Python API while allowing user applications to be compiled and type-checked by Codon before execution.
+The goal is to provide an API that is as close as practical to the existing CARLA Python API while allowing user applications to be type-checked (by ty, mypy or another checker) before execution.
 
-The core execution path must not depend on the CARLA Python package.
+The execution path must not depend on the CARLA Python package.
 
 ```
-Codon application
+Python application
         │
-        │ static type checking
+        │ static type checking (ty)
         ▼
-typesafe_carla
+typesafe_carla.carla          fully annotated, py.typed
         │
-        │ typed Codon API
+        │ ctypes
         ▼
 typesafe_carla C ABI
         │
@@ -31,24 +31,30 @@ LibCarla C++
 CARLA Server
 ```
 
-The primary objective is therefore not merely to add Python type hints to CARLA, but to move the CARLA client API into a statically checked native execution path.
+The primary objective is therefore not merely to add Python type hints to CARLA, but to give the CARLA client API precise static types over a narrow native boundary, so a type checker can find API misuse before a simulation runs.
+
+> **History.** Releases before 1.0 were a Codon library: programs were
+> compiled by a bundled Codon compiler (`typesafe-codon`), and the CPython
+> package was the Codon code compiled as an extension. 1.0 replaced Codon by
+> the annotated Python package and a type checker; the C ABI, the shim and
+> LibCarla are unchanged. Sections below that described the Codon toolchain
+> now describe what replaced it. See [migration.md](migration.md).
 
 ## 2. Goals
 
 ### Primary goals
 
-1. Detect CARLA API misuse at compile time wherever possible.
+1. Detect CARLA API misuse before execution (statically) wherever possible.
 2. Preserve a Python-like CARLA programming experience.
-3. Avoid pyobj and CPython on the normal execution path.
+3. Avoid the official CARLA Python package and untyped objects on the normal execution path.
 4. Call LibCarla directly.
-5. Allow downstream applications and libraries to be compiled by Codon.
+5. Allow downstream applications and libraries to be type-checked against typesafe_carla.
 6. Allow installation and dependency resolution through uv.
 7. Make the environment reproducible through uv.lock.
-8. Minimize runtime overhead between Codon and LibCarla.
+8. Minimize runtime overhead between Python and LibCarla.
 9. Provide deterministic ownership and error-handling semantics across the FFI boundary.
 10. Maintain a clear compatibility matrix between:
     * typesafe_carla
-    * Codon
     * LibCarla
     * CARLA Server
 
@@ -57,7 +63,6 @@ The primary objective is therefore not merely to add Python type hints to CARLA,
 The first version does not aim for:
 
 * 100% CARLA Python API compatibility
-* arbitrary CPython library compatibility
 * transparent wrapping of `import carla`
 * runtime monkey patching
 * dynamically typed CARLA objects
@@ -65,17 +70,17 @@ The first version does not aim for:
 * Windows native support
 * reproducing Python callback semantics exactly where they conflict with safe FFI design
 
-Unsupported APIs should initially be absent rather than silently routed through Python.
+Unsupported APIs should initially be absent rather than silently routed through the official package.
 
-The core library must not contain:
+The library must not contain:
 
 ```python
-from python import carla
+import carla
 ```
 
-as an implementation fallback.
+as an implementation fallback (`tests/test_architecture.py` checks this).
 
-This guarantees that the main API remains inside the Codon/native type system.
+This guarantees that the main API remains inside typesafe_carla's own types.
 
 ## 4. Design principles
 
@@ -84,7 +89,7 @@ This guarantees that the main API remains inside the Codon/native type system.
 Public API objects should have explicit native types.
 
 ```python
-from typesafe_carla import Client, Vehicle, Transform
+from typesafe_carla.carla import Client, Vehicle, Transform
 client = Client("localhost", 2000)
 world = client.get_world()
 vehicle: Vehicle = ...
@@ -98,7 +103,7 @@ Incorrect code such as:
 vehicle.set_transform("hello")
 ```
 
-must fail during Codon compilation.
+must fail the type check.
 
 Likewise:
 
@@ -113,14 +118,14 @@ must fail because `Vehicle.apply_control()` expects `VehicleControl`.
 Where possible, names should match the official CARLA Python API.
 
 ```
-carla.Client         → typesafe_carla.Client
-carla.World          → typesafe_carla.World
-carla.Actor          → typesafe_carla.Actor
-carla.Vehicle        → typesafe_carla.Vehicle
-carla.Transform      → typesafe_carla.Transform
-carla.Location       → typesafe_carla.Location
-carla.Rotation       → typesafe_carla.Rotation
-carla.VehicleControl → typesafe_carla.VehicleControl
+carla.Client         → typesafe_carla.carla.Client
+carla.World          → typesafe_carla.carla.World
+carla.Actor          → typesafe_carla.carla.Actor
+carla.Vehicle        → typesafe_carla.carla.Vehicle
+carla.Transform      → typesafe_carla.carla.Transform
+carla.Location       → typesafe_carla.carla.Location
+carla.Rotation       → typesafe_carla.carla.Rotation
+carla.VehicleControl → typesafe_carla.carla.VehicleControl
 ```
 
 This minimizes migration cost.
@@ -129,7 +134,7 @@ The preferred migration should look approximately like:
 
 ```diff
 - import carla
-+ import typesafe_carla as carla
++ import typesafe_carla.carla as carla
 ```
 
 followed by fixing places where the original Python program relied on dynamic behavior.
@@ -147,7 +152,7 @@ The library is divided into four layers.
                     │
                     ▼
 ┌──────────────────────────────────────┐
-│ typesafe_carla Codon API             │
+│ typesafe_carla.carla (typed Python)  │
 │   Client, World, Actor, Vehicle,     │
 │   Sensor, Transform, Location,       │
 │   VehicleControl, ...                │
@@ -155,7 +160,7 @@ The library is divided into four layers.
                     │
                     ▼
 ┌──────────────────────────────────────┐
-│ typesafe_carla FFI                   │
+│ typesafe_carla FFI (ctypes)          │
 │   C ABI, opaque handles,             │
 │   POD structures, status/error API   │
 └──────────────────────────────────────┘
@@ -171,13 +176,13 @@ The library is divided into four layers.
               CARLA Server
 ```
 
-Codon currently supports calling C/C++ functionality through a typed C interface using `from C import`, with C++ functions exposed using `extern "C"`. Direct general-purpose C++ interoperability is still not the interface to rely on here, so typesafe_carla uses a narrow C ABI over LibCarla.
+Python reaches C through `ctypes`; C++ is not an interface to rely on, so typesafe_carla uses a narrow C ABI over LibCarla. The `ctypes` declarations (`_ffi_c.py`) are generated from the header (`tools/ffi_ctypes.py`), so they cannot drift from it.
 
 ## 6. Why a C ABI shim
 
 LibCarla is a C++ API.
 
-Directly exposing C++ classes across the Codon boundary would introduce:
+Directly exposing C++ classes to Python (e.g. through pybind11 or Boost.Python, as the official package does) would introduce:
 
 * C++ ABI dependence
 * templates
@@ -190,7 +195,7 @@ Directly exposing C++ classes across the Codon boundary would introduce:
 Instead:
 
 ```
-Codon
+Python (ctypes)
   ↓
 stable C ABI
   ↓
@@ -209,11 +214,17 @@ tsc_status_t tsc_client_get_world(tsc_client_t* client, tsc_world_t** out_world)
 }
 ```
 
-Codon sees only typed C functions.
+Python sees only typed C functions (`_ffi_c.py`, generated):
 
 ```python
-from C import LIB.tsc_client_create(cobj, int) -> cobj
+tsc_client_create = _lib.tsc_client_create
+tsc_client_create.argtypes = [c_char_p, c_size_t, c_uint16, c_size_t, POINTER(c_void_p)]
+tsc_client_create.restype = c_int32
 ```
+
+`ctypes` releases the GIL around every call (`CDLL`), so other Python threads
+run while a call waits for the server, as with CARLA's Python API
+(`TYPESAFE_CARLA_HOLD_GIL=1` loads the library with `PyDLL` instead).
 
 ## 7. FFI design
 
@@ -237,11 +248,11 @@ struct tsc_vehicle {
 };
 ```
 
-Codon only holds `Ptr[tsc_vehicle]` or an equivalent opaque pointer.
+Python only holds an opaque pointer (`c_void_p`) in a `Handle`, which releases it when collected.
 
 ## 8. Value types
 
-Small immutable/value-like CARLA types should be represented as Codon-native classes.
+Small immutable/value-like CARLA types should be represented as plain Python classes (no handle).
 
 ```python
 class Vector3D:
@@ -287,14 +298,14 @@ rather than:
 tsc_transform_t tsc_actor_get_transform(...);
 ```
 
-Codon's C interop documentation explicitly recommends care with returned C structures because C ABI struct-return conventions can differ; output pointers avoid that issue.
+C ABI struct-return conventions differ between platforms and FFI libraries; output pointers avoid that issue.
 
 ## 9. Public API example
 
 Desired API:
 
 ```python
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 client = carla.Client("localhost", 2000)
 client.set_timeout(10.0)
 world = client.get_world()
@@ -320,11 +331,11 @@ Incorrect code:
 vehicle.apply_control(spawn)
 ```
 
-must result in a compile-time type error.
+must result in a static type error.
 
 ## 10. Actor hierarchy
 
-Codon's type model should reflect CARLA's conceptual actor hierarchy.
+The type model should reflect CARLA's conceptual actor hierarchy.
 
 ```
 Actor
@@ -358,8 +369,10 @@ If the actor is not a vehicle, `ActorTypeError` should be raised.
 For compatibility with Python-API code, `Actor` also has the subclass methods
 (`world.get_actor(i).apply_control(...)`): each converts with the matching
 `as_*()` at run time and delegates to the subclass, so argument types stay
-checked at compile time but the actor kind does not. They warn when used and
-are compile errors in strict mode (`typesafe-codon --strict`).
+statically checked but the actor kind does not. They are `@deprecated`
+(`typing_extensions`), so a type checker reports every use (an error with
+ty's `deprecated` rule set to error), and they warn when used at run time
+(a `TypeError` with `TYPESAFE_CARLA_STRICT=1`).
 
 ## 11. Ownership model
 
@@ -377,7 +390,7 @@ Rules:
 
 1. Each exported handle has a corresponding release function.
 2. C++ exceptions never cross the C ABI.
-3. Copying a Codon wrapper must either:
+3. Copying a Python wrapper must either:
     * increment the native handle reference count, or
     * use shared internal handle ownership.
 4. Destruction must be idempotent where practical.
@@ -423,10 +436,10 @@ Errors are stored in thread-local state:
 const char* tsc_last_error_message();
 ```
 
-The Codon wrapper converts these to typed exceptions:
+The Python wrapper converts these to typed exceptions:
 
 ```python
-class CarlaError(Exception): pass
+class CarlaError(RuntimeError): pass
 class TimeoutError(CarlaError): pass
 class ActorTypeError(CarlaError): pass
 class VersionError(CarlaError): pass
@@ -480,7 +493,7 @@ size_t tsc_actor_list_size(const tsc_actor_list_t*);
 tsc_status_t tsc_actor_list_get(const tsc_actor_list_t*, size_t index, tsc_actor_t** out);
 ```
 
-Codon wrapper:
+Python wrapper:
 
 ```python
 class ActorList:
@@ -489,13 +502,13 @@ class ActorList:
     def __iter__(self): ...
 ```
 
-Eventually frequently used result lists can be copied into native Codon arrays to eliminate repeated FFI calls.
+Frequently used result lists can be copied into Python lists to eliminate repeated FFI calls.
 
 ## 15. Sensors
 
 Sensor callbacks are one of the most difficult ownership/threading boundaries.
 
-The MVP should not call arbitrary Codon functions directly from LibCarla worker threads.
+Python code must not run directly on LibCarla worker threads.
 
 Instead:
 
@@ -509,7 +522,7 @@ C++ callback
 thread-safe native queue
         │
         ▼
-Codon Sensor.poll()
+Sensor.poll()
 ```
 
 Example:
@@ -535,14 +548,14 @@ or:
 data = sensor.wait_for_data(timeout=1.0)
 ```
 
-This prevents C++ worker threads from unexpectedly entering the Codon runtime.
+This prevents C++ worker threads from entering the Python interpreter.
 
 ### Callbacks through a controlled dispatcher
 
 `sensor.listen(callback)` keeps that guarantee. The callback does not go to
 LibCarla: LibCarla's threads still only fill the sensor's queue, and the
-callback runs on the program's thread when the program reaches a dispatch
-point:
+callback runs on a thread of the program: the callback thread (below; by
+default), or the program's own thread when it reaches a dispatch point:
 
 ```
 CARLA sensor callback ──▶ native queue (unbounded by default)
@@ -555,15 +568,15 @@ carla.dispatch_sensor_callbacks()
 ```
 
 ```python
-frames = List[int]()
+frames: list[int] = []
 camera.listen(lambda data: frames.append(data.frame))
 world.tick()                          # callbacks for the data queued so far
 carla.dispatch_sensor_callbacks()     # e.g. in an asynchronous main loop
 ```
 
-- **Registry.** A Codon-side, process-wide list of the sensors in callback
-  mode, in registration order, keyed by actor id (`_callbacks.codon`, which
-  `actor.codon` imports without depending on `sensor.codon`). A World handle
+- **Registry.** A Python-side, process-wide list of the sensors in callback
+  mode, in registration order, keyed by actor id (`_callbacks.py`, which
+  `actor.py` imports without depending on `sensor.py`). A World handle
   does not know its sensors, so every dispatch point drains every registered
   sensor. The registry holds the listening sensor handle, so the stream lives
   on without a reference in user code (as in the Python API) until it is
@@ -602,9 +615,8 @@ carla.dispatch_sensor_callbacks()     # e.g. in an asynchronous main loop
   are never delivered. Native calls come first, so a failing `stop()` or
   `destroy()` leaves the callback registered and its queue drained. If
   `listen()` fails in LibCarla, the previous callback is gone and none is
-  registered. Callbacks still registered at program exit are not released
-  explicitly (Codon has no `atexit`); stop or destroy sensors before exiting,
-  as with polling sensors.
+  registered. Stop or destroy sensors before exiting, as with polling
+  sensors.
 - **Exclusive modes.** `poll()` / `wait_for_data()` raise `CarlaError` on a
   sensor in callback mode, so the two consumers never compete for the queue.
 
@@ -617,7 +629,7 @@ destroying the sensor drops all of them.
 
 **World tick callbacks** (`World.on_tick`, issue #21) use the same registry
 and dispatcher. LibCarla's `World::OnTick` callback only queues the
-`WorldSnapshot` in a native tick listener (`tsc_world_on_tick`); the Codon
+`WorldSnapshot` in a native tick listener (`tsc_world_on_tick`); the Python
 callback receives it at the same dispatch points, in registration order
 together with the sensor callbacks (`carla.dispatch_callbacks()`;
 `dispatch_sensor_callbacks()` is the earlier name). Tick callbacks are keyed
@@ -637,9 +649,8 @@ The dispatch points above break one Python-API pattern: tick, then block on
 a queue the callbacks fill (`queue.get(True, 10.0)`, as upstream
 `smoke/test_lidar.py` does). Data that reaches the client after `tick()`
 returned is never delivered, since the program never reaches another
-dispatch point. `carla.start_callback_thread()` restores the Python API's
-model: one background thread runs the callbacks as soon as their data is
-queued.
+dispatch point. The callback thread restores the Python API's model: one
+background thread runs the callbacks as soon as their data is queued.
 
 ```
 LibCarla thread ──▶ native queue ──push──▶ queue signal (counter + condvar)
@@ -656,11 +667,8 @@ LibCarla thread ──▶ native queue ──push──▶ queue signal (counter
   change, so it blocks instead of polling and cannot miss a push that lands
   during a pass (the 1 s wait timeout only bounds the unexpected). The
   signal object is leaked so it outlives static destructors at exit.
-- **Thread.** Codon 0.19's `threading` has locks but no threads; `@par` is
-  OpenMP's fork-join. The thread is a raw pthread made by
-  `GC_pthread_create` (exported by Codon's runtime), so the Boehm collector
-  registers it and scans its stack; its entry point is a top-level Codon
-  function's raw pointer. Callbacks may allocate freely.
+- **Thread.** A daemon `threading.Thread`; it waits for the queue signal in a
+  `ctypes` call, without the GIL.
 - **Locking.** While another thread may deliver callbacks (the callback
   thread, or an external dispatcher after `set_auto_dispatch(False)`), every
   registry operation, every delivered item, and every sensor stream
@@ -698,92 +706,28 @@ LibCarla thread ──▶ native queue ──push──▶ queue signal (counter
   it (waiting at most 2 s for a running callback, then warning and exiting
   anyway). If the queue signal itself fails, the thread reports it and
   callbacks fall back to the dispatch points.
-- **Default: off.** The Python API's semantics argue for on, but Codon has no
-  GIL: the documented `frames.append(...)` callback would race with the main
-  thread and corrupt memory instead of merely interleaving. Existing programs
-  keep their single-threaded guarantees; programs ported from Python opt in
-  with `start_callback_thread()` or `TYPESAFE_CARLA_CALLBACK_THREAD=1` (which
-  starts it once, at the first callback registration: `listen(callback)`,
-  `listen_to_gbuffer` or `on_tick`; an explicit start or stop cancels it).
-  The variable makes an unchanged program multithreaded, so it suits only
-  callbacks that already guard shared data. The switch is process-wide, as
-  the registry is; a per-client switch would not help, because a World does
-  not know its sensors.
-- **External dispatchers.** A wrapper that must call back into another
-  runtime on its own thread (the CPython wrapper, whose callbacks need the
-  GIL) cannot use this thread. It turns the dispatch points off with
-  `set_auto_dispatch(False)` and runs its own loop: `seen =
-  queue_signal_count()`, `dispatch_callbacks()`, `wait_queue_signal(seen,
-  timeout)` (or `tsc_queue_signal_wait` directly, without holding the GIL).
-  A thread not made by Codon first calls `attach_current_thread()`
-  (`GC_register_my_thread`) so the collector scans its stack, and
-  `detach_current_thread()` before it exits. (Under pycarla a Python thread
-  needs neither: each call registers it, see "Other Python threads" below.
-  There the two functions keep their meaning, implemented in the runtime.) In Codon, that mode is locked
-  like the callback thread. Under CPython it must not be: a Python callback
-  may release the GIL while holding the lock, and the main thread would then
-  block on the lock while holding the GIL (deadlock). The wrapper therefore
-  passes `set_auto_dispatch(False, lock=False)`; the GIL, held across each
-  call into Codon, already keeps its calls from overlapping the program's.
-  The guarantees are weaker there: `stop()` prevents new callbacks of the
-  stream but does not wait for one already running (it may have released
-  the GIL), and nothing is safe if a thread calls in without the GIL. Once
-  the dispatch points are off, `start_callback_thread()` raises and
-  `TYPESAFE_CARLA_CALLBACK_THREAD` no longer applies, so the environment
-  cannot start a Codon thread that would run Python callbacks without the
-  GIL.
-- **Blocking calls and an embedding runtime's lock (issue #122).** CPython
-  calls into the extension with the GIL held, and Codon's exporter cannot
-  release it. Without help, every Python thread would stop while
-  `World.tick()` or `Client.load_world()` waits for the server: a camera's
-  frames handed to a writer thread would be written only between ticks.
-  CARLA's Python API releases the GIL there. `_blocking.codon` holds three
-  hooks a wrapper installs as C function pointers: *held*, *release* (returns
-  a token) and *acquire(token)*. The pycarla package installs
-  `PyGILState_Check`, `PyEval_SaveThread` and `PyEval_RestoreThread` at
-  import (`TYPESAFE_CARLA_HOLD_GIL=1` opts out). The calls that wait for the
-  server or parse a map bracket only their native call:
-  `blk = _blocking_begin(); rc = tsc_...(...); _blocking_end(blk); _check(rc)`.
-  `tests/test_architecture.py` (`BLOCKING_CALLS`) lists them: `World.tick`,
-  `wait_for_tick`, `apply_settings` and `get_map`; the dispatch points' wait
-  for `on_tick` snapshots; `Client.get_world`, `load_world`, `reload_world`,
-  `load_world_if_different`, `generate_opendrive_world`, `replay_file` and
-  `apply_batch_sync`; and `Sensor.wait_for_data`.
-  Between the two calls the thread runs C++ only (the shim, which is
-  thread-safe as listed below, and LibCarla). It runs no Codon code, touches
-  no Python object and runs no callback. The lock is back before the status is
-  checked (`tsc_last_error` is thread-local, so raising afterwards is
-  safe), before the result is converted, and before the dispatch points run
-  callbacks. So every piece of Codon code still runs under the GIL, and the
-  `lock=False` mode above keeps its guarantee. A thread that does not hold
-  the lock (a Codon-made thread) releases nothing. Codon's collector is
-  unaffected. The waiting thread is a registered thread (the main thread, or
-  a Python thread already attached to call into Codon). If another thread
-  collects meanwhile, the collector stops the waiting thread as usual. A Codon
-  program installs no hooks, and the brackets cost it two branches.
-- **Other Python threads (pycarla).** With the GIL released during ticks,
-  other Python threads can do work, and some of them call into the package
-  (a thread reading actor states, say). Such a thread runs Codon code, and a
-  collection it starts while the collector does not know it aborts the
-  process ("Collecting from unknown thread"). CPython has no hook at a
-  thread's exit to unregister it, and an exited thread left registered would
-  have its stack scanned. So the runtime registers such a thread for the
-  duration of each call and unregisters it afterwards. The main thread and
-  the dispatcher are registered already, and their calls skip this. The
-  collector is called through ctypes: the exported
-  `detach_current_thread()` converts its result to Python after the thread
-  is unregistered. That allocates on an unknown thread, which crashes if
-  finalizers are pending. So pycarla's `attach_current_thread()` and
-  `detach_current_thread()` are the runtime's own: they register the thread
-  until detach (its calls then skip the per-call registration). Two limits:
-  - A daemon thread that is in a call when the interpreter finalizes is
-    ended by CPython (`pthread_exit`) as it takes the GIL back. It stays
-    registered, which is harmless only because the process is exiting.
-  - The GIL hooks use `PyGILState_Check`. In a sub-interpreter it always
-    returns 1. A thread that does not hold the GIL (a Codon-made one) would
-    then release a GIL it does not hold, a fatal error. pycarla does not
-    support sub-interpreters: it is a single-phase-init extension with
-    process-wide state.
+- **Default: on.** As in the Python API, the thread starts once, at the
+  first callback registration (`listen(callback)`, `listen_to_gbuffer` or
+  `on_tick`). `TYPESAFE_CARLA_CALLBACK_THREAD=0` keeps callbacks at the
+  dispatch points until `start_callback_thread()`; an explicit start or stop
+  cancels the automatic start. (The Codon releases had it off by default:
+  Codon has no GIL, so an unguarded callback would have raced with the main
+  thread.) The switch is process-wide, as the registry is; a per-client
+  switch would not help, because a World does not know its sensors.
+- **External dispatchers.** A wrapper that must call back on its own thread
+  turns the dispatch points off with `set_auto_dispatch(False)` and runs its
+  own loop: `seen = queue_signal_count()`, `dispatch_callbacks()`,
+  `wait_queue_signal(seen, timeout)`. That mode is locked like the callback
+  thread (`set_auto_dispatch(False, lock=False)` leaves the serialization to
+  the wrapper). `attach_current_thread()` / `detach_current_thread()` are
+  kept for programs written for earlier releases and do nothing.
+- **Blocking calls (issue #122).** `ctypes` releases the GIL around every
+  native call, so other Python threads keep running while `World.tick()` or
+  `Client.load_world()` waits for the server, as CARLA's Python API does
+  (`TYPESAFE_CARLA_HOLD_GIL=1` keeps it held). Between release and
+  re-acquisition the thread runs C++ only (the shim, which is thread-safe as
+  listed below, and LibCarla); `tsc_last_error` is thread-local, so the
+  status is checked safely afterwards.
 - **A blocking wait on a callback's own state (issue #122).** The dispatch
   points' wait for `on_tick` snapshots runs with the GIL released, while
   another thread may `remove_on_tick()` that callback, releasing its
@@ -791,11 +735,9 @@ LibCarla thread ──▶ native queue ──push──▶ queue signal (counter
   (`tsc_handle_retain`), and the shim waits on its own reference to the
   frame watch.
 
-The callback type is `Callable[[SensorData], None]`. Functions, bound methods,
-lambdas and closures are all accepted (Codon 0.19 cannot convert a capturing
-closure to a `Callable` directly, so `listen` wraps it in a generic adapter
-whose bound method is stored). A callback with the wrong signature fails to
-compile.
+The callback type is `Callable[[SensorData], object]`. Functions, bound
+methods, lambdas and closures are all accepted. A callback with the wrong
+signature is a type error.
 
 ## 16. Zero-copy sensor data
 
@@ -808,15 +750,15 @@ shared native buffer
         ↓
 SensorData handle
         ↓
-Ptr[u8] + size
+read-only memoryview / ctypes array
 ```
 
 Possible API:
 
 ```python
 image = camera.wait_for_data()
-view: RawData = image.raw_data      # read-only, keeps the image alive (issue #78)
-data: Ptr[u8] = image.raw_data_ptr()
+view: memoryview = image.raw_data   # read-only, keeps the image alive (issue #78)
+data = image.raw_data_ptr()          # ctypes c_uint8 array over the same bytes
 size: int = image.raw_size()
 ```
 
@@ -829,10 +771,11 @@ Implemented views (issue #24 added the last four): `Image` (BGRA bytes),
 ({x, y, z, cos_inc_angle} floats + {object_idx, object_tag} uint32),
 `RadarMeasurement` ({velocity, azimuth, altitude, depth} floats),
 `DVSEventArray` (packed 13-byte events, decoded on access) and
-`OpticalFlowImage` ({x, y} floats). In Codon they share one generic base,
-`_ArrayMeasurement[T]`: `len`, indexing and iteration convert one element at a
-time into the Python API's element class; the `raw_data` property (a
-read-only `RawData` view, as the Python API's memoryview) and
+`OpticalFlowImage` ({x, y} floats). They share one generic base,
+`_ArrayMeasurement[T]` over a `ctypes` array of the element struct: `len`,
+indexing and iteration convert one element at a time into the Python API's
+element class; the `raw_data` property (a read-only `memoryview`, as the
+Python API's) and
 `raw_data_ptr()` / `raw_size()` expose the bytes. `Image.convert` changes the
 buffer in place, as in the Python API, and so does assigning an element
 (`image[i] = color`, issue #33): each subclass's `_element` converts the
@@ -843,7 +786,7 @@ only) are not views: LibCarla's `CAMData` is a large struct with
 implementation-defined layout (`long`, `bool` flags, `std::array`s), so each
 message is copied on access into flat C structs (`tsc_cam_message_t`, with
 the two variable-length ITS lists behind their own two-call getters) and then
-into typed Codon classes.
+into typed Python classes.
 
 ### Sensor sources (ABI 5.3)
 
@@ -868,10 +811,9 @@ LibCarla Listen (server stream)
   loaded from `TYPESAFE_CARLA_SENSOR_PLUGIN` at the first operation that
   consults the source, or by `tsc_sensor_source_load`. It gets the library's
   functions through a `get_proc` callback, so it does not link against one
-  CARLA ref's library. The launcher (`typesafe-codon run`, `env`, and the
-  CPython package) fills `TYPESAFE_CARLA_SENSOR_PLUGIN` from the
-  `typesafe_carla.sensor_plugins` entry point of an installed package when
-  it is unset; a built executable reads the variable only.
+  CARLA ref's library. The package fills `TYPESAFE_CARLA_SENSOR_PLUGIN` from
+  the `typesafe_carla.sensor_plugins` entry point of an installed package
+  when it is unset (`typesafe_carla.paths.set_sensor_plugin_environment`).
 - **Claiming.** At `listen()` and at the ROS calls the source is asked whether
   it supplies the sensor (`claims`, given the actor handle, id and type id).
   If it does, LibCarla's stream is not started (the server does not send
@@ -915,19 +857,12 @@ Rules:
 * FFI state must be thread-safe.
 * `tsc_last_error` must be thread-local.
 * sensor queues must support producer/consumer access.
-* Codon callbacks never run on LibCarla threads. The only other threads
-  that enter Codon code are the optional callback thread (section 15, issue
-  #86), created through the GC, and an external dispatcher thread
-  (`set_auto_dispatch(False)`), registered with `attach_current_thread()`
-  unless Codon made it (under pycarla, any Python thread calling in is
-  registered for the call, issue #122). Both are serialized with the program's stream
-  operations by one lock (or, with `lock=False`, by CPython's GIL).
-  A thread waiting in a blocking call with the GIL released (issue #122)
-  runs only shim and LibCarla code meanwhile, never Codon code.
-* no global Python interpreter lock exists or should be introduced.
-* the core library must not initialize CPython.
-
-Codon supports native compiled execution, so there is no reason for the CARLA path to acquire a Python GIL.
+* Python callbacks never run on LibCarla threads. They run on the callback
+  thread (section 15, issue #86), on an external dispatcher thread
+  (`set_auto_dispatch(False)`) or at the program's dispatch points; the
+  first two are serialized with the program's stream operations by one lock.
+* the GIL is released around every native call (issue #122); the native
+  side never calls back into Python.
 
 ## 18. Python API compatibility policy
 
@@ -936,7 +871,7 @@ Compatibility is semantic, not binary.
 Preferred API:
 
 ```python
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 ```
 
 Existing code:
@@ -967,7 +902,7 @@ because static typing cannot safely assume every Actor is a Vehicle.
 
 Static safety takes priority over exact dynamic API compatibility.
 
-## 19. No implicit Any / pyobj policy
+## 19. No implicit Any policy
 
 The public API should not use a universal dynamic object type.
 
@@ -992,11 +927,11 @@ attribute.as_bool()
 
 or typed domain-specific methods.
 
-Any introduction of pyobj into the normal path should be considered an architecture violation.
+Every public function is annotated (ruff's `ANN` rules and `ty check` on the
+package enforce it); an `Any` in the public API checks nothing for the user
+and should be considered an architecture violation.
 
 ## 20. Package layout
-
-Recommended repository:
 
 ```
 typesafe_carla/
@@ -1005,74 +940,45 @@ typesafe_carla/
 ├── pyproject.toml
 ├── uv.lock
 ├── CMakeLists.txt
-├── codon/
-│   └── typesafe_carla/
-│       ├── __init__.codon
-│       ├── client.codon
-│       ├── world.codon
-│       ├── actor.codon
-│       ├── vehicle.codon
-│       ├── sensor.codon
-│       ├── blueprint.codon
-│       ├── geometry.codon
-│       ├── control.codon
-│       ├── command.codon
-│       ├── traffic_manager.codon
-│       ├── errors.codon
-│       └── _ffi.codon
+├── bindings/                      binding spec (section 39)
 ├── native/
-│   ├── include/
-│   │   └── typesafe_carla/
-│   │       └── ffi.h
-│   └── src/
-│       ├── client.cpp
-│       ├── world.cpp
-│       ├── actor.cpp
-│       ├── vehicle.cpp
-│       ├── sensor.cpp
-│       ├── blueprint.cpp
-│       ├── traffic_manager.cpp
-│       ├── error.cpp
-│       └── handle.cpp
+│   ├── include/typesafe_carla/ffi.h
+│   ├── src/                       the C++ shim (+ generated/)
+│   └── mock/                      the mock LibCarla
 ├── python/
 │   └── typesafe_carla/
 │       ├── __init__.py
-│       ├── cli.py
-│       ├── toolchain.py
-│       └── paths.py
+│       ├── paths.py               native library and CARLA ref discovery
+│       ├── py.typed
+│       └── carla/                 `import typesafe_carla.carla as carla`
+│           ├── __init__.py
+│           ├── client.py, world.py, actor.py, vehicle.py, sensor.py, ...
+│           ├── _ffi_c.py          generated ctypes declarations
+│           ├── _ffi.py, _loader.py
+│           └── py.typed
 ├── tests/
-│   ├── compile/
-│   ├── unit/
+│   ├── native/                    C ABI tests (ctest)
+│   ├── typecheck/                 programs ty must accept / reject
+│   ├── unit/                      runtime tests (mock backend)
+│   ├── runtime_fail/              programs that must fail at run time
 │   ├── integration/
 │   └── compatibility/
 └── examples/
-    ├── connect.py
-    ├── spawn_vehicle.py
-    ├── vehicle_control.py
-    ├── camera.py
-    └── synchronous_mode.py
 ```
-
-Codon supports normal module/package layouts including `__init__.codon`, and distributing Codon source while adding its directory to `CODON_PATH` is currently the practical approach for reusable Codon modules.
 
 ## 21. Distribution model
 
-Two packages should eventually be published:
-
-```
-typesafe-carla
-typesafe-carla-toolchain
-```
-
-Import name remains `import typesafe_carla`. PyPI distribution names are separate from the source import name.
+One package is published for the client, `typesafe-carla` (and `mini-carla`,
+the simulator, beside it). The import name is `typesafe_carla`; the CARLA
+API is `typesafe_carla.carla`. Releases before 1.0 also published
+`typesafe-carla-toolchain`, the pinned Codon compiler.
 
 ## 22. typesafe-carla package
 
 Contains:
 
-* Codon source
-* `libtypesafe_carla_ffi.so`
-* Python bootstrap/launcher
+* the typed Python package (`py.typed`)
+* `libtypesafe_carla_ffi.so` for each released CARLA ref
 * metadata
 * license files
 
@@ -1082,28 +988,17 @@ Runtime dependency graph:
 
 ```
 typesafe-carla
-├── typesafe-carla-toolchain
-└── bundled native FFI
+├── typing_extensions
+└── bundled native FFI (one per CARLA ref)
         └── LibCarla
 ```
 
-## 23. Codon toolchain package
+## 23. Toolchain (removed)
 
-typesafe-carla-toolchain contains a pinned Codon distribution.
-
-Supported: Linux x86_64 and aarch64. Later: macOS arm64, macOS x86_64.
-
-The first target should match CARLA development environments rather than attempting universal support.
-
-Codon v0.18 and later is Apache-2.0 licensed, so redistribution is technically compatible with a toolchain packaging model, subject to preserving required license notices.
-
-The toolchain wheel should expose a launcher named `codon` or preferably `typesafe-codon`.
-
-The launcher sets `CODON_DIR`, `CODON_PATH` and `LD_LIBRARY_PATH` before executing the bundled Codon compiler.
-
-No post-install hook is required.
-
-This is important: `uv sync` should only install wheel contents. Installation must not perform arbitrary `curl | bash` side effects.
+Releases before 1.0 shipped a pinned Codon compiler as
+`typesafe-carla-toolchain`, with the `typesafe-codon` launcher. 1.0 needs no
+compiler: the type checker is the user's (ty is recommended, and used by the
+project's own tests).
 
 ## 24. uv experience
 
@@ -1114,89 +1009,45 @@ Target downstream project:
 name = "my-carla-project"
 version = "0.1.0"
 dependencies = [
-    "typesafe-carla==0.1.*",
+    "typesafe-carla==1.*",
 ]
 ```
 
 Then `uv sync` installs:
 
-* Codon compiler
-* typesafe_carla Codon source
-* typesafe_carla native FFI
-* all Python-side tooling
+* the typed Python package
+* typesafe_carla native FFI for every released CARLA ref
 
-Build:
+Check and run:
 
 ```sh
-uv run typesafe-codon build -release main.py
+uv run ty check --error deprecated main.py
+uv run python main.py
 ```
 
-Run directly:
+`uv sync` only installs wheel contents: no post-install hook, nothing is
+compiled.
 
-```sh
-uv run typesafe-codon run -release main.py
-```
+## 25. CODON_PATH management (removed)
 
-Desired final UX:
-
-```sh
-git clone my-project
-cd my-project
-uv sync
-uv run typesafe-codon run main.py
-```
-
-No global Codon installation should be required in the final distribution model.
-
-uv supports build systems, native-extension-oriented backends, project scripts, wheels, and locked dependencies, so it is suitable as the outer dependency/environment manager.
-
-## 25. CODON_PATH management
-
-The user should not manually configure `CODON_PATH`.
-
-`typesafe-codon` should compute `<venv>/site-packages/typesafe_carla/_codon` and prepend it to `CODON_PATH` before invoking the real Codon compiler.
-
-```python
-def main():
-    codon_dir = locate_bundled_codon()
-    typesafe_path = locate_typesafe_carla_codon_modules()
-    env = os.environ.copy()
-    env["CODON_DIR"] = str(codon_dir)
-    env["CODON_PATH"] = join_paths(typesafe_path, env.get("CODON_PATH"))
-    exec_codon(sys.argv[1:], env)
-```
-
-This avoids requiring users to understand Codon's package search paths.
+Nothing to configure: the package is an ordinary Python package.
 
 ## 26. FFI library loading
 
-Codon code should dynamically load `libtypesafe_carla_ffi.so`.
-
-Example `_ffi.codon`:
-
-```python
-LIB = "/absolute/resolved/path/libtypesafe_carla_ffi.so"
-from C import LIB.tsc_client_create(...) -> ...
-from C import LIB.tsc_client_destroy(...) -> None
-```
-
-Codon supports dynamic shared-library loading for typed C imports.
-
-The launcher can expose the shared-library location using an environment variable, `TYPESAFE_CARLA_LIB`. The Codon module reads this during initialization.
-
-Alternative later implementation: link `libtypesafe_carla_ffi` directly into the final executable.
-
-Dynamic loading should be used initially because packaging is simpler.
+`_loader.py` loads `libtypesafe_carla_ffi.so` with `ctypes` when the package
+is imported (`typesafe_carla.paths.native_library()`): `TYPESAFE_CARLA_LIB`
+if set; in a source checkout, its CMake build (`TYPESAFE_CARLA_BUILD_DIR`,
+else `build/`); else the library of the CARLA ref `TYPESAFE_CARLA_CARLA_REF`
+selects in the installed wheel (the first ref by default).
 
 ## 27. CARLA / LibCarla versioning
 
 typesafe_carla must define a supported LibCarla version.
 
 ```
-typesafe_carla 0.1
-Codon 0.18.x
-CARLA 0.9.x / selected commit
-Linux x86_64
+typesafe_carla 1.0
+CARLA UE5: ue5-dev, ue58-dev, 1.0 / selected commits
+Linux x86_64, aarch64
 ```
 
 Do not claim broad compatibility without testing it.
@@ -1222,7 +1073,7 @@ The C API itself must be versioned independently.
 
 Runtime: `uint32_t tsc_abi_version();`
 
-This allows the Codon layer and native library to detect mismatched installations immediately.
+This allows the Python layer and native library to detect mismatched installations immediately (`_ffi.py` checks the major version and the minor version it needs).
 
 ## 29. MVP API coverage
 
@@ -1264,7 +1115,7 @@ responses = client.apply_batch_sync(commands, True)
 Internally:
 
 ```
-Codon typed command
+Python typed command
         ↓
 C-compatible command representation
         ↓
@@ -1308,28 +1159,23 @@ class WorldSettings:
     max_substeps: int
 ```
 
-## 32. Compile-time tests
+## 32. Type-check tests
 
 typesafe_carla must test both successful and intentionally failing programs.
 
-Valid: `vehicle.apply_control(VehicleControl(throttle=0.5))` must compile.
+Valid: `vehicle.apply_control(VehicleControl(throttle=0.5))` must type-check.
 
-Invalid: `vehicle.apply_control(Transform())` must fail compilation.
+Invalid: `vehicle.apply_control(Transform())` must be a type error.
 
-CI should maintain directories `tests/compile/pass/` and `tests/compile/fail/`.
+`tests/typecheck/pass/` and `tests/typecheck/fail/` hold such programs;
+`tests/test_typecheck.py` runs ty on all of them, with `deprecated` as an
+error. Each expected diagnostic is marked at the end of its line
+(`# E: invalid-argument-type`), and a fail program must have at least one;
+a pass program may only expect `deprecated` (a compatibility shortcut).
+`tests/runtime_fail/` holds programs that type-check but must fail at run
+time (`# expect-error:`), e.g. an API the loaded CARLA ref lacks.
 
-Examples:
-
-```
-pass/client.codon
-pass/vehicle_control.codon
-pass/transform.codon
-fail/control_with_transform.codon
-fail/set_transform_string.codon
-fail/wrong_client_port.codon
-```
-
-A compile-fail test is a first-class feature of this project, not merely an incidental test.
+A type-check-fail test is a first-class feature of this project, not merely an incidental test.
 
 ## 33. Runtime compatibility tests
 
@@ -1351,10 +1197,9 @@ The compatibility suite should compare semantic output rather than internal repr
 
 Recommended jobs:
 
-* lint
+* lint (ruff) and a strict type check of the package (ty)
 * C++ build
-* Codon compile-pass tests
-* Codon compile-fail tests
+* type-check pass/fail tests
 * unit tests
 * CARLA integration tests
 * wheel build
@@ -1366,10 +1211,10 @@ Most important packaging test:
 ```sh
 git clone typesafe_carla
 uv sync --frozen
-uv run typesafe-codon run examples/connect.py
+uv run python examples/connect.py
 ```
 
-The clean CI environment must not have Codon or the CARLA Python package preinstalled.
+The clean CI environment must not have a compiler or the CARLA Python package preinstalled.
 
 This verifies that the distribution is genuinely self-contained.
 
@@ -1377,7 +1222,7 @@ This verifies that the distribution is genuinely self-contained.
 
 Recommended native build system: CMake, because LibCarla itself is C++ and CARLA development already uses CMake extensively.
 
-Python/wheel build: scikit-build-core is a good candidate because the project contains C++ native code and CMake; uv explicitly supports projects using native-extension-oriented build backends such as scikit-build-core.
+Python/wheel build: scikit-build-core, because the project contains C++ native code and CMake; uv supports native-extension-oriented build backends such as scikit-build-core.
 
 Conceptual `pyproject.toml`:
 
@@ -1389,15 +1234,10 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "typesafe-carla"
 version = "0.1.0"
-description = "A statically typed native CARLA client for Codon"
+description = "A statically typed CARLA (UE5) client for Python"
 requires-python = ">=3.10"
-dependencies = ["typesafe-carla-toolchain==0.1.*"]
-
-[project.scripts]
-typesafe-codon = "typesafe_carla.cli:main"
+dependencies = ["typing_extensions"]
 ```
-
-Exact dependencies and versions are finalized after the first working toolchain wheel.
 
 ## 36. Native library packaging
 
@@ -1406,14 +1246,13 @@ Preferred wheel contents:
 ```
 site-packages/
 └── typesafe_carla/
-    ├── _codon/
-    │   └── typesafe_carla/
-    │       ├── __init__.codon
-    │       └── ...
+    ├── carla/
+    │   ├── __init__.py
+    │   └── ...
     ├── _native/
-    │   ├── libtypesafe_carla_ffi.so
-    │   └── dependent shared libraries
-    ├── cli.py
+    │   ├── libtypesafe_carla_ffi.so        the default CARLA ref
+    │   └── refs/<ref>/libtypesafe_carla_ffi.so
+    ├── paths.py
     └── __init__.py
 ```
 
@@ -1424,14 +1263,14 @@ Do not install libraries globally into `/usr/lib` or `/usr/local/lib`.
 ## 37. Development workflow
 
 ```sh
-uv sync
-uv run cmake -S . -B build
-uv run cmake --build build
-uv run typesafe-codon run examples/connect.py
-uv run typesafe-codon build -release examples/connect.py
+TSC_BACKEND=mock uv sync
+cmake -S . -B build -DTSC_BACKEND=mock && cmake --build build -j
+uv run ty check && uv run pytest
+uv run python examples/connect.py
 ```
 
-The same launcher should be used locally and by downstream users so differences between development and packaged environments remain minimal.
+Development and downstream users run the same package; only the native
+library's location differs.
 
 ## 38. API generation
 
@@ -1447,17 +1286,15 @@ Clang AST
 typesafe_carla IR
       ├── C shim declarations
       ├── C++ shim implementations
-      └── Codon FFI declarations
+      └── (from the header) ctypes declarations
 ```
 
 Do not expose the raw generated API directly. Use generation for repetitive plumbing, while maintaining handwritten high-level wrappers.
 
 ```
-generated/
-    actor_ffi.cpp
-    actor_ffi.codon
-public/
-    actor.codon
+native/src/generated/bindings.cpp      generated
+python/typesafe_carla/carla/_ffi_c.py  generated
+python/typesafe_carla/carla/actor.py   hand-written
 ```
 
 ## 39. Binding metadata
@@ -1480,7 +1317,7 @@ Vehicle:
       returns: None
 ```
 
-Generator output: C header, C++ wrapper, Codon FFI declaration, basic tests.
+Generator output: C header, C++ wrapper, basic tests; `tools/ffi_ctypes.py` then generates the ctypes declarations from the header.
 
 This reduces drift between layers.
 
@@ -1490,8 +1327,7 @@ The FFI itself should introduce negligible overhead relative to CARLA RPC/networ
 
 Avoid:
 
-* CPython calls
-* Python object allocation
+* per-element Python object allocation for bulk data
 * JSON serialization
 * reflection
 * dynamic dispatch through strings
@@ -1500,7 +1336,7 @@ Avoid:
 Preferred hot path:
 
 ```
-Codon native values
+Python values (ctypes structs)
         ↓
 C ABI
         ↓
@@ -1516,7 +1352,7 @@ LibCarla memory
         ↓
 native shared ownership
         ↓
-zero-copy Codon view
+zero-copy memoryview / ctypes view
 ```
 
 where safe.
@@ -1526,11 +1362,11 @@ where safe.
 The static safety guarantee is:
 
 ```
-User Codon application      STATIC
+User Python application     STATIC (type checker)
         ↓
-typesafe_carla API          STATIC
+typesafe_carla API          STATIC (annotated, py.typed)
         ↓
-typesafe_carla FFI types    STATIC
+typesafe_carla FFI types    generated from ffi.h
         ↓
 --------------------------------
 C ABI boundary
@@ -1539,7 +1375,7 @@ C ABI boundary
 LibCarla C++                NATIVE
 ```
 
-The compiler can guarantee API type compatibility above the native boundary.
+A type checker can verify API type compatibility above the native boundary, for code that is annotated or whose types it infers. Python does not enforce annotations at run time, so the API also checks argument types it relies on (`TypeError`).
 
 It cannot prove:
 
@@ -1570,7 +1406,7 @@ With typesafe_carla:
 vehicle.apply_control(Transform(...))
 ```
 
-fails during compilation because:
+fails the type check because:
 
 ```
 Vehicle.apply_control:
@@ -1587,7 +1423,7 @@ def control(vehicle: Vehicle, command: VehicleControl):
 
 provides a typed contract across library boundaries.
 
-If a downstream planner library is also compiled with Codon:
+If a downstream planner library is also annotated (and ships `py.typed`):
 
 ```
 application
@@ -1612,7 +1448,7 @@ Native calls: connect, get_world, get_actors, get_transform, set_transform, appl
 Success criterion:
 
 ```python
-import typesafe_carla as carla
+import typesafe_carla.carla as carla
 client = carla.Client("localhost", 2000)
 world = client.get_world()
 vehicle = world.get_actors()[0].as_vehicle()
@@ -1624,7 +1460,7 @@ vehicle.apply_control(
 )
 ```
 
-works without CPython or carla Python package.
+works without the carla Python package.
 
 ### Milestone 1 — usable vehicle API
 
@@ -1640,9 +1476,9 @@ Goal: full closed-loop perception/control experiments.
 
 ### Milestone 3 — distribution
 
-Provide: typesafe-carla wheel, typesafe-carla-toolchain wheel, uv integration, CODON_PATH launcher, LibCarla bundling.
+Provide: typesafe-carla wheel, uv integration, LibCarla bundling (the Codon releases also had a toolchain wheel and a launcher).
 
-Goal: `uv sync && uv run typesafe-codon run main.py` works on a clean Linux x86_64 machine.
+Goal: `uv sync && uv run python main.py` works on a clean Linux x86_64 machine.
 
 ### Milestone 4 — broader CARLA compatibility
 
@@ -1650,7 +1486,7 @@ Add: TrafficManager, Walker, TrafficLight, Recorder, DebugHelper, Weather, OpenD
 
 ### Milestone 5 — binding generation
 
-Introduce: LibClang parser, binding schema, generated C ABI, generated Codon FFI, compatibility coverage report.
+Introduce: LibClang parser, binding schema, generated C ABI, generated ctypes declarations, compatibility coverage report.
 
 ## 44. Success criteria
 
@@ -1660,36 +1496,35 @@ typesafe_carla should be considered successful when the following workflow works
 git clone application
 cd application
 uv sync
-uv run typesafe-codon build -release main.py
-./main
+uv run ty check main.py
+uv run python main.py
 ```
 
 with:
 
 * no system Python CARLA package
-* no manually installed Codon
-* no manually configured CODON_PATH
+* no compiler
 * no manual LibCarla installation
 
-and code such as `vehicle.apply_control(Transform())` fails before the executable is produced.
+and code such as `vehicle.apply_control(Transform())` fails the type check
+before the program runs (`tests/distribution/clean_env.sh`).
 
 ## 45. Core architectural decisions
 
 | Decision | Choice |
 |---|---|
 | Project name | typesafe_carla |
-| Primary language | Codon |
+| Primary language | Python, statically type-checked (ty) |
 | Native backend | LibCarla C++ |
 | Interop | C ABI |
-| Python runtime dependency | none for CARLA execution |
+| CARLA Python package | not used |
 | Python packaging | yes |
 | Package manager | uv |
 | Distribution | wheel |
-| Codon package format | source modules bundled in wheel |
-| Codon package discovery | automatic CODON_PATH via launcher |
-| Codon compiler | pinned bundled toolchain |
-| Initial OS | Linux x86_64 |
-| Sensor concurrency | C++ queue + Codon polling |
+| Typing | inline annotations, `py.typed` |
+| Native loading | ctypes, declarations generated from ffi.h |
+| Initial OS | Linux x86_64 and aarch64 |
+| Sensor concurrency | C++ queue + Python callback thread or polling |
 | Error boundary | status code + thread-local error |
 | Object boundary | opaque reference-counted handles |
 | Value boundary | POD values/output pointers |
@@ -1706,28 +1541,17 @@ and code such as `vehicle.apply_control(Transform())` fails before the executabl
                      │   uv sync   │
                      └──────┬──────┘
                             │
-             ┌──────────────┴──────────────┐
-             ▼                             ▼
- typesafe-carla-toolchain             typesafe-carla
-             │                             │
-             │ Codon                       │ Codon modules
-             │ compiler                    │ native FFI
-             └──────────────┬──────────────┘
+                            ▼
+                     typesafe-carla
+              (typed package + native FFI)
                             │
                             ▼
-                  typesafe-codon launcher
-                            │
-              CODON_DIR / CODON_PATH / RPATH
+                 Python user application ──── ty check (static)
                             │
                             ▼
-                  Codon user application
+                  typesafe_carla.carla
                             │
-                    static type check
-                            │
-                            ▼
-                    typesafe_carla
-                            │
-                      typed C ABI
+                      ctypes, C ABI
                             │
                             ▼
               libtypesafe_carla_ffi.so
@@ -1741,4 +1565,4 @@ and code such as `vehicle.apply_control(Transform())` fails before the executabl
 
 The fundamental rule of the project is:
 
-> typesafe_carla should make incorrect CARLA API usage a compilation problem whenever that error can be represented in the type system, while preserving CARLA's familiar Python-style API and avoiding CPython on the execution path.
+> typesafe_carla should make incorrect CARLA API usage a type error whenever that error can be represented in the type system, while preserving CARLA's familiar Python API.

@@ -1,4 +1,4 @@
-# The Python-API compatibility shortcuts (README: "Strict mode").
+# The Python-API compatibility shortcuts (README: "Writing new scenarios").
 #
 # A shortcut is a path the static check cannot verify for the actor kind or
 # the argument type: `world.get_actor(i).apply_control(...)` on a plain Actor,

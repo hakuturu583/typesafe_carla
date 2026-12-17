@@ -1,20 +1,24 @@
 # typesafe_carla
 
-Statically typed CARLA (UE5) client for Codon: Codon API → C ABI
-(`native/include/typesafe_carla/ffi.h`) → C++ shim → LibCarla. Design:
+Statically typed CARLA (UE5) client for Python: typed package
+`typesafe_carla.carla` (`python/typesafe_carla/carla/`, `py.typed`) → ctypes →
+C ABI (`native/include/typesafe_carla/ffi.h`) → C++ shim → LibCarla. Design:
 `docs/design.md`. Status and milestones: `README.md`. Release process:
-`docs/releasing.md`.
+`docs/releasing.md`. Codon was removed in 1.0 (issue #147):
+`docs/migration.md`.
 
 ## Commands
 
 ```sh
-TSC_BACKEND=mock uv sync                                  # dev install (+ bundled Codon via toolchain/)
+TSC_BACKEND=mock uv sync                                  # dev install
 cmake -S . -B build -DTSC_BACKEND=mock && cmake --build build -j
 ctest --test-dir build                                    # C ABI tests
-uv run pytest                                             # compile-pass/fail, runtime, launcher, architecture
-uv run typesafe-codon run examples/connect.py
-uv run typesafe-codon pycarla                             # build `import typesafe_carla.carla as carla` (CPython, 15-50 min)
+uv run ruff check python && uv run ruff format --check python
+uv run ty check                                           # strict type check of the package
+uv run pytest                                             # type-check pass/fail, runtime, architecture
+uv run python examples/connect.py
 uv run python -m tools.bindgen generate                   # after editing bindings/*.yaml
+uv run python -m tools.ffi_ctypes                         # after any ffi.h change: regenerates _ffi_c.py
 uv run python -m tools.bindgen validate --build-dir build # spec vs LibCarla/mock headers (docs/bindgen.md)
 
 # Real LibCarla (CARLA UE5; default ref ue5-dev). Slow first build.
@@ -24,43 +28,49 @@ cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue5-dev && cmake --build build-car
 
 ## Rules
 
-- No CPython on the core path: no `from python import`, `pyobj` or `@python`
-  in `codon/` (enforced by `tests/test_architecture.py`).
+- No Codon, and the official `carla` package is never imported
+  (`tests/test_architecture.py`). Every function is annotated (ruff `ANN`);
+  `ty check` on the package must pass, and a public `Any` checks nothing for
+  users. Silence ty only where it is wrong, with `# ty: ignore[<rule>]` and
+  a comment saying why. Python 3.10 syntax (`typing_extensions` for newer
+  names).
 - C ABI: opaque refcounted handles, status codes + thread-local error,
   output pointers for structs, no exceptions across the boundary. Any ABI
-  change bumps `TSC_ABI_VERSION_*` in both `ffi.h` and `_ffi.codon`.
-- New API needs both a `tests/compile/pass` and, where misuse is possible, a
-  `tests/compile/fail` case with an `# expect-error:` line. Test programs must
-  *call* their functions: Codon only type-checks functions that are called.
-  Strict mode (`typesafe-codon --strict`): a pass program with a `# strict`
-  line must also compile in strict mode; `tests/compile/strict_fail` programs
-  must compile normally and fail in strict mode with their `# expect-error:`.
+  change bumps `TSC_ABI_VERSION_*` in both `ffi.h` and `_ffi.py`, and
+  regenerates `_ffi_c.py` (`tools/ffi_ctypes.py`, needs libclang; never edit
+  it by hand, it is excluded from ruff).
+- New API needs a `tests/typecheck/pass` program and, where misuse is
+  possible, a `tests/typecheck/fail` one; mark each expected ty diagnostic at
+  the end of its line (`# E: invalid-argument-type`, several comma-separated).
+  A pass program may expect only `deprecated`. Behaviour goes in a runtime
+  test (`tests/unit/*.py`, run on the mock by `tests/test_runtime.py`); a
+  program that must fail at run time goes in `tests/runtime_fail/` with an
+  `# expect-error:` line (`# carla-ref: <ref>` to run it as that ref's
+  library; `runtime_fail/strict/` runs with `TYPESAFE_CARLA_STRICT=1`).
 - Python-API compatibility shortcuts (not statically checked): an Actor
-  shortcut (`_actor_compat.codon`) takes `self: S, S: type` and starts with
-  `_plain_actor_only(self, "<name>()")`, a compile error on typed subclasses
-  (which inherit it), then
-  `compat_shortcut("Actor.<name>", "[tsc-compat] <what>", "<instead>")` with
-  literal strings (`_strict.codon`): a compile error in strict mode, else a
-  warning. The launcher finds the marker in the LLVM IR to warn at compile
-  time. `tests/test_architecture.py` checks this order for every shortcut.
+  shortcut is a method of `Actor` decorated
+  `@deprecated("Actor.<name> is a compatibility shortcut: ...", category=None)`
+  (ty reports it; `--error deprecated` makes it an error), whose body first
+  calls `compat_shortcut("Actor.<name>", "[tsc-compat] Actor.<name>...",
+  "<instead>")` (`_strict.py`: a warning once, a `TypeError` with
+  `TYPESAFE_CARLA_STRICT=1`), then converts with `as_*()`.
+  `tests/test_architecture.py` checks every shortcut.
 - A C function that only checks a handle, converts arguments and calls one
   LibCarla method belongs in `bindings/*.yaml` (generated), not hand-written.
   Never edit generated code (`native/src/generated/`, marked blocks in
-  `ffi.h` and `_ffi.codon`). A method that a supported LibCarla lacks gets
+  `ffi.h`, `_ffi_c.py`). A method that a supported LibCarla lacks gets
   `optional: {name: Class.python_name, missing_in: [<CARLA refs>]}`: the
   generated code calls it through `TSC_CALL_OPTIONAL` (TSC_ERROR where it is
   missing), and `validate` accepts it missing only on a libcarla build of a
   listed ref (never on the mock).
   Put argument validation and struct conversion in the type (`to_carla`
   overload or `check_*` helper in `internal.hpp`) so the function stays
-  generatable; `self.codon` binds a value struct (e.g. `tsc_transform_t`)
-  as self. What stays hand-written and why: `docs/bindgen.md`.
-- A new API parameter typed `Vector3D` or `Location` is generic (no
-  annotation) and goes through `geometry._vector_arg` / `_location_arg`
-  (`_vector_or` / `_location_or` if optional), with a distinct literal
-  `"[tsc-compat] a Location passed as a Vector3D to X"` (or the reverse);
-  the helpers call `compat_shortcut`. It needs a `tests/compile/strict_fail`
-  case for the compat path.
+  generatable. What stays hand-written and why: `docs/bindgen.md`.
+- A new API parameter that takes a `Vector3D` or a `Location` is annotated
+  `Vector3D` (a `Location` is one) and goes through `geometry._vector_arg` /
+  `_location_arg` (`_vector_or` / `_location_or` if optional), which call
+  `compat_shortcut` for a `Location` passed as a vector (or the reverse). ty
+  cannot see that path, so it needs a `tests/runtime_fail/strict` case.
 - The mock (`native/mock`) mirrors LibCarla UE5 (ue5-dev) signatures *and
   behaviour* (return values, empty results, exceptions), plus the ue58-dev
   additions (it has the union of the release refs' API, as `validate` needs);
@@ -69,15 +79,15 @@ cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue5-dev && cmake --build build-car
 - Releases build every CARLA ref in `tools/release_carla_refs.txt` (ue5-dev,
   the default, ue58-dev, and 1.0, the CARLA 1.0 release tag cut from
   ue58-dev, with its LibCarla API) into one wheel, a native library per ref
-  (`_native/refs/<ref>/`, `TYPESAFE_CARLA_CARLA_REF`). The C ABI and Codon API
-  are their union: a LibCarla method only some refs have is `optional` with
-  the others in `missing_in` (e.g. a ue58-dev-only method:
-  `missing_in: ["0.10.0", "ue5-dev"]`; 1.0 has it, so it is not listed), and its Codon method first calls
-  `carla_api_missing_in("<optional name>", <the same refs>)` (`_carla_ref.codon`):
-  a compile error in a program built for one of them (the launcher writes the
-  library's ref into `_tsc_build_config`; `TYPESAFE_CARLA_CHECK_REF` overrides
-  it, `none` for no check). `tests/test_architecture.py` checks the pairing;
-  a `tests/compile/fail` case uses a `# carla-ref: <ref>` line.
+  (`_native/refs/<ref>/`, `TYPESAFE_CARLA_CARLA_REF`). The C ABI and Python
+  API are their union: a LibCarla method only some refs have is `optional`
+  with the others in `missing_in` (e.g. a ue58-dev-only method:
+  `missing_in: ["0.10.0", "ue5-dev"]`; 1.0 has it, so it is not listed), and
+  its Python method first calls
+  `carla_api_missing_in("<optional name>", <the same refs>)` (`_carla_ref.py`):
+  a `NotImplementedError` with the library of one of them. Say so in the
+  docstring. `tests/test_architecture.py` checks the pairing; a
+  `tests/runtime_fail` case uses a `# carla-ref: <ref>` line.
 - LibCarla patches live in `cmake/carla-patches/*.patch` (applied by
   `cmake/FetchCarla.cmake` to the fetched sources, never to
   `TSC_CARLA_SOURCE_DIR`; README there). Each must apply to every ref in
@@ -86,50 +96,20 @@ cmake -S . -B build-carla -DTSC_CARLA_GIT_REF=ue5-dev && cmake --build build-car
   once every ref has the fix. Their patch id
   (`tools/carla_patches.py` = `tsc_carla_patch_id`) keys the fetch stamp, the
   LibCarla prebuilt's manifest and name, and `BUILD_INFO.json`.
-- Versions: `python/typesafe_carla/__init__.py`,
-  `codon/typesafe_carla/__init__.codon` and mini-carla's
+- Versions: `python/typesafe_carla/__init__.py` and mini-carla's
   (`simulator/Cargo.toml`, its `Cargo.lock` entry,
   `simulator/python/mini_carla/__init__.py`) must agree; change them
   with `tools/bump_version.py`.
 
-## Codon 0.19 gotchas
+## Python layer notes
 
-- Exceptions are `Static[Exception]`; no catchable hierarchy.
-- `__del__` is not auto-registered; `_ffi.Handle` calls `register_finalizer`.
-- `pyobj.__call__` never releases the argument tuple it builds nor its
-  result: call `PyObject_Call` and decref both (pycarla's `_PyCallback`).
-- The collector runs only as Codon's own heap grows, so small Codon objects
-  over large native memory (sensor data) are never finalized unless something
-  collects: sensor data deliveries (callbacks, `poll`, `wait_for_data`) call
-  `_callbacks._collect_delivered`, which calls `GC_gcollect`.
-- Forward references in return types: define later and attach with `@extend`.
-- `str.__copy__` does not copy; use `str.memcpy` into a new buffer.
-- No `f"{x:.6f}"` (needs a locale); use `str(float)`.
-- A comprehension over a list returned by a method called on an implicitly
-  unwrapped `Optional` crashes the compiler (`build`: segfault, rc 139; `run`:
-  `'<unknown type>' does not match expected type 'List[T]'`), even through a
-  variable. Repro: `wp = get()` (`-> Optional[W]`), `xs = wp.ls()`,
-  `[x for x in xs]`. Use `unwrap(wp)` or a plain `for` loop.
-- `codon build -release` aborts (capture.cpp:618, "found multiple synthetic
-  assignments for loop var") on a lambda that captures a loop variable;
-  move the loop body into a function taking the variable.
-- Subclasses do not upcast inside `Optional` (`Optional[Location]` is not an
-  `Optional[Vector3D]`), and `isinstance` is exact
-  (`isinstance(location, Vector3D)` is False).
-- An argument whose type is inferred late (e.g. reached through an implicitly
-  unwrapped `Optional`) can mis-bind against a parameter annotated with a base
-  class, giving "'Vector3D' does not match expected type 'Location'". Use a
-  generic parameter plus `_upcast_vector` / `_upcast_location`. Same-name
-  methods with different signatures across a class hierarchy are dispatched
-  as virtual overrides: avoid them.
-- Class hierarchies two levels deep are miscompiled: with `C(B(A))`, methods
-  `C` inherits from `B` read `A`'s fields at the wrong offset, and
-  `super().__init__()` chains through both levels crash. Keep classes one
-  level below `Actor` (`TrafficLight` and `TrafficSign` are siblings).
-- `codon build` compiles for the build machine's CPU (AVX-512 on one, SIGILL
-  on a CPU without it). A build to distribute (the wheel's prebuilt
-  `typesafe_carla.carla`) passes `--disable-native` (`pycarla.build(portable=True)`);
-  `check_wheel.py --pycarla` rejects AVX registers in it.
-- `-D` definitions are visible only in the main file, and `CODON_PATH` holds
-  a single directory. The strict setting reaches the library through the
-  launcher-generated `_tsc_build_config` module.
+- Native memory is owned by `_ffi.Handle` objects, released when they are
+  collected; zero-copy views (`raw_data`, `raw_data_ptr()`) keep their
+  measurement alive.
+- `ctypes` releases the GIL around every native call (`CDLL`);
+  `TYPESAFE_CARLA_HOLD_GIL=1` loads with `PyDLL`. The callback thread
+  (`_callbacks.py`) starts at the first callback registration
+  (`TYPESAFE_CARLA_CALLBACK_THREAD=0`: dispatch points only); tests run
+  with it off (`tests/conftest.py`).
+- `TrafficLight` and `TrafficSign` stay siblings below `Actor`, as in the
+  Codon releases (the official API derives one from the other).

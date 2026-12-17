@@ -7,14 +7,16 @@ Many C ABI functions have the same shape:
 4. convert the result into an output pointer.
 
 These functions are generated from a declarative spec (design sections 38–39).
-Everything else stays hand-written. That includes the public Codon API: generated code is
-FFI plumbing only, and users never see it.
+Everything else stays hand-written. That includes the public Python API: generated code is
+FFI plumbing only, and users never see it. The Python `ctypes` declarations of the whole C ABI
+(`python/typesafe_carla/carla/_ffi_c.py`) are generated from `ffi.h` by `tools/ffi_ctypes.py`
+(libclang), after `generate`.
 
 ```
 bindings/*.yaml ──tools/bindgen generate──┬─ ffi.h          (marked blocks)
-  (spec)                                  ├─ _ffi.codon     (marked blocks)
-                                          ├─ native/src/generated/bindings.cpp
+  (spec)                                  ├─ native/src/generated/bindings.cpp
                                           └─ tests/native/test_generated.c
+ffi.h           ──tools/ffi_ctypes.py────> python/typesafe_carla/carla/_ffi_c.py
 LibCarla headers ──libclang──> bindgen validate   (does the spec match LibCarla?)
 shim sources     ──libclang──> bindgen coverage   (docs/coverage.md)
 ```
@@ -22,13 +24,12 @@ shim sources     ──libclang──> bindgen coverage   (docs/coverage.md)
 ## The spec
 
 `bindings/types.yaml` defines the value types. For each type it gives:
-- the C type and the Codon type;
+- the C type;
 - how a value converts to LibCarla (with validation, e.g. `non_negative`);
 - how a value converts back from LibCarla;
 - which canonical LibCarla types it may stand for.
 
-Struct types cross the ABI by pointer. Codon passes an `@tuple` by value as
-separate scalars, which does not match the C calling convention.
+Struct types cross the ABI by pointer (`ctypes.Structure` on the Python side).
 
 Enumerations cross as `int32_t` and convert through a checking function in
 `to_carla` (`to_enum<E>({}, first, last, "what")` from `internal.hpp`, or
@@ -51,7 +52,7 @@ class: carla::client::TrafficLight      # whose methods are called
 prefix: traffic_light                   # C names: tsc_traffic_light_<name>
 self: {type: tsc_traffic_light_t, name: light, get: light_of}  # handle check (internal.hpp)
 blocks:
-  traffic_light:                        # a marked block in ffi.h and _ffi.codon
+  traffic_light:                        # a marked block in ffi.h
     set_state: {call: SetState, args: {state: traffic_light_state}}
     set_green_time: {call: SetGreenTime, args: {t: non_negative}}
     reset_group: {call: ResetGroup}
@@ -66,9 +67,8 @@ written, so it may be `const`-qualified (`const tsc_sensor_data_t` there).
 
 `self` may also be a value struct passed by pointer rather than a handle
 (issue #31): `transform.yaml` binds `carla::geom::Transform` with
-`self: {type: const tsc_transform_t, name: transform, get: transform_of,
-codon: "Ptr[CTransform]"}`. `transform_of` checks the pointer and converts the
-value; `self.codon` is the self parameter's Codon type (default `cobj`).
+`self: {type: const tsc_transform_t, name: transform, get: transform_of}`.
+`transform_of` checks the pointer and converts the value.
 
 A function has:
 - `call`: the LibCarla method;
@@ -168,15 +168,14 @@ Two kinds of types in `types.yaml` go beyond a single value (issue #22):
   }
   ```
 - **Inputs over several C parameters.** `c_param` is a template for the C
-  parameters of an input (`{name}` is the argument name); `codon` and
-  `invalid` then list one value per parameter. `string_in` is a
+  parameters of an input (`{name}` is the argument name); `invalid` then
+  lists one value per parameter. `string_in` is a
   (pointer, length) string:
 
   ```yaml
   string_in:
     c: const char *
     c_param: "const char *{name}, size_t {name}_len"
-    codon: "cobj, int"
     to_carla: 'to_string({name}, {name}_len, "{name}")'
     invalid: "NULL, 1"
   ```
@@ -187,7 +186,6 @@ Two kinds of types in `types.yaml` go beyond a single value (issue #22):
   ```yaml
   bounding_box_buffer:
     c_param: "tsc_bounding_box_t *{name}, size_t capacity, size_t *{name}_count"
-    codon: "Ptr[CBoundingBox], int, Ptr[int]"
     assign: "copy_out({}, {out}, capacity, {out}_count)"
   optional_lane_marking:
     c_param: "int32_t *has_value, tsc_lane_marking_t *{name}"
@@ -215,8 +213,7 @@ generated code never writes `*require_ptr(out, "out") = call`:
 check is what it tests; `test_ffi` checks the NULL-output cases.
 
 A handle *input* (`handle: true` with `to_carla`, e.g. `vehicle`, `landmark`)
-converts with `to_carla` as before. A handle type's `codon` defaults to `cobj`,
-and an output's `from_carla` to a new handle of the result (`c: tsc_world_t`:
+converts with `to_carla` as before. An output's `from_carla` to a new handle of the result (`c: tsc_world_t`:
 `new tsc_world({})`).
 
 ### List accessors
@@ -327,10 +324,11 @@ through `TSC_CLANG_RESOURCE_DIR`, or through the `ziglang` package:
 
 If the new C function is a handle check, conversions and a single LibCarla call:
 1. Add it to the class's YAML file under a block. A new block needs its two
-   marker lines in `ffi.h` and `_ffi.codon`; `generate` prints them.
-2. Run `uv run python -m tools.bindgen generate` and
+   marker lines in `ffi.h`; `generate` prints them.
+2. Run `uv run python -m tools.bindgen generate`,
+   `uv run python -m tools.ffi_ctypes` (regenerates `_ffi_c.py`) and
    `uv run python -m tools.bindgen validate --build-dir build`.
-3. Write the Codon wrapper and the tests as for any new API (see CLAUDE.md).
+3. Write the Python wrapper and the tests as for any new API (see CLAUDE.md).
 
 Validation and conversions belong in the type, not in a hand-written
 function: a struct input converts and validates in its `to_carla` overload

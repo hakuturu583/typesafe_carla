@@ -567,7 +567,7 @@ class Actor:
 
         return _Actor__get_world(self)
 
-    # --- Python-API compatibility shortcuts (README: "Strict mode") ---------------
+    # --- Python-API compatibility shortcuts (README: "Writing new scenarios") ---------------
     #
     # The CARLA Python API returns the concrete subclass from world.get_actor(),
     # so `world.get_actor(i).apply_control(...)` works there; so it does here
