@@ -52,10 +52,14 @@ def test_main_bumps_every_file_and_prints_only_the_version(root, capsys):
     bump_version.main(["minor"], root)
     new = f"{major}.{minor + 1}.0"
     assert capsys.readouterr().out == f"{new}\n"
-    # Only the version changes, in the one place of each file that holds it.
+    # Only the version changes, in the places that hold it (one per pattern;
+    # a file may hold several, such as Cargo.lock's two crates).
+    expected: dict[Path, str] = {}
     for rel, pattern in bump_version.VERSIONS:
-        original = (ROOT / rel).read_text()
-        assert (root / rel).read_text() == pattern.sub(lambda m: f'{m.group(1)}"{new}"', original, count=1)
+        text = expected.get(rel, (ROOT / rel).read_text())
+        expected[rel] = pattern.sub(lambda m: f'{m.group(1)}"{new}"', text, count=1)
+    for rel, text in expected.items():
+        assert (root / rel).read_text() == text
 
 
 def test_main_refuses_disagreeing_files(root):
@@ -64,6 +68,16 @@ def test_main_refuses_disagreeing_files(root):
     path.write_text(path.read_text().replace("__version__ = ", '__version__ = "9.9.9"\n#', 1))
     with pytest.raises(SystemExit, match="disagree"):
         bump_version.main(["patch"], root)
+
+
+def test_main_refuses_one_disagreeing_entry_of_a_lock_file(root):
+    # Cargo.lock holds two of the versions; either one disagreeing is caught.
+    path = root / "simulator/Cargo.lock"
+    current = bump_version.current_version(root)
+    path.write_text(path.read_text().replace(
+        f'name = "mini-carla"\nversion = "{current}"', 'name = "mini-carla"\nversion = "9.9.9"', 1))
+    with pytest.raises(SystemExit, match="disagree"):
+        bump_version.current_version(root)
 
 
 def test_main_usage(root):

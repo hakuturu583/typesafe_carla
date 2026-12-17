@@ -4,17 +4,7 @@
 //! as to a CARLA server. Actors move kinematically on the OpenDRIVE map's
 //! surface; sensors that need rendering are refused at spawn time.
 
-mod blueprints;
-mod content;
-mod geo;
-mod gridmap;
-mod msg;
-mod odr;
-mod powertrain;
-mod recorder;
-mod rpc;
-mod stream;
-mod world;
+use mini_carla::{blueprints, content, gridmap, odr, rpc, stream, world};
 
 use std::net::TcpListener;
 use std::path::PathBuf;

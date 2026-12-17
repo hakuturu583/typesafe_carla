@@ -268,7 +268,19 @@ const VEHICLES: &[(&str, f32, f32, f32, u32, &str, &str)] = &[
 /// `Docs/bp_library.md`), beside the 0.9.x names above, which UE5 clients
 /// still ask for: id, extent x, y, z (borrowed from the 0.9.x model of each),
 /// wheels, base_type, special_type, generation.
-const UE5_VEHICLES: &[(&str, f32, f32, f32, u32, &str, &str, &str)] = &[
+/// id, extent x, y, z, wheels, base_type, special_type, generation.
+type Ue5Vehicle = (
+    &'static str,
+    f32,
+    f32,
+    f32,
+    u32,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+const UE5_VEHICLES: &[Ue5Vehicle] = &[
     (
         "vehicle.ambulance.ford",
         3.18,

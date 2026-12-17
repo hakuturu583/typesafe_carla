@@ -2,6 +2,7 @@
 //! lights, the bounding-box sensors and the per-frame world snapshot.
 
 use crate::blueprints::{self, Blueprint, BpKind};
+use crate::clock::Instant;
 use crate::msg::*;
 use crate::odr::{normalize_deg, Approach, OpenDrive, RoadPos};
 use crate::powertrain::{DriveState, Powertrain};
@@ -12,7 +13,6 @@ use std::f32::consts::PI;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
 
 pub const EPISODE_STREAM: u32 = 1;
 
@@ -144,9 +144,19 @@ pub fn interp_input(current: f32, target: f32, (rise, fall): (f32, f32), dt: f32
 impl Inputs {
     /// One step `dt` on towards `control`.
     pub fn follow(&mut self, control: &VehicleControl, dt: f32) {
-        self.throttle = interp_input(self.throttle, control.throttle.clamp(0.0, 1.0), THROTTLE_RATE, dt);
+        self.throttle = interp_input(
+            self.throttle,
+            control.throttle.clamp(0.0, 1.0),
+            THROTTLE_RATE,
+            dt,
+        );
         self.brake = interp_input(self.brake, control.brake.clamp(0.0, 1.0), BRAKE_RATE, dt);
-        self.steer = interp_input(self.steer, control.steer.clamp(-1.0, 1.0), STEERING_RATE, dt);
+        self.steer = interp_input(
+            self.steer,
+            control.steer.clamp(-1.0, 1.0),
+            STEERING_RATE,
+            dt,
+        );
         let hand = if control.hand_brake { 1.0 } else { 0.0 };
         self.hand_brake = interp_input(self.hand_brake, hand, HANDBRAKE_RATE, dt);
     }
@@ -976,6 +986,18 @@ impl World {
             "map '{name}' not found (available: {})",
             self.available_maps().join(", ")
         ))
+    }
+
+    /// Loads an OpenDRIVE map given as text, as `generate_opendrive_world`
+    /// does (the map is then named `OpenDriveMap`): for a host without a file
+    /// system, such as WebAssembly.
+    pub fn load_opendrive(&mut self, xodr: &str, reset_settings: bool) -> Result<(), String> {
+        let previous = self.custom_opendrive.replace(xodr.to_string());
+        let loaded = self.load_map("OpenDriveMap", reset_settings);
+        if loaded.is_err() {
+            self.custom_opendrive = previous;
+        }
+        loaded
     }
 
     pub fn load_map(&mut self, name: &str, reset_settings: bool) -> Result<(), String> {

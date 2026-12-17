@@ -7,7 +7,9 @@ they match: `python/typesafe_carla/__init__.py` (what PyPI sees, read by
 scikit-build-core), `codon/typesafe_carla/__init__.codon` (what Codon programs
 see), and mini-carla's, which is released with the same version:
 `simulator/Cargo.toml` (the crate, and through maturin the wheel), its entry
-in `simulator/Cargo.lock`, and its Python launcher's `__version__`. The
+in `simulator/Cargo.lock`, and its Python launcher's `__version__` -- and
+mini-carla-wasm's (`simulator/wasm/Cargo.toml`, the same lock file), the
+browser build of the same simulator. The
 toolchain's version (`toolchain/pyproject.toml`) follows Codon instead and is
 never touched here. The auto-release job calls this rather than editing by hand.
 
@@ -38,17 +40,23 @@ VERSIONS = (
     # The first `version` of Cargo.toml is [package]'s.
     (Path("simulator/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
     (Path("simulator/Cargo.lock"), re.compile(r'(name = "mini-carla"\nversion = )"([^"]+)"')),
+    (Path("simulator/wasm/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
+    (
+        Path("simulator/Cargo.lock"),
+        re.compile(r'(name = "mini-carla-wasm"\nversion = )"([^"]+)"'),
+    ),
 )
 VERSION_FILES = tuple(rel for rel, _ in VERSIONS)
 
 
 def current_version(root: Path = ROOT) -> str:
+    # One entry per place: a file may hold several (Cargo.lock's two crates).
     versions = {}
     for rel, pattern in VERSIONS:
         match = pattern.search((root / rel).read_text())
         if match is None:
             raise SystemExit(f"could not find the version in {rel}")
-        versions[str(rel)] = match.group(2)
+        versions[f"{rel}: {match.group(1).strip()}"] = match.group(2)
     if len(set(versions.values())) != 1:
         raise SystemExit(f"the package versions disagree: {versions}")
     return next(iter(versions.values()))

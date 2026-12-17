@@ -5,18 +5,32 @@ edition = "2021"
 description = "A lightweight CARLA-compatible traffic simulator (no rendering) for typesafe_carla"
 license = "MIT"
 
+[lib]
+name = "mini_carla"
+path = "src/lib.rs"
+
 [[bin]]
 name = "mini-carla"
 path = "src/main.rs"
+required-features = ["fetch"]
+
+[features]
+default = ["fetch"]
+# Downloads CARLA's town OpenDRIVE (src/content.rs). Off for WebAssembly
+# (`--no-default-features`), where its TLS stack does not build.
+fetch = ["dep:ureq"]
 
 [dependencies]
 rmpv = "1"
 xodr = "0.8"
 # Downloads CARLA's town OpenDRIVE (src/content.rs): rustls with the system's
 # certificates, through $HTTPS_PROXY when set.
-ureq = { version = "2", default-features = false, features = ["tls", "native-certs", "proxy-from-env"] }
+ureq = { version = "2", optional = true, default-features = false, features = ["tls", "native-certs", "proxy-from-env"] }
 sha2 = "0.10"
 serde_json = "1"
+
+[workspace]
+members = [".", "wasm"]
 
 [profile.release]
 opt-level = 3
