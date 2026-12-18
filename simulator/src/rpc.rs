@@ -289,7 +289,7 @@ fn place(w: &mut World, id: ActorId, set: impl FnOnce(&mut Transform)) -> Result
         &mut a.tf
     });
     a.grounded_at = None;
-    if a.is_static() {
+    if a.outside_snapshot() {
         w.bump_static_version();
     }
     Ok(())
@@ -887,7 +887,7 @@ pub fn handle(w: &mut World, method: &str, args: &[Value]) -> Result<Value, Stri
         "get_static_actors" => ok(Value::Array(
             w.actors
                 .values()
-                .filter(|a| a.is_static())
+                .filter(|a| a.outside_snapshot())
                 .map(|a| w.static_actor_value(a))
                 .collect(),
         )),

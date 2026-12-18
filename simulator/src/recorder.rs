@@ -74,7 +74,7 @@ pub fn actor_type(kind: &Kind) -> u8 {
         Kind::TrafficLight(_) => TYPE_TRAFFIC_LIGHT,
         Kind::TrafficSign(_) => TYPE_TRAFFIC_SIGN,
         Kind::Sensor(_) => TYPE_SENSOR,
-        Kind::Spectator | Kind::WalkerController => TYPE_OTHER,
+        Kind::Spectator | Kind::WalkerController | Kind::Prop { .. } => TYPE_OTHER,
     }
 }
 
@@ -401,7 +401,11 @@ impl Recorder {
             .filter(|a| {
                 matches!(
                     a.kind,
-                    Kind::Spectator | Kind::WalkerController | Kind::Vehicle(_) | Kind::Walker(_)
+                    Kind::Spectator
+                        | Kind::WalkerController
+                        | Kind::Vehicle(_)
+                        | Kind::Walker(_)
+                        | Kind::Prop { .. }
                 )
             })
             .collect();

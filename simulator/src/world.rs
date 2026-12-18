@@ -52,6 +52,10 @@ const CONTACT_DEPTH: f32 = 0.08;
 /// The same for a pedestrian, whose capsule lies well inside its box (0.18 m
 /// no contact yet, 0.33 m contact).
 const WALKER_CONTACT_DEPTH: f32 = 0.25;
+/// A prop whose top is no higher than this above a body's bottom (m) does
+/// not stop it: wheels roll over debris, a pedestrian steps over it (and
+/// there is no collision event, as Chaos's wheel sweeps report none).
+const PROP_STEP_HEIGHT: f32 = 0.15;
 /// Serializer index of FWorldObserver in LibCarla's SensorRegistry.
 const SENSOR_WORLD_OBSERVER: u64 = 17;
 /// Green, yellow and all-red seconds of a traffic light, as CARLA's defaults.
@@ -211,6 +215,13 @@ pub enum Kind {
     TrafficSign(usize),
     Sensor(SensorModel),
     WalkerController,
+    /// A static prop: stays where it is put and blocks bodies. `movable`:
+    /// its root's mobility is Movable (CARLA's prop blueprints, and
+    /// `static.prop.mesh` with a mass), not Static (`static.prop.mesh`
+    /// without one).
+    Prop {
+        movable: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -244,6 +255,19 @@ impl Actor {
     }
     pub fn is_body(&self) -> bool {
         matches!(self.kind, Kind::Vehicle(_) | Kind::Walker(_))
+    }
+    pub fn is_prop(&self) -> bool {
+        matches!(self.kind, Kind::Prop { .. })
+    }
+    /// Left out of ue58-dev's per-tick snapshot and listed by
+    /// `get_static_actors` (`FWholeSnapshotBuilder::IsStaticActor`): the map's
+    /// traffic lights and signs, and a prop whose root is Static, unattached.
+    pub fn outside_snapshot(&self) -> bool {
+        self.is_static() || (matches!(self.kind, Kind::Prop { movable: false }) && self.parent == 0)
+    }
+    /// Takes part in collisions: a body, or a prop.
+    pub fn is_solid(&self) -> bool {
+        self.is_body() || self.is_prop()
     }
     /// The name `get_actor_name` and the level queries report.
     pub fn name(&self) -> String {
@@ -322,6 +346,8 @@ pub struct World {
     pub rendering_sensors: RenderingSensors,
     /// The rendering blueprints already warned about (one warning each).
     warned_rendering: HashSet<String>,
+    /// The `static.prop.mesh` meshes warned about (no known box).
+    warned_meshes: HashSet<String>,
 }
 
 /// What spawning a camera, LiDAR or radar does (`--rendering-sensors`,
@@ -415,6 +441,9 @@ fn yaw_of(v: &Vec3) -> f32 {
 /// half sizes, vertical span and bounding radius.
 struct Footprint {
     id: ActorId,
+    /// A prop: immovable, and passed over when no higher than
+    /// `PROP_STEP_HEIGHT` above a body's bottom.
+    prop: bool,
     c: [f32; 2],
     ax: [f32; 2],
     ay: [f32; 2],
@@ -433,6 +462,7 @@ impl Footprint {
         let (ex, ey, ez) = (a.bbox.extent.x, a.bbox.extent.y, a.bbox.extent.z);
         Footprint {
             id: a.id,
+            prop: a.is_prop(),
             c: [c.x, c.y],
             ax: [k, s],
             ay: [-s, k],
@@ -445,6 +475,17 @@ impl Footprint {
 
     fn overlaps(&self, o: &Footprint) -> bool {
         self.depth(o) >= 0.0
+    }
+
+    /// Whether the pair can touch at all: not two props, and not a body
+    /// over a prop low enough to drive or step over.
+    fn can_touch(&self, o: &Footprint) -> bool {
+        match (self.prop, o.prop) {
+            (true, true) => false,
+            (false, false) => true,
+            (true, false) => self.z.1 - 0.1 > o.z.0 + 0.1 + PROP_STEP_HEIGHT,
+            (false, true) => o.z.1 - 0.1 > self.z.0 + 0.1 + PROP_STEP_HEIGHT,
+        }
     }
 
     /// How deep (m) the two boxes overlap in plan (negative: apart), the
@@ -464,6 +505,14 @@ impl Footprint {
                 ra + rb - dot(d, axis).abs()
             })
             .fold(f32::INFINITY, f32::min)
+    }
+}
+
+/// A body's mass (kg).
+fn body_mass(a: &Actor) -> f32 {
+    match &a.kind {
+        Kind::Vehicle(v) => v.mass,
+        _ => WALKER_MASS,
     }
 }
 
@@ -770,6 +819,7 @@ impl World {
             recorder_dir: std::env::current_dir().unwrap_or_default(),
             rendering_sensors: RenderingSensors::default(),
             warned_rendering: HashSet::new(),
+            warned_meshes: HashSet::new(),
         }
     }
 
@@ -1288,6 +1338,12 @@ impl World {
                 ..Default::default()
             }),
             BpKind::WalkerController => Kind::WalkerController,
+            // Spawned where asked, whatever it overlaps (CARLA's prop
+            // factories spawn with AlwaysSpawn), and never moved by gravity.
+            BpKind::Prop => Kind::Prop {
+                movable: bp.id != blueprints::STATIC_MESH
+                    || desc.attr_f32("mass").is_some_and(|m| m > 0.0),
+            },
             k => Kind::Sensor(SensorModel {
                 kind: k,
                 tick: desc.attr_f32("sensor_tick").unwrap_or(0.0),
@@ -1299,6 +1355,10 @@ impl World {
                     .map(|x| x.eq_ignore_ascii_case("true"))
                     .unwrap_or(false),
             }),
+        };
+        let prop_box = match kind {
+            Kind::Prop { .. } => Some(self.prop_box(&bp, &desc)?),
+            _ => None,
         };
         let mut actor = self.new_actor(desc, tf, kind);
         actor.parent = parent;
@@ -1323,6 +1383,20 @@ impl World {
                 };
                 actor.tags = vec![12];
             }
+            Kind::Prop { .. } => {
+                let (centre, extent) = prop_box.unwrap_or((bp.centre, bp.extent));
+                actor.bbox = BoundingBox {
+                    location: centre,
+                    extent,
+                    rotation: Rotation::default(),
+                };
+                actor.tags = match actor.desc.attr("mesh_path") {
+                    Some(mesh) => vec![blueprints::mesh_label(mesh)],
+                    None => vec![bp.semantic_tag()],
+                };
+                actor.gravity = false;
+                actor.physics = false;
+            }
             _ => {}
         }
         // A rendering sensor gets a stream too, so that `listen` works; nothing
@@ -1339,11 +1413,10 @@ impl World {
             actor.tf.rotation.roll = 0.0;
             snap_to_ground(&self.map, &mut actor);
             let me = Footprint::of(&actor);
-            if let Some(other) = self
-                .actors
-                .values()
-                .find(|o| o.is_body() && o.collisions && Footprint::of(o).overlaps(&me))
-            {
+            if let Some(other) = self.actors.values().find(|o| {
+                let other = Footprint::of(o);
+                o.is_solid() && o.collisions && other.can_touch(&me) && other.overlaps(&me)
+            }) {
                 return Err(format!(
                     "Spawn failed because of collision at spawn position (with actor {})",
                     other.id
@@ -1351,6 +1424,9 @@ impl World {
             }
         }
         let id = actor.id;
+        if actor.outside_snapshot() {
+            self.bump_static_version();
+        }
         self.actors.insert(id, actor);
         self.record(|r, w| {
             r.add_actor(w, &w.actors[&id], tf);
@@ -1361,13 +1437,47 @@ impl World {
         Ok(id)
     }
 
+    /// A prop's box: its blueprint's, or the box of the prop whose mesh
+    /// `mesh_path` names, scaled by `scale` (`static.prop.mesh`).
+    fn prop_box(
+        &mut self,
+        bp: &Blueprint,
+        desc: &ActorDescription,
+    ) -> Result<(Vec3, Vec3), String> {
+        let mesh = desc.attr("mesh_path").unwrap_or("");
+        if bp.id == blueprints::STATIC_MESH && mesh.is_empty() {
+            // AStaticMeshFactory refuses it (InvalidDescription).
+            return Err(format!("{}: empty mesh_path; spawn refused", bp.id));
+        }
+        let scale = desc.attr_f32("scale").filter(|k| *k > 0.0).unwrap_or(1.0);
+        let (centre, extent) = match blueprints::mesh_box(&self.blueprints, mesh) {
+            Some(b) => b,
+            None if bp.id == blueprints::STATIC_MESH => {
+                if self.warned_meshes.insert(mesh.to_string()) {
+                    eprintln!(
+                        "mini-carla: warning: no box known for mesh '{mesh}'; \
+                         {} is a 1 m cube",
+                        bp.id
+                    );
+                }
+                (bp.centre, bp.extent)
+            }
+            None => (bp.centre, bp.extent),
+        };
+        Ok((centre.scale(scale), extent.scale(scale)))
+    }
+
     pub fn destroy(&mut self, id: ActorId) -> bool {
         match self.actors.get(&id) {
             Some(a) if !a.is_static() && !matches!(a.kind, Kind::Spectator) => {}
             _ => return false,
         }
         self.record(|r, _| r.del_actor(id));
-        if let Some(stream) = self.actors.remove(&id).and_then(|a| a.stream) {
+        let gone = self.actors.remove(&id);
+        if gone.as_ref().is_some_and(|a| a.outside_snapshot()) {
+            self.bump_static_version();
+        }
+        if let Some(stream) = gone.and_then(|a| a.stream) {
             self.streams.close(stream);
         }
         for a in self.actors.values_mut() {
@@ -1642,7 +1752,7 @@ impl World {
         let mut bodies: Vec<Footprint> = self
             .actors
             .values()
-            .filter(|a| a.is_body() && a.collisions)
+            .filter(|a| a.is_solid() && a.collisions)
             .map(Footprint::of)
             .collect();
         bodies.sort_by(|a, b| (a.c[0] - a.r).total_cmp(&(b.c[0] - b.r)));
@@ -1657,6 +1767,9 @@ impl World {
             for b in &bodies[i + 1..] {
                 if b.c[0] - b.r > a.c[0] + a.r {
                     break;
+                }
+                if !a.can_touch(b) {
+                    continue;
                 }
                 let pair = (a.id.min(b.id), a.id.max(b.id));
                 // Contact once the boxes overlap as deep as CARLA's meshes
@@ -1702,16 +1815,16 @@ impl World {
         if gap.x * closing.x + gap.y * closing.y >= 0.0 {
             return;
         }
-        let mass = |a: &Actor| match &a.kind {
-            Kind::Vehicle(v) => v.mass,
-            _ => WALKER_MASS,
+        // A prop does not move: the other body stops against it.
+        let common = if ax.is_prop() || ay.is_prop() {
+            Vec3::ZERO
+        } else {
+            let (mx, my) = (body_mass(ax), body_mass(ay));
+            ax.vel
+                .scale(mx)
+                .add(&ay.vel.scale(my))
+                .scale(1.0 / (mx + my))
         };
-        let (mx, my) = (mass(ax), mass(ay));
-        let common = ax
-            .vel
-            .scale(mx)
-            .add(&ay.vel.scale(my))
-            .scale(1.0 / (mx + my));
         for id in [x, y] {
             let a = self.actors.get_mut(&id).unwrap();
             let fwd = a.tf.rotation.forward();
@@ -1726,9 +1839,11 @@ impl World {
 
     fn collision_event(&mut self, self_id: ActorId, other: ActorId, rel_vel: Vec3) {
         let me = &self.actors[&self_id];
-        let mass = match &me.kind {
-            Kind::Vehicle(v) => v.mass,
-            _ => WALKER_MASS,
+        // A prop takes the impulse the body that hit it gives.
+        let mass = if me.is_prop() {
+            body_mass(&self.actors[&other])
+        } else {
+            body_mass(me)
         };
         let impulse = rel_vel.scale(-mass);
         let sensors: Vec<ActorId> = self
@@ -1806,7 +1921,8 @@ impl World {
                     for o in self.actors.values() {
                         if o.id == a.parent
                             || o.id == a.id
-                            || !(o.is_body() || (o.is_static() && !m.only_dynamics))
+                            || !(o.is_body()
+                                || ((o.is_static() || o.is_prop()) && !m.only_dynamics))
                         {
                             continue;
                         }
@@ -1858,7 +1974,7 @@ impl World {
         let records: Vec<&Actor> = self
             .actors
             .values()
-            .filter(|a| legacy || !a.is_static())
+            .filter(|a| legacy || !a.outside_snapshot())
             .collect();
         let header = if legacy { 36 } else { 40 };
         let mut buf = sensor_header(
@@ -2176,6 +2292,207 @@ mod tests {
             w.tick();
         }
         assert!(w.actors[&id].vel.len() < 0.01);
+    }
+
+    /// A blueprint's description with these attributes set.
+    fn desc_with(id: &str, attrs: &[(&str, &str)]) -> ActorDescription {
+        let mut d = desc(id);
+        for (k, v) in attrs {
+            d.attributes.push(crate::msg::AttributeValue {
+                id: k.to_string(),
+                ty: crate::msg::attr_type::STRING,
+                value: v.to_string(),
+            });
+        }
+        d
+    }
+
+    const CONE: &str = "static.prop.constructioncone";
+
+    /// A construction cone on the eastbound lane of GridTown's road at y = 1.75.
+    fn cone_at(w: &mut World, x: f32) -> ActorId {
+        let z = w.ground_z(x, 1.75, 1.0);
+        let tf = Transform {
+            location: Vec3::new(x, 1.75, z),
+            rotation: Rotation::default(),
+        };
+        w.spawn(desc(CONE), tf, 0).unwrap()
+    }
+
+    #[test]
+    fn a_prop_stays_where_it_is_put_with_its_box() {
+        let mut w = world();
+        let tf = Transform {
+            location: Vec3::new(30.0, 1.75, 0.4),
+            rotation: Rotation {
+                yaw: 30.0,
+                ..Default::default()
+            },
+        };
+        let id = w.spawn(desc(CONE), tf, 0).unwrap();
+        for _ in 0..5 {
+            w.tick();
+        }
+        let a = &w.actors[&id];
+        // No gravity, no ground snap: where the client put it.
+        assert_eq!(a.tf.location, tf.location);
+        assert_eq!(a.tf.rotation.yaw, 30.0);
+        // The mesh's measured box: about 0.48 m wide, 0.71 m tall.
+        assert!((a.bbox.extent.x - 0.239).abs() < 0.01, "{:?}", a.bbox);
+        assert!((a.bbox.location.z - a.bbox.extent.z).abs() < 0.01);
+        // /Game/Carla/Static/Dynamic/...: CityObjectLabel::Dynamic.
+        assert_eq!(a.tags, vec![21]);
+        // An actor of the episode (snapshot), not map furniture.
+        assert!(!a.is_static());
+        // Props spawn whatever they overlap (AlwaysSpawn).
+        assert!(w.spawn(desc(CONE), tf, 0).is_ok());
+        assert!(w.destroy(id));
+        assert!(!w.actors.contains_key(&id));
+    }
+
+    #[test]
+    fn a_vehicle_stops_at_a_prop_and_reports_the_collision() {
+        let mut w = world();
+        let cone = cone_at(&mut w, 45.0);
+        let tf = Transform {
+            location: Vec3::new(30.0, 1.75, 0.0),
+            rotation: Rotation::default(),
+        };
+        let car = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
+        if let Kind::Vehicle(v) = &mut w.actors.get_mut(&car).unwrap().kind {
+            v.control.throttle = 1.0;
+        }
+        let mut touched = false;
+        for _ in 0..100 {
+            w.tick();
+            touched |= w.contacts.contains(&(cone.min(car), cone.max(car)));
+        }
+        assert!(touched);
+        let (c, k) = (&w.actors[&car], &w.actors[&cone]);
+        // Held at the cone, which has not moved.
+        assert!(c.tf.location.x < k.tf.location.x, "{:?}", c.tf.location);
+        assert!(vehicle(&w, car).speed.abs() < 0.5);
+        assert_eq!(k.tf.location.x, 45.0);
+        // A vehicle cannot be spawned into a prop.
+        let mut on_cone = k.tf;
+        on_cone.location.z = 0.0;
+        assert!(w.spawn(desc("vehicle.ue4.audi.tt"), on_cone, 0).is_err());
+    }
+
+    #[test]
+    fn a_vehicle_drives_over_low_debris() {
+        let mut w = world();
+        let z = w.ground_z(40.0, 1.75, 1.0);
+        let tile = w
+            .spawn(
+                desc("static.prop.brokentile01"),
+                Transform {
+                    location: Vec3::new(40.0, 1.75, z),
+                    rotation: Rotation::default(),
+                },
+                0,
+            )
+            .unwrap();
+        let tf = Transform {
+            location: Vec3::new(30.0, 1.75, 0.0),
+            rotation: Rotation::default(),
+        };
+        let car = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
+        if let Kind::Vehicle(v) = &mut w.actors.get_mut(&car).unwrap().kind {
+            v.control.throttle = 1.0;
+        }
+        for _ in 0..100 {
+            w.tick();
+            assert!(!w.contacts.contains(&(tile.min(car), tile.max(car))));
+        }
+        assert!(w.actors[&car].tf.location.x > 50.0);
+    }
+
+    #[test]
+    fn the_obstacle_sensor_sees_a_prop() {
+        let mut w = world();
+        let cone = cone_at(&mut w, 36.0);
+        let tf = Transform {
+            location: Vec3::new(30.0, 1.75, 0.0),
+            rotation: Rotation::default(),
+        };
+        let car = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
+        let sensor = w
+            .spawn(
+                desc_with("sensor.other.obstacle", &[("distance", "10")]),
+                Transform::at(Vec3::new(0.0, 0.0, 0.5), 0.0),
+                car,
+            )
+            .unwrap();
+        let stream = w.actors[&sensor].stream.unwrap();
+        w.streams
+            .subscribe_local(stream, 1, std::sync::Arc::new(|_: &[u8]| {}));
+        w.tick();
+        let sent = w.take_outbox();
+        assert!(
+            sent.iter().any(|(s, _)| *s == stream),
+            "no detection of {cone}"
+        );
+        w.destroy(cone);
+        w.tick();
+        assert!(!w.take_outbox().iter().any(|(s, _)| *s == stream));
+    }
+
+    #[test]
+    fn a_mesh_prop_takes_a_known_mesh_s_box_scaled() {
+        let mut w = world();
+        let at = Transform::default();
+        assert!(w.spawn(desc(blueprints::STATIC_MESH), at, 0).is_err());
+        let cone_mesh =
+            "/Game/Carla/Static/Dynamic/Construction/SM_ConstructionCone.SM_ConstructionCone";
+        let id = w
+            .spawn(
+                desc_with(
+                    blueprints::STATIC_MESH,
+                    &[("mesh_path", cone_mesh), ("scale", "2.0")],
+                ),
+                at,
+                0,
+            )
+            .unwrap();
+        let cone = w.spawn(desc(CONE), at, 0).unwrap();
+        let (m, c) = (&w.actors[&id].bbox, &w.actors[&cone].bbox);
+        assert!((m.extent.z - 2.0 * c.extent.z).abs() < 1e-5);
+        assert!((m.location.z - 2.0 * c.location.z).abs() < 1e-5);
+        assert_eq!(w.actors[&id].tags, vec![21]);
+        let other = w
+            .spawn(
+                desc_with(
+                    blueprints::STATIC_MESH,
+                    &[("mesh_path", "/Game/X/Static/Building/SM_A.SM_A")],
+                ),
+                at,
+                0,
+            )
+            .unwrap();
+        assert_eq!(
+            w.actors[&other].bbox.extent,
+            blueprints::UNKNOWN_MESH_EXTENT
+        );
+        // Its root is Static (no mass): ue58-dev leaves it out of the
+        // snapshot and lists it in get_static_actors; the prop blueprints'
+        // roots are Movable.
+        assert!(w.actors[&id].outside_snapshot());
+        assert!(!w.actors[&cone].outside_snapshot());
+        let version = w.static_version;
+        assert!(w.destroy(id));
+        assert_ne!(w.static_version, version);
+        let heavy = w
+            .spawn(
+                desc_with(
+                    blueprints::STATIC_MESH,
+                    &[("mesh_path", cone_mesh), ("mass", "20")],
+                ),
+                at,
+                0,
+            )
+            .unwrap();
+        assert!(!w.actors[&heavy].outside_snapshot());
     }
 
     #[test]

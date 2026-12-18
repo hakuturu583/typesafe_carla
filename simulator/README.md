@@ -17,6 +17,7 @@ vehicle model reduced to one axis ([Vehicle dynamics](#vehicle-dynamics)).
 | Map | OpenDRIVE, read with the [`xodr`](https://crates.io/crates/xodr) crate. Built-in `GridTown` (3x3 junctions, sidewalks, traffic lights, hills), CARLA's towns (`Town01_Opt` … `Town15`, downloaded once), content packs' maps, any `.xodr` file, a `--maps-dir`, or `client.generate_opendrive_world(xodr)` ([Maps](#maps)) |
 | Height | Every vehicle and walker is draped on the road surface (elevation, superelevation, lane heights); vehicles pitch with the grade, and gravity acts along it |
 | Vehicles | CARLA 1.0's powertrain and brakes per blueprint (torque curve, automatic gearbox, engine braking, brake torque, grip, drag) and a kinematic bicycle about the actor's origin ([Vehicle dynamics](#vehicle-dynamics)); `VehicleControl` and Ackermann control; lights, doors; `get_physics_control` returns CARLA 1.0's physics control of the blueprint (wheel `location`s in world metres, as CARLA 1.0 reports them). The blueprint library is CARLA 1.0's vehicles and pedestrians (`vehicle.mini.cooper`, `walker.pedestrian.0015` … `0052`), with the boxes CARLA reports; `--legacy-blueprints` adds the 0.9.x names |
+| Props | CARLA ue58-dev's 83 `static.prop.*` blueprints (cones, barriers, warning signs, bins, …) with CARLA's attributes and each mesh's own bounding box, read from CARLA's content; a prop stays where it is put and stops a body that runs into it ([Props](#props)) |
 | Crashes | Two bodies collide once their boxes overlap 0.08 m (a pedestrian 0.25 m), as CARLA 1.0 reports a collision once their meshes touch; they then go on as a perfectly inelastic crash leaves them (momentum kept) |
 | Traffic Manager | Works unchanged (it runs in the client): lane following, traffic lights, collision avoidance |
 | Walkers | `WalkerControl`, and server-side navigation for `controller.ai.walker` (start/go_to_location/set_max_speed/stop, random sidewalk destinations) |
@@ -56,6 +57,46 @@ blueprint's wheelbase and rear axle (its wheels' positions), maximum
 steering angle and steering curve; the wheels follow the rate-limited input
 at once, linearly (CARLA 1.0's steering curve). A blueprint CARLA 1.0 lacks
 (the 0.9.x names) keeps the generic model.
+
+## Props
+
+The library has every prop CARLA ue58-dev has: the 82 of its content's
+`Config/PropParameters.json` (`static.prop.<name>`, as
+`APropActorFactory` makes them, with `mesh_path`, `size`, `base_type`,
+`subtype`, `role_name` = `prop` and the ROS 2 names) and
+`static.prop.mesh`. Each prop's box is the one CARLA reports: its mesh's
+bounds (`UStaticMesh` `ExtendedBounds`), which
+`tools/carla_props_from_content.py` reads from the meshes in CARLA's
+content repository (carla-content, branch `ue58-dev-carla`; the commit is
+recorded in `data/carla-1.0-blueprints.json`'s `props_source`) and writes
+into the data file's `props` section, in metres. Neither the meshes nor the
+content are needed at run time. `tools/carla_blueprints.py --props` checks
+the boxes against a running CARLA instead.
+
+As CARLA spawns them, a prop:
+
+- is spawned at the transform given, whatever it overlaps, and stays there:
+  no gravity, no snapping to the road (a mesh's pivot is where its author
+  put it, mostly at its base, so `z` on the road surface stands it on it);
+- is an actor of the episode (`get_actors()`, `filter("static.prop.*")`,
+  `bounding_box`, `get_transform`, `set_transform`, `destroy`), with the
+  semantic tag of its mesh's folder (`ATagger::GetLabelByPath`: `Dynamic`
+  for the cones and barriers);
+- blocks vehicles and pedestrians: a body that runs into it stops against it
+  (the prop does not move) and its collision sensor reports the prop. A
+  prop whose top is no more than 0.15 m above a body's bottom (broken tiles,
+  cans, garbage) is driven or stepped over, without a collision. A vehicle
+  or pedestrian cannot be spawned into a prop;
+- is seen by `sensor.other.obstacle` (not with `only_dynamics`);
+- is in the per-tick world snapshot: its root is Movable. A
+  `static.prop.mesh` without a `mass` has a Static root, so ue58-dev leaves
+  it out of the snapshot and lists it in `get_static_actors` (CARLA 1.0's
+  snapshot keeps it, `--carla-ref`).
+
+`static.prop.mesh` needs a `mesh_path` (CARLA refuses an empty one); a mesh
+that is one of the props' gets that prop's box, any other a 1 m cube (with a
+warning), both times `scale`. `set_simulate_physics` and a `mass` do not
+make a prop fall or roll.
 
 ## Running
 
@@ -232,7 +273,9 @@ destroyed, and a file ending in a frame's end prints its blank line twice.
   expects).
 - `src/odr.rs` — adapter over `xodr` (lane lookup, heights, signals, spawn
   points); `src/gridmap.rs` generates GridTown.
-- `src/blueprints.rs` — the blueprint library.
+- `src/blueprints.rs` — the blueprint library (CARLA's boxes, physics
+  control and props: `data/carla-1.0-blueprints.json`, written by
+  `tools/carla_blueprints.py` and `tools/carla_props_from_content.py`).
 - `src/recorder.rs` — CARLA's recorder files and their queries.
 - `src/lib.rs` — all of the above as the `mini_carla` library, which the
   executable (`src/main.rs`) serves and other hosts can drive directly.

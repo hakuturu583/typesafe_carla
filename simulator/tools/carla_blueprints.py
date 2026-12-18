@@ -1,10 +1,13 @@
 """Writes data/carla-1.0-blueprints.json: the boxes of CARLA 1.0's vehicles
 and pedestrians, and each vehicle's physics control (what
-src/powertrain.rs needs), from a running CARLA 1.0 server.
+src/powertrain.rs needs), from a running CARLA 1.0 server; with --props,
+also the box CARLA reports for each static.prop.* the file's `props` section
+has (tools/carla_props_from_content.py writes that section from the meshes'
+bounds; this checks it against a server). Other sections are kept.
 
     TYPESAFE_CARLA_CARLA_REF=1.0 python tools/carla_blueprints.py [--port 2000] [-o data/carla-1.0-blueprints.json]
 
-Spawns every vehicle.* and walker.pedestrian.* blueprint once (synchronous
+Spawns every vehicle.* and walker.pedestrian.* blueprint (and prop) once (synchronous
 mode, 0.05 s), on the map loaded (it needs a free straight road along x
 at y = -1.75 from x = 100 for 400 m: EuroNcapTrack's westbound lane).
 """
@@ -48,7 +51,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=2000)
     ap.add_argument("-o", "--out", default="data/carla-1.0-blueprints.json")
+    ap.add_argument("--props", action="store_true", help="also measure the static.prop.* boxes")
     args = ap.parse_args()
+    try:
+        with open(args.out) as f:
+            old = json.load(f)
+    except FileNotFoundError:
+        old = {}
     client = carla.Client("127.0.0.1", args.port)
     client.set_timeout(120)
     world = client.get_world()
@@ -58,7 +67,7 @@ def main():
     world.apply_settings(settings)
     world.tick()
     lib = world.get_blueprint_library()
-    out = {"carla": client.get_server_version(), "vehicles": {}, "walkers": {}}
+    out = {**old, "carla": client.get_server_version(), "vehicles": {}, "walkers": {}}
     x = 100.0
     for bp in sorted(lib.filter("vehicle.*"), key=lambda b: b.id):
         start = carla.Transform(carla.Location(x=x, y=-1.75, z=1.0), carla.Rotation(yaw=180.0))
@@ -94,6 +103,19 @@ def main():
             "extent": [round(bb.extent.x, 3), round(bb.extent.y, 3), round(bb.extent.z, 3)],
             "centre": [round(bb.location.x, 3), round(bb.location.y, 3), round(bb.location.z, 3)],
         }
+        actor.destroy()
+        world.tick()
+    props = out.get("props", {})
+    for bp in sorted(lib.filter("static.prop.*"), key=lambda b: b.id) if args.props else []:
+        if bp.id not in props:
+            continue  # static.prop.mesh, or a prop the content's catalogue lacks
+        actor = world.spawn_actor(bp, carla.Transform(carla.Location(x=x, y=-20.0, z=0.5)))
+        x += 10.0
+        world.tick()
+        bb = actor.bounding_box
+        props[bp.id]["extent"] = [round(bb.extent.x, 4), round(bb.extent.y, 4), round(bb.extent.z, 4)]
+        props[bp.id]["centre"] = [round(bb.location.x, 4), round(bb.location.y, 4), round(bb.location.z, 4)]
+        props[bp.id]["measured"] = f"CARLA {out['carla']}"
         actor.destroy()
         world.tick()
     settings.synchronous_mode = False
