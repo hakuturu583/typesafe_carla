@@ -17,7 +17,7 @@ pub fn set_legacy(legacy: bool) {
 
 #[derive(Clone, Debug)]
 pub struct AttrDef {
-    pub id: &'static str,
+    pub id: String,
     pub ty: u8,
     pub value: String,
     pub recommended: Vec<String>,
@@ -27,7 +27,7 @@ pub struct AttrDef {
 impl AttrDef {
     fn to_value(&self) -> Value {
         Value::Array(vec![
-            s(self.id),
+            s(&self.id),
             u(self.ty as u64),
             s(&self.value),
             list(&self.recommended, |x| s(x)),
@@ -47,6 +47,8 @@ pub enum BpKind {
     Gnss,
     Imu,
     LaneInvasion,
+    /// A static prop (`static.prop.*`): a box that stays where it is put.
+    Prop,
     /// Needs a renderer (cameras, lidars, radar): spawning it fails.
     Rendering,
 }
@@ -108,14 +110,19 @@ impl Blueprint {
                 _ => 14,
             },
             BpKind::Walker => 12,
+            BpKind::Prop => self
+                .attrs
+                .iter()
+                .find(|a| a.id == "mesh_path")
+                .map_or(0, |a| mesh_label(&a.value)),
             _ => 0,
         }
     }
 }
 
-fn a(id: &'static str, ty: u8, value: &str, modifiable: bool) -> AttrDef {
+fn a(id: &str, ty: u8, value: &str, modifiable: bool) -> AttrDef {
     AttrDef {
-        id,
+        id: id.to_string(),
         ty,
         value: value.to_string(),
         recommended: vec![],
@@ -123,9 +130,9 @@ fn a(id: &'static str, ty: u8, value: &str, modifiable: bool) -> AttrDef {
     }
 }
 
-fn rec(id: &'static str, ty: u8, values: &[&str]) -> AttrDef {
+fn rec(id: &str, ty: u8, values: &[&str]) -> AttrDef {
     AttrDef {
-        id,
+        id: id.to_string(),
         ty,
         value: values[0].to_string(),
         recommended: values.iter().map(|x| x.to_string()).collect(),
@@ -610,7 +617,7 @@ fn library_with(legacy: bool) -> Vec<Blueprint> {
             a("debug_linetrace", at::BOOL, "false", true),
         ],
     ));
-    let noise = |names: &[&'static str]| {
+    let noise = |names: &[&str]| {
         names
             .iter()
             .map(|n| a(n, at::FLOAT, "0.0", true))
@@ -676,6 +683,7 @@ fn library_with(legacy: bool) -> Vec<Blueprint> {
         ));
     }
     carla_boxes(&mut out);
+    props(&mut out);
     if !legacy {
         out.retain(|bp| match bp.kind {
             BpKind::Vehicle | BpKind::Walker => is_carla_ue5(&bp.id),
@@ -716,6 +724,160 @@ fn carla_boxes(out: &mut [Blueprint]) {
     }
 }
 
+/// The generic mesh prop (`AStaticMeshFactory`): any mesh, by `mesh_path`.
+pub const STATIC_MESH: &str = "static.prop.mesh";
+
+/// The box of a mesh nobody measured (`static.prop.mesh` with a mesh that is
+/// no prop's): a 1 m cube standing on the actor's origin.
+pub const UNKNOWN_MESH_EXTENT: Vec3 = Vec3 {
+    x: 0.5,
+    y: 0.5,
+    z: 0.5,
+};
+
+/// The attributes CARLA gives every actor definition (`FillIdAndTags`):
+/// the role name and the ROS 2 names.
+fn common_attrs(id: &str, roles: &[&str]) -> Vec<AttrDef> {
+    vec![
+        rec("role_name", at::STRING, roles),
+        rec("ros_name", at::STRING, &[id]),
+        rec("ros_topic_name", at::STRING, &[id]),
+        rec("ros_frame_id", at::STRING, &[""]),
+    ]
+}
+
+/// CARLA's props (`APropActorFactory`, from the content's
+/// `Config/PropParameters.json`; `data/carla-1.0-blueprints.json`'s `props`,
+/// written by `tools/carla_props_from_content.py` with each mesh's bounds),
+/// as `UActorBlueprintFunctionLibrary::MakePropDefinition` defines them, and
+/// `static.prop.mesh` (`AStaticMeshFactory`).
+fn props(out: &mut Vec<Blueprint>) {
+    let data = carla_blueprints();
+    let Some(props) = data["props"].as_object() else {
+        return;
+    };
+    let v3 = |j: &serde_json::Value| -> Vec3 {
+        let k = |i: usize| j[i].as_f64().unwrap_or(0.0) as f32;
+        Vec3::new(k(0), k(1), k(2))
+    };
+    let text = |j: &serde_json::Value| j.as_str().unwrap_or("").to_string();
+    for (id, p) in props {
+        let mesh = text(&p["mesh_path"]);
+        let mut attrs = common_attrs(id, &["prop"]);
+        attrs.extend([
+            rec("mesh_path", at::STRING, &[&mesh]),
+            a("size", at::STRING, &text(&p["size"]), false),
+            a("base_type", at::STRING, &text(&p["base_type"]), false),
+            a("subtype", at::STRING, &text(&p["subtype"]), false),
+        ]);
+        out.push(Blueprint {
+            id: id.clone(),
+            tags: id.replace('.', ","),
+            kind: BpKind::Prop,
+            extent: v3(&p["extent"]),
+            centre: v3(&p["centre"]),
+            wheels: 0,
+            base_type: "",
+            attrs,
+        });
+    }
+    let mut attrs = common_attrs(STATIC_MESH, &["default"]);
+    attrs.extend([
+        rec("mesh_path", at::STRING, &[""]),
+        // CARLA recommends "" (no mass: no physics) and "1.0f"; these are
+        // the same as numbers a client can read.
+        rec("mass", at::FLOAT, &["0.0"]),
+        rec("scale", at::FLOAT, &["1.0"]),
+    ]);
+    out.push(Blueprint {
+        id: STATIC_MESH.into(),
+        tags: "static,prop,mesh".into(),
+        kind: BpKind::Prop,
+        extent: UNKNOWN_MESH_EXTENT,
+        centre: Vec3::new(0.0, 0.0, UNKNOWN_MESH_EXTENT.z),
+        wheels: 0,
+        base_type: "",
+        attrs,
+    });
+}
+
+/// The box (centre, extent) of the prop whose mesh this is, if any.
+pub fn mesh_box(library: &[Blueprint], mesh_path: &str) -> Option<(Vec3, Vec3)> {
+    library
+        .iter()
+        .filter(|b| b.kind == BpKind::Prop && b.id != STATIC_MESH)
+        .find(|b| {
+            b.attrs
+                .iter()
+                .any(|a| a.id == "mesh_path" && a.value == mesh_path)
+        })
+        .map(|b| (b.centre, b.extent))
+}
+
+/// `ATagger::GetLabelByFolderName`: the CityObjectLabel a content folder names.
+fn folder_label(folder: &str) -> u8 {
+    match folder {
+        "Road" => 1,
+        "SideWalk" => 2,
+        "Building" => 3,
+        "Wall" => 4,
+        "Fence" => 5,
+        "Pole" => 6,
+        "TrafficLight" => 7,
+        "TrafficSign" => 8,
+        "Vegetation" | "Bush" => 9,
+        "Terrain" => 10,
+        "Sky" => 11,
+        "Pedestrian" => 12,
+        "Rider" => 13,
+        "Car" => 14,
+        "Truck" => 15,
+        "Bus" => 16,
+        "Train" => 17,
+        "Motorcycle" => 18,
+        "Bicycle" => 19,
+        "Static" => 20,
+        "Dynamic" => 21,
+        "Other" => 22,
+        "Water" => 23,
+        "RoadLine" => 24,
+        "Ground" => 25,
+        "Bridge" => 26,
+        "RailTrack" => 27,
+        "GuardRail" => 28,
+        "Rock" | "Stone" => 29,
+        _ => 0,
+    }
+}
+
+/// `ATagger::GetLabelByPath` (ue58-dev): a mesh's semantic tag from its
+/// folder, `/Game/Carla/Static/<Label>/...` (the folder after the first
+/// `Static` of a content pack's), else the labelled folder nearest the asset.
+pub fn mesh_label(path: &str) -> u8 {
+    let parts: Vec<&str> = path.split('/').collect();
+    if !path.starts_with("/Game/") {
+        if let Some(k) = parts.iter().skip(1).position(|p| *p == "Static") {
+            if let Some(label) = parts.get(k + 2).map(|f| folder_label(f)) {
+                if label != 0 {
+                    return label;
+                }
+            }
+        }
+    }
+    let primary = if path.contains("UE5UseOnly") { 5 } else { 4 };
+    let label = parts.get(primary).map_or(0, |f| folder_label(f));
+    if label != 0 {
+        return label;
+    }
+    parts
+        .iter()
+        .rev()
+        .skip(1)
+        .map(|f| folder_label(f))
+        .find(|l| *l != 0)
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,6 +894,75 @@ mod tests {
         // CARLA 1.0's box.
         let bike = find("vehicle.gazelle.omafiets").unwrap();
         assert_eq!((bike.extent.y, bike.centre.z), (0.33, 0.895));
+    }
+
+    #[test]
+    fn library_has_carla_s_props() {
+        let lib = library_with(false);
+        let props: Vec<&Blueprint> = lib.iter().filter(|b| b.kind == BpKind::Prop).collect();
+        // ue58-dev's Docs/bp_library.md: 82 from PropParameters.json, and
+        // static.prop.mesh.
+        assert_eq!(props.len(), 83);
+        assert!(props.iter().all(|b| b.id.starts_with("static.prop.")));
+        let cone = props
+            .iter()
+            .find(|b| b.id == "static.prop.constructioncone")
+            .unwrap();
+        let attr = |b: &Blueprint, id: &str| {
+            b.attrs
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| (a.value.clone(), a.modifiable))
+        };
+        assert_eq!(attr(cone, "role_name"), Some(("prop".into(), true)));
+        assert_eq!(attr(cone, "size"), Some(("small".into(), false)));
+        assert_eq!(attr(cone, "base_type"), Some(("road".into(), false)));
+        assert_eq!(attr(cone, "subtype"), Some(("cones".into(), false)));
+        assert_eq!(
+            attr(cone, "ros_name"),
+            Some(("static.prop.constructioncone".into(), true))
+        );
+        assert_eq!(
+            attr(cone, "mesh_path").unwrap().0,
+            "/Game/Carla/Static/Dynamic/Construction/SM_ConstructionCone.SM_ConstructionCone"
+        );
+        assert_eq!(cone.tags, "static,prop,constructioncone");
+        assert_eq!(cone.semantic_tag(), 21);
+        // The mesh's bounds (cm in the content, m here).
+        assert!((cone.extent.z - 0.3559).abs() < 1e-4);
+        for b in &props {
+            assert!(
+                b.extent.x > 0.0 && b.extent.y > 0.0 && b.extent.z > 0.0,
+                "{}",
+                b.id
+            );
+        }
+        let mesh = props.iter().find(|b| b.id == STATIC_MESH).unwrap();
+        assert_eq!(attr(mesh, "mesh_path"), Some((String::new(), true)));
+        assert_eq!(attr(mesh, "scale"), Some(("1.0".into(), true)));
+        assert_eq!(attr(mesh, "role_name"), Some(("default".into(), true)));
+    }
+
+    #[test]
+    fn a_mesh_s_label_is_its_folder_s() {
+        assert_eq!(
+            mesh_label("/Game/Carla/Static/Dynamic/Construction/SM_Cone.SM_Cone"),
+            21
+        );
+        assert_eq!(mesh_label("/Game/Carla/Static/Static/SM_Atm.SM_Atm"), 20);
+        assert_eq!(
+            mesh_label("/Game/Carla/Static/Other/SM_DirtDebris01.SM_DirtDebris01"),
+            22
+        );
+        assert_eq!(
+            mesh_label("/Game/Carla/Static/Building/SpecialBuildings/Kiosk/SM_Kiosk01.SM_Kiosk01"),
+            3
+        );
+        // A content pack's: the folder after its first Static.
+        assert_eq!(mesh_label("/MyPack/Static/Vegetation/SM_Tree.SM_Tree"), 9);
+        // Else the labelled folder nearest the asset.
+        assert_eq!(mesh_label("/Plugin/Things/Pole/SM_P.SM_P"), 6);
+        assert_eq!(mesh_label("/Game/Elsewhere/SM_X.SM_X"), 0);
     }
 
     #[test]

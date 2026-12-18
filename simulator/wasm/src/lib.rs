@@ -435,6 +435,7 @@ impl MiniCarla {
                     Kind::TrafficSign(_) => "traffic_sign",
                     Kind::Sensor(_) => "sensor",
                     Kind::WalkerController => "walker_controller",
+                    Kind::Prop { .. } => "prop",
                 };
                 o["kind"] = json!(kind);
                 o

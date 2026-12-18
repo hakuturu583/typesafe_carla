@@ -1,5 +1,1409 @@
 {
  "carla": "1.0",
+ "props": {
+  "static.prop.advertisement": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0,
+    0.0,
+    1.2214
+   ],
+   "extent": [
+    0.7746,
+    0.1434,
+    1.2214
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/Materials/Billboard/SM_Billboard2.SM_Billboard2",
+   "name": "Advertisement",
+   "size": "medium",
+   "subtype": "signs"
+  },
+  "static.prop.atm": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.0,
+    -0.0,
+    1.0974
+   ],
+   "extent": [
+    0.2861,
+    0.4163,
+    1.0974
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_Atm.SM_Atm",
+   "name": "ATM",
+   "size": "medium",
+   "subtype": "utilities"
+  },
+  "static.prop.barbeque": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    0.6337
+   ],
+   "extent": [
+    0.4728,
+    0.2494,
+    0.632
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Barbecue.SM_Barbecue",
+   "name": "Barbeque",
+   "size": "small",
+   "subtype": "other"
+  },
+  "static.prop.barrel": {
+   "base_type": "containers",
+   "centre": [
+    0.012,
+    0.0,
+    0.4034
+   ],
+   "extent": [
+    0.2298,
+    0.2357,
+    0.4034
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Barrel.SM_Barrel",
+   "name": "Barrel",
+   "size": "small",
+   "subtype": "barrels"
+  },
+  "static.prop.bench01": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0,
+    0.0,
+    0.5004
+   ],
+   "extent": [
+    0.8967,
+    0.3191,
+    0.5019
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_Bench01.SM_Bench01",
+   "name": "Bench01",
+   "size": "medium",
+   "subtype": "benches"
+  },
+  "static.prop.bench02": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.0253,
+    -0.0201,
+    0.3819
+   ],
+   "extent": [
+    1.2011,
+    0.3395,
+    0.3884
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_Bench02.SM_Bench02",
+   "name": "Bench02",
+   "size": "medium",
+   "subtype": "benches"
+  },
+  "static.prop.bikehelmet": {
+   "base_type": "personal",
+   "centre": [
+    -0.0001,
+    -0.017,
+    -0.0504
+   ],
+   "extent": [
+    0.0928,
+    0.1385,
+    0.0856
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_bikehelmet.SM_bikehelmet",
+   "name": "BikeHelmet",
+   "size": "tiny",
+   "subtype": "clothing"
+  },
+  "static.prop.briefcase": {
+   "base_type": "personal",
+   "centre": [
+    -0.0,
+    0.0218,
+    -0.2162
+   ],
+   "extent": [
+    0.2717,
+    0.0906,
+    0.2164
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Briefcase.SM_Briefcase",
+   "name": "Briefcase",
+   "size": "small",
+   "subtype": "cases"
+  },
+  "static.prop.brokentile01": {
+   "base_type": "road",
+   "centre": [
+    0.1814,
+    -0.0362,
+    0.0033
+   ],
+   "extent": [
+    0.0672,
+    0.088,
+    0.0033
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile01.SM_BrokenTile01",
+   "name": "BrokenTile01",
+   "size": "tiny",
+   "subtype": "debris"
+  },
+  "static.prop.brokentile02": {
+   "base_type": "road",
+   "centre": [
+    0.4402,
+    -0.0052,
+    0.0038
+   ],
+   "extent": [
+    0.1048,
+    0.0761,
+    0.0038
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile02.SM_BrokenTile02",
+   "name": "BrokenTile02",
+   "size": "tiny",
+   "subtype": "debris"
+  },
+  "static.prop.brokentile03": {
+   "base_type": "road",
+   "centre": [
+    0.7187,
+    -0.0009,
+    0.0043
+   ],
+   "extent": [
+    0.0772,
+    0.0725,
+    0.0043
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile03.SM_BrokenTile03",
+   "name": "BrokenTile03",
+   "size": "tiny",
+   "subtype": "debris"
+  },
+  "static.prop.brokentile04": {
+   "base_type": "road",
+   "centre": [
+    0.0046,
+    -0.0079,
+    0.0058
+   ],
+   "extent": [
+    0.0649,
+    0.0632,
+    0.0051
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_BrokenTile04.SM_BrokenTile04",
+   "name": "BrokenTile04",
+   "size": "tiny",
+   "subtype": "debris"
+  },
+  "static.prop.busstop": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.1772,
+    0.3669,
+    1.3695
+   ],
+   "extent": [
+    0.9468,
+    1.938,
+    1.3695
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/Materials/BusStop/SM_BusStop.SM_BusStop",
+   "name": "BusStop",
+   "size": "big",
+   "subtype": "transport"
+  },
+  "static.prop.calibrator": {
+   "base_type": "utility",
+   "centre": [
+    0.0018,
+    0.0,
+    0.0
+   ],
+   "extent": [
+    0.7738,
+    0.3451,
+    0.101
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/Materials/Calibrator/SM_calibration.SM_calibration",
+   "name": "Calibrator",
+   "size": "small",
+   "subtype": "calibration"
+  },
+  "static.prop.chainbarrier": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.7201,
+    0.0,
+    0.346
+   ],
+   "extent": [
+    0.8417,
+    0.1216,
+    0.346
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_ChainBarrier.SM_ChainBarrier",
+   "name": "ChainBarrier",
+   "size": "medium",
+   "subtype": "barriers"
+  },
+  "static.prop.chainbarrierend": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.0,
+    0.0,
+    0.346
+   ],
+   "extent": [
+    0.1216,
+    0.1216,
+    0.346
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_ChainBarrierEnd.SM_ChainBarrierEnd",
+   "name": "ChainBarrierEnd",
+   "size": "small",
+   "subtype": "barriers"
+  },
+  "static.prop.colacan": {
+   "base_type": "garbage",
+   "centre": [
+    -0.0036,
+    -0.0,
+    0.0522
+   ],
+   "extent": [
+    0.0341,
+    0.0358,
+    0.0548
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_ColaCan.SM_ColaCan",
+   "name": "ColaCan",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.constructioncone": {
+   "base_type": "road",
+   "centre": [
+    0.0032,
+    -0.0046,
+    0.3514
+   ],
+   "extent": [
+    0.2392,
+    0.2392,
+    0.3559
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/Construction/SM_ConstructionCone.SM_ConstructionCone",
+   "name": "ConstructionCone",
+   "size": "small",
+   "subtype": "cones"
+  },
+  "static.prop.container": {
+   "base_type": "containers",
+   "centre": [
+    0.1132,
+    0.0148,
+    0.4761
+   ],
+   "extent": [
+    2.6999,
+    0.8265,
+    0.6739
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/Construction/SM_DebrisContainer.SM_DebrisContainer",
+   "name": "Container",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.creasedbox01": {
+   "base_type": "containers",
+   "centre": [
+    0.09,
+    0.0462,
+    0.0291
+   ],
+   "extent": [
+    0.5144,
+    0.4534,
+    0.0309
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_CreasedBox01.SM_CreasedBox01",
+   "name": "CreasedBox01",
+   "size": "small",
+   "subtype": "boxes"
+  },
+  "static.prop.dirtdebris01": {
+   "base_type": "road",
+   "centre": [
+    -0.0081,
+    0.0056,
+    0.0592
+   ],
+   "extent": [
+    0.9368,
+    0.7625,
+    0.0812
+   ],
+   "mesh_path": "/Game/Carla/Static/Other/SM_DirtDebris01.SM_DirtDebris01",
+   "name": "DirtDebris01",
+   "size": "small",
+   "subtype": "debris"
+  },
+  "static.prop.dirtdebris02": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0,
+    0.0592
+   ],
+   "extent": [
+    0.9287,
+    0.757,
+    0.0812
+   ],
+   "mesh_path": "/Game/Carla/Static/Other/SM_DirtDebris02.SM_DirtDebris02",
+   "name": "DirtDebris02",
+   "size": "small",
+   "subtype": "debris"
+  },
+  "static.prop.dirtdebris03": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0,
+    0.0784
+   ],
+   "extent": [
+    0.9287,
+    0.757,
+    0.1013
+   ],
+   "mesh_path": "/Game/Carla/Static/Other/SM_DirtDebris03.SM_DirtDebris03",
+   "name": "DirtDebris03",
+   "size": "small",
+   "subtype": "debris"
+  },
+  "static.prop.doghouse": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    0.4832
+   ],
+   "extent": [
+    0.5396,
+    0.6361,
+    0.5468
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_DogHouse.SM_DogHouse",
+   "name": "DogHouse",
+   "size": "small",
+   "subtype": "other"
+  },
+  "static.prop.dumpster": {
+   "base_type": "containers",
+   "centre": [
+    0.7838,
+    -0.4457,
+    0.963
+   ],
+   "extent": [
+    1.129,
+    0.5815,
+    0.963
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Dumpster.SM_Dumpster",
+   "name": "Dumpster",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.dumpster02": {
+   "base_type": "containers",
+   "centre": [
+    0.0,
+    0.0,
+    1.1337
+   ],
+   "extent": [
+    1.4331,
+    0.6972,
+    1.1337
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Dumpster02.SM_Dumpster02",
+   "name": "Dumpster02",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.fountain": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0,
+    0.0,
+    3.4622
+   ],
+   "extent": [
+    4.2009,
+    4.2009,
+    3.4622
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_Fountain.SM_Fountain",
+   "name": "Fountain",
+   "size": "big",
+   "subtype": "monuments"
+  },
+  "static.prop.garbage01": {
+   "base_type": "garbage",
+   "centre": [
+    -0.1281,
+    -0.2605,
+    0.0434
+   ],
+   "extent": [
+    0.0267,
+    0.0267,
+    0.0434
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage01.SM_Garbage01",
+   "name": "Garbage01",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.garbage02": {
+   "base_type": "garbage",
+   "centre": [
+    -0.154,
+    -0.101,
+    0.0046
+   ],
+   "extent": [
+    0.0267,
+    0.0267,
+    0.0046
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage02.SM_Garbage02",
+   "name": "Garbage02",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.garbage03": {
+   "base_type": "garbage",
+   "centre": [
+    -0.2087,
+    0.002,
+    0.0396
+   ],
+   "extent": [
+    0.0298,
+    0.0297,
+    0.0396
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage03.SM_Garbage03",
+   "name": "Garbage03",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.garbage04": {
+   "base_type": "garbage",
+   "centre": [
+    -0.108,
+    -0.2051,
+    0.0344
+   ],
+   "extent": [
+    0.0286,
+    0.0278,
+    0.0344
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage04.SM_Garbage04",
+   "name": "Garbage04",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.garbage05": {
+   "base_type": "garbage",
+   "centre": [
+    0.0371,
+    -0.1957,
+    0.0264
+   ],
+   "extent": [
+    0.1159,
+    0.1163,
+    0.0288
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage05.SM_Garbage05",
+   "name": "Garbage05",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.garbage06": {
+   "base_type": "garbage",
+   "centre": [
+    0.1862,
+    0.3349,
+    0.038
+   ],
+   "extent": [
+    0.1831,
+    0.1067,
+    0.0384
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/Wastes/SM_Garbage06.SM_Garbage06",
+   "name": "Garbage06",
+   "size": "tiny",
+   "subtype": "garbage"
+  },
+  "static.prop.gnome": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0006,
+    0.0187,
+    0.4415
+   ],
+   "extent": [
+    0.1833,
+    0.1878,
+    0.4415
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Gnome.SM_Gnome",
+   "name": "Gnome",
+   "size": "small",
+   "subtype": "other"
+  },
+  "static.prop.guitarcase": {
+   "base_type": "personal",
+   "centre": [
+    -0.0365,
+    0.003,
+    -0.2204
+   ],
+   "extent": [
+    0.6212,
+    0.0626,
+    0.2472
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_GuitarCase.SM_GuitarCase",
+   "name": "GuitarCase",
+   "size": "small",
+   "subtype": "cases"
+  },
+  "static.prop.haybale": {
+   "base_type": "park_garden",
+   "centre": [
+    -0.0017,
+    0.0026,
+    0.4876
+   ],
+   "extent": [
+    0.6239,
+    0.5967,
+    0.5975
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/Farm/SM_hayBale.SM_hayBale",
+   "name": "HayBale",
+   "size": "medium",
+   "subtype": "other"
+  },
+  "static.prop.kiosk_01": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.0,
+    0.0194,
+    1.6443
+   ],
+   "extent": [
+    0.8128,
+    0.8324,
+    1.6443
+   ],
+   "mesh_path": "/Game/Carla/Static/Building/SpecialBuildings/00_LegacyAssets/Kiosk/SM_Kiosk01.SM_Kiosk01",
+   "name": "Kiosk_01",
+   "size": "medium",
+   "subtype": "commercial"
+  },
+  "static.prop.mailbox": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.1935,
+    -0.177,
+    0.5786
+   ],
+   "extent": [
+    0.2633,
+    0.2192,
+    0.5786
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_MailBox.SM_MailBox",
+   "name": "MailBox",
+   "size": "small",
+   "subtype": "utilities"
+  },
+  "static.prop.maptable": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0,
+    0.2932,
+    0.5905
+   ],
+   "extent": [
+    0.7866,
+    0.3085,
+    0.5905
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_MapTable.SM_MapTable",
+   "name": "MapTable",
+   "size": "medium",
+   "subtype": "monuments"
+  },
+  "static.prop.mobile": {
+   "base_type": "personal",
+   "centre": [
+    0.0,
+    0.0036,
+    0.0832
+   ],
+   "extent": [
+    0.0402,
+    0.0036,
+    0.0832
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Mobile.SM_Mobile",
+   "name": "Mobile",
+   "size": "tiny",
+   "subtype": "personal_effects"
+  },
+  "static.prop.motorhelmet": {
+   "base_type": "personal",
+   "centre": [
+    -0.0,
+    -0.0423,
+    -0.0966
+   ],
+   "extent": [
+    0.1002,
+    0.1296,
+    0.129
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/Sm_Motorhelmet.Sm_Motorhelmet",
+   "name": "MotorHelmet",
+   "size": "small",
+   "subtype": "clothing"
+  },
+  "static.prop.pergola": {
+   "base_type": "park_garden",
+   "centre": [
+    -0.0,
+    0.0,
+    1.5425
+   ],
+   "extent": [
+    2.5147,
+    2.5425,
+    1.7708
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Pergola.SM_Pergola",
+   "name": "Pergola",
+   "size": "big",
+   "subtype": "furniture"
+  },
+  "static.prop.plantpot01": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    0.2787
+   ],
+   "extent": [
+    0.5446,
+    0.2379,
+    0.2787
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_Plantpot01.SM_Plantpot01",
+   "name": "PlantPot01",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plantpot02": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0285,
+    -0.0258,
+    0.6229
+   ],
+   "extent": [
+    0.5535,
+    0.5508,
+    0.6229
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_PlantPot02.SM_PlantPot02",
+   "name": "PlantPot02",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plantpot03": {
+   "base_type": "park_garden",
+   "centre": [
+    -0.0428,
+    -0.0275,
+    0.9219
+   ],
+   "extent": [
+    0.9739,
+    0.9815,
+    0.9219
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_PlantPot03.SM_PlantPot03",
+   "name": "PlantPot03",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plantpot04": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0091,
+    0.0165,
+    0.6814
+   ],
+   "extent": [
+    0.5414,
+    0.5469,
+    0.6814
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_PlantPot04.SM_PlantPot04",
+   "name": "PlantPot04",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plantpot05": {
+   "base_type": "park_garden",
+   "centre": [
+    -0.0,
+    0.0,
+    0.2787
+   ],
+   "extent": [
+    0.2473,
+    0.2379,
+    0.2787
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot05.SM_PlantPot05",
+   "name": "PlantPot05",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plantpot06": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    0.4248
+   ],
+   "extent": [
+    0.7966,
+    0.7966,
+    0.4248
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot06.SM_PlantPot06",
+   "name": "PlantPot06",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plantpot07": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    0.2444
+   ],
+   "extent": [
+    0.2652,
+    0.2652,
+    0.2444
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlantPot07.SM_PlantPot07",
+   "name": "PlantPot07",
+   "size": "small",
+   "subtype": "plantpots"
+  },
+  "static.prop.plasticbag": {
+   "base_type": "personal",
+   "centre": [
+    0.0,
+    0.008,
+    -0.2503
+   ],
+   "extent": [
+    0.1555,
+    0.2013,
+    0.2762
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_PlasticBag.SM_PlasticBag",
+   "name": "PlasticBag",
+   "size": "small",
+   "subtype": "bags"
+  },
+  "static.prop.plasticchair": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    0.6357
+   ],
+   "extent": [
+    0.3652,
+    0.3752,
+    0.6357
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_PlasticChair.SM_PlasticChair",
+   "name": "PlasticChair",
+   "size": "small",
+   "subtype": "furniture"
+  },
+  "static.prop.plastictable": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    1.2399
+   ],
+   "extent": [
+    1.2411,
+    1.2411,
+    1.2399
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_PlasticTable.SM_PlasticTable",
+   "name": "PlasticTable",
+   "size": "medium",
+   "subtype": "furniture"
+  },
+  "static.prop.platformgarbage01": {
+   "base_type": "garbage",
+   "centre": [
+    0.0,
+    0.0,
+    0.0481
+   ],
+   "extent": [
+    1.8166,
+    0.8557,
+    0.1658
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_PlatformGarbage01.SM_PlatformGarbage01",
+   "name": "PlatformGarbage01",
+   "size": "medium",
+   "subtype": "platforms"
+  },
+  "static.prop.purse": {
+   "base_type": "personal",
+   "centre": [
+    -0.2611,
+    0.0576,
+    1.1799
+   ],
+   "extent": [
+    0.0796,
+    0.1663,
+    0.2926
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_Purse.SM_Purse",
+   "name": "Purse",
+   "size": "small",
+   "subtype": "personal_effects"
+  },
+  "static.prop.recyclecardboard": {
+   "base_type": "containers",
+   "centre": [
+    0.0,
+    0.0,
+    1.0048
+   ],
+   "extent": [
+    1.2945,
+    1.1923,
+    1.0048
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Cardboard.SM_Recycle_Cardboard",
+   "name": "RecycleCardboard",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.recycleglass": {
+   "base_type": "containers",
+   "centre": [
+    0.0,
+    0.0,
+    0.9715
+   ],
+   "extent": [
+    0.5098,
+    0.8882,
+    0.9715
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_RecycleGlass.SM_RecycleGlass",
+   "name": "RecycleGlass",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.recycleorganic": {
+   "base_type": "containers",
+   "centre": [
+    0.0,
+    0.0,
+    0.9715
+   ],
+   "extent": [
+    0.5098,
+    0.8882,
+    0.9715
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Organic.SM_Recycle_Organic",
+   "name": "RecycleOrganic",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.recycleplastic": {
+   "base_type": "containers",
+   "centre": [
+    -0.0814,
+    0.0,
+    1.0857
+   ],
+   "extent": [
+    1.2945,
+    0.9936,
+    1.0941
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_Recycle_Plastic.SM_Recycle_Plastic",
+   "name": "RecyclePlastic",
+   "size": "medium",
+   "subtype": "bins"
+  },
+  "static.prop.shoppingbag": {
+   "base_type": "personal",
+   "centre": [
+    -0.0067,
+    -0.0063,
+    -0.2812
+   ],
+   "extent": [
+    0.2372,
+    0.1216,
+    0.3003
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppingBag.SM_ShoppingBag",
+   "name": "ShoppingBag",
+   "size": "small",
+   "subtype": "bags"
+  },
+  "static.prop.shoppingcart": {
+   "base_type": "personal",
+   "centre": [
+    -0.161,
+    0.58,
+    -0.5397
+   ],
+   "extent": [
+    0.3347,
+    0.6038,
+    0.5397
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppinCart_Opt.SM_ShoppinCart_Opt",
+   "name": "ShoppingCart",
+   "size": "medium",
+   "subtype": "carts"
+  },
+  "static.prop.shoppingtrolley": {
+   "base_type": "personal",
+   "centre": [
+    -0.0,
+    0.0889,
+    -0.5318
+   ],
+   "extent": [
+    0.2528,
+    0.1656,
+    0.5468
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_ShoppingTrolley.SM_ShoppingTrolley",
+   "name": "ShoppingTrolley",
+   "size": "small",
+   "subtype": "carts"
+  },
+  "static.prop.streetbarrier": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0,
+    0.5348
+   ],
+   "extent": [
+    0.6075,
+    0.1858,
+    0.5346
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_StreetBarrier.SM_StreetBarrier",
+   "name": "StreetBarrier",
+   "size": "small",
+   "subtype": "barriers"
+  },
+  "static.prop.streetfountain": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.0018,
+    0.2873,
+    0.5243
+   ],
+   "extent": [
+    0.2027,
+    0.492,
+    0.5242
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetFountain.SM_StreetFountain",
+   "name": "StreetFountain",
+   "size": "small",
+   "subtype": "utilities"
+  },
+  "static.prop.streetsign": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0,
+    -0.0,
+    1.0772
+   ],
+   "extent": [
+    0.5322,
+    0.0626,
+    1.0772
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD02.SM_StreetAD02",
+   "name": "StreetSign",
+   "size": "small",
+   "subtype": "signs"
+  },
+  "static.prop.streetsign01": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0021,
+    -0.0262,
+    1.939
+   ],
+   "extent": [
+    1.2352,
+    0.1515,
+    1.939
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD01.SM_StreetAD01",
+   "name": "StreetSign01",
+   "size": "medium",
+   "subtype": "signs"
+  },
+  "static.prop.streetsign04": {
+   "base_type": "sidewalk",
+   "centre": [
+    0.0,
+    0.0,
+    1.3864
+   ],
+   "extent": [
+    0.5854,
+    0.0624,
+    1.3864
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_StreetAD04.SM_StreetAD04",
+   "name": "StreetSign04",
+   "size": "small",
+   "subtype": "signs"
+  },
+  "static.prop.swing": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    1.2801
+   ],
+   "extent": [
+    2.0526,
+    0.7884,
+    1.2862
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_Swing.SM_Swing",
+   "name": "Swing",
+   "size": "medium",
+   "subtype": "furniture"
+  },
+  "static.prop.swingcouch": {
+   "base_type": "park_garden",
+   "centre": [
+    -0.0039,
+    -0.2054,
+    1.1381
+   ],
+   "extent": [
+    0.6787,
+    1.1812,
+    1.1247
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_SwingCouch.SM_SwingCouch",
+   "name": "SwingCouch",
+   "size": "medium",
+   "subtype": "furniture"
+  },
+  "static.prop.trafficcone01": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0,
+    0.6168
+   ],
+   "extent": [
+    0.4776,
+    0.4776,
+    0.6168
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_01.SM_TrafficCones_01",
+   "name": "TrafficCone01",
+   "size": "small",
+   "subtype": "cones"
+  },
+  "static.prop.trafficcone02": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0,
+    0.5915
+   ],
+   "extent": [
+    0.2278,
+    0.1973,
+    0.5915
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_02.SM_TrafficCones_02",
+   "name": "TrafficCone02",
+   "size": "small",
+   "subtype": "cones"
+  },
+  "static.prop.trafficwarning": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0,
+    1.7848
+   ],
+   "extent": [
+    1.1867,
+    1.4353,
+    1.7848
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_TrafficCones_03.SM_TrafficCones_03",
+   "name": "TrafficWarning",
+   "size": "big",
+   "subtype": "signs"
+  },
+  "static.prop.trampoline": {
+   "base_type": "park_garden",
+   "centre": [
+    0.0,
+    0.0,
+    1.4003
+   ],
+   "extent": [
+    2.0658,
+    2.0658,
+    1.401
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Garden/SM_Trampoline.SM_Trampoline",
+   "name": "Trampoline",
+   "size": "big",
+   "subtype": "furniture"
+  },
+  "static.prop.trashbag": {
+   "base_type": "garbage",
+   "centre": [
+    0.0011,
+    -0.0025,
+    0.3527
+   ],
+   "extent": [
+    0.189,
+    0.2148,
+    0.351
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Trash/SM_TrasdhBag.SM_TrasdhBag",
+   "name": "TrashBag",
+   "size": "small",
+   "subtype": "bags"
+  },
+  "static.prop.trashcan01": {
+   "base_type": "garbage",
+   "centre": [
+    0.0,
+    0.0,
+    0.607
+   ],
+   "extent": [
+    0.2719,
+    0.1873,
+    0.607
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_TrashCan01.SM_TrashCan01",
+   "name": "TrashCan01",
+   "size": "small",
+   "subtype": "trash_cans"
+  },
+  "static.prop.trashcan02": {
+   "base_type": "garbage",
+   "centre": [
+    0.0,
+    -0.0,
+    0.5296
+   ],
+   "extent": [
+    0.3966,
+    0.3348,
+    0.5295
+   ],
+   "mesh_path": "/Game/Carla/Static/Other/SM_TrashCan02.SM_TrashCan02",
+   "name": "TrashCan02",
+   "size": "small",
+   "subtype": "trash_cans"
+  },
+  "static.prop.trashcan03": {
+   "base_type": "garbage",
+   "centre": [
+    0.0,
+    0.0,
+    0.4939
+   ],
+   "extent": [
+    0.3783,
+    0.3787,
+    0.4945
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_TrashCan03.SM_TrashCan03",
+   "name": "TrashCan03",
+   "size": "small",
+   "subtype": "trash_cans"
+  },
+  "static.prop.trashcan04": {
+   "base_type": "garbage",
+   "centre": [
+    0.0,
+    0.0,
+    0.5227
+   ],
+   "extent": [
+    0.2619,
+    0.2568,
+    0.5227
+   ],
+   "mesh_path": "/Game/Carla/Static/Other/SM_trashCan04.SM_trashCan04",
+   "name": "TrashCan04",
+   "size": "small",
+   "subtype": "trash_cans"
+  },
+  "static.prop.trashcan05": {
+   "base_type": "garbage",
+   "centre": [
+    0.0,
+    0.0,
+    0.4753
+   ],
+   "extent": [
+    0.2805,
+    0.2145,
+    0.4753
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/SM_Trashcan05.SM_Trashcan05",
+   "name": "TrashCan05",
+   "size": "small",
+   "subtype": "trash_cans"
+  },
+  "static.prop.travelcase": {
+   "base_type": "personal",
+   "centre": [
+    0.0133,
+    0.1424,
+    -0.6255
+   ],
+   "extent": [
+    0.2837,
+    0.1638,
+    0.6313
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/PedestrianProps/SM_TravelCase.SM_TravelCase",
+   "name": "TravelCase",
+   "size": "small",
+   "subtype": "cases"
+  },
+  "static.prop.vendingmachine": {
+   "base_type": "sidewalk",
+   "centre": [
+    -0.0487,
+    0.0,
+    0.9801
+   ],
+   "extent": [
+    0.4364,
+    0.551,
+    1.0541
+   ],
+   "mesh_path": "/Game/Carla/Static/Static/00_LegacyAssets/SM_CarlaCola.SM_CarlaCola",
+   "name": "VendingMachine",
+   "size": "medium",
+   "subtype": "utilities"
+  },
+  "static.prop.warningaccident": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0066,
+    0.9294
+   ],
+   "extent": [
+    0.6525,
+    0.5275,
+    0.9301
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_WarningAccident.SM_WarningAccident",
+   "name": "WarningAccident",
+   "size": "medium",
+   "subtype": "signs"
+  },
+  "static.prop.warningconstruction": {
+   "base_type": "road",
+   "centre": [
+    0.0,
+    0.0066,
+    0.9294
+   ],
+   "extent": [
+    0.6525,
+    0.5275,
+    0.9301
+   ],
+   "mesh_path": "/Game/Carla/Static/Dynamic/00_LegacyAssets/Construction/SM_WarningConstruction.SM_WarningConstruction",
+   "name": "WarningConstruction",
+   "size": "medium",
+   "subtype": "construction"
+  }
+ },
+ "props_source": {
+  "boxes": "each mesh's UStaticMesh ExtendedBounds (Origin, BoxExtent), cm -> m",
+  "catalogue": "Config/PropParameters.json",
+  "commit": "31dec7ae14dbe9bf3477670694aac349fa87e542",
+  "ref": "ue58-dev-carla",
+  "repository": "https://bitbucket.org/carla-simulator/carla-content",
+  "tool": "tools/carla_props_from_content.py"
+ },
  "vehicles": {
   "vehicle.ambulance.ford": {
    "brake_effect": 0.05,
