@@ -180,11 +180,16 @@ for a content pack built for Autoware. Such a pack carries its map's Autoware
 map directory (Lanelet2 map, `map_projector_info.yaml`, `pointcloud_map.pcd`)
 and lists it in `Content/Config/roadgen_asset.json`, the map's `autoware`
 format (`pointcloud_map` in its `files`, else `pointcloud_map.pcd` in its
-folder), as roadgen's `carla_pack_assets` writes it. Loading that map reads the
-point cloud (once per file) as the map's **static background**
+folder), as roadgen's `carla_pack_assets` writes it; the pack is read when it
+is mounted. Loading that map reads the point cloud (not again when the same
+map is reloaded) as the map's **static background**
 (`src/occlusion.rs`), and `sensor.other.obstacle` does not see through it, as
 CARLA's does not see through the meshes: an actor behind a building is not
-detected. The point cloud is in the Autoware map frame, CARLA's with y flipped.
+detected. The point cloud is in the Autoware map frame, which is CARLA's with
+y flipped when the map's projector is `Local` (`map_projector_info.yaml`, or
+none). Another projector (MGRS, UTM) shifts the map by an offset mini-carla
+does not know, so such a map has no background (with a message); a host that
+knows the offset (autoware_carla_scenario) can still read it through Python.
 Any other map, or a pack without one, has no background, and nothing changes.
 
 The background is occupied voxels: the ground is the lowest point of each 4 m

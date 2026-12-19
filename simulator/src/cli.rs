@@ -69,7 +69,8 @@ Cameras, LiDARs and radars need a renderer. --rendering-sensors (default
 $MINI_CARLA_RENDERING_SENSORS, else error) picks what spawning one does:
 error fails the spawn, warn spawns it with a warning and it sends no data.";
 
-fn parse_args(argv: Vec<String>) -> Result<Args, String> {
+/// The arguments, or `None` after printing the usage (`--help`).
+fn parse_args(argv: Vec<String>) -> Result<Option<Args>, String> {
     let mut a = Args {
         host: "0.0.0.0".into(),
         port: 2000,
@@ -122,12 +123,12 @@ fn parse_args(argv: Vec<String>) -> Result<Args, String> {
             "--rendering-sensors" => a.rendering_sensors = Some(val("--rendering-sensors")?),
             "--help" | "-h" => {
                 println!("{USAGE}");
-                return Err(String::new());
+                return Ok(None);
             }
             other => return Err(format!("unknown argument '{other}'\n{USAGE}")),
         }
     }
-    Ok(a)
+    Ok(Some(a))
 }
 
 /// `--fetch-carla-maps`: downloads the towns (all of them without names).
@@ -167,8 +168,8 @@ fn fetch_carla_maps(names: &[String]) -> i32 {
 /// `--fetch-carla-maps`, `--dump-map`) or of an error.
 pub fn main(argv: Vec<String>) -> i32 {
     let args = match parse_args(argv) {
-        Ok(a) => a,
-        Err(e) if e.is_empty() => return 0, // --help
+        Ok(Some(a)) => a,
+        Ok(None) => return 0,
         Err(e) => {
             eprintln!("{e}");
             return 2;

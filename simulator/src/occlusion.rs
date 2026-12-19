@@ -5,7 +5,7 @@
 //! map's Autoware map directory -- the Lanelet2 map, `map_projector_info.yaml`
 //! and the point cloud map `pointcloud_map.pcd` -- and lists it in
 //! `Content/Config/roadgen_asset.json` (the `autoware` format of the map;
-//! [`pack_pointcloud`]). The point cloud is the static background --
+//! [`autoware_maps`], read into `content::PackMap::autoware`). The point cloud is the static background --
 //! buildings, walls, hedges, trees, poles -- in the map's frame, CARLA's world
 //! frame with y flipped (Autoware's, right-handed: `y_map = -y_carla`).
 //!
@@ -292,50 +292,30 @@ pub fn read_pcd(path: &Path) -> Result<Vec<[f64; 3]>, String> {
             }
         }
         "binary" => {
-            // Each column's byte offset and how to read it.
+            // Each column's byte offset, and the reader of x, y and z.
             let mut offsets = vec![];
             let mut row = 0usize;
             let mut kinds = vec![];
             for k in 0..fields.len() {
                 for _ in 0..counts[k] {
                     offsets.push(row);
-                    kinds.push((types[k].clone(), sizes[k]));
+                    kinds.push((types[k].as_str(), sizes[k]));
                     row += sizes[k];
                 }
             }
-            for c in xyz {
-                match (kinds[c].0.as_str(), kinds[c].1) {
-                    ("F", 4)
-                    | ("F", 8)
-                    | ("I", 1)
-                    | ("I", 2)
-                    | ("I", 4)
-                    | ("U", 1)
-                    | ("U", 2)
-                    | ("U", 4) => {}
-                    (t, s) => {
-                        return Err(format!("{}: TYPE {t} SIZE {s} is not read", path.display()))
-                    }
-                }
+            let mut readers = [binary_reader("F", 4).unwrap(); 3];
+            for (reader, c) in readers.iter_mut().zip(xyz) {
+                let (t, size) = kinds[c];
+                *reader = binary_reader(t, size).ok_or_else(|| {
+                    format!("{}: TYPE {t} SIZE {size} is not read", path.display())
+                })?;
             }
             let mut body = vec![0u8; row * points];
             r.read_exact(&mut body)
                 .map_err(|e| format!("{}: {e} (POINTS {points})", path.display()))?;
-            let value = |b: &[u8], (t, s): &(String, usize)| -> f64 {
-                match (t.as_str(), *s) {
-                    ("F", 4) => f32::from_le_bytes(b[..4].try_into().unwrap()) as f64,
-                    ("F", 8) => f64::from_le_bytes(b[..8].try_into().unwrap()),
-                    ("I", 1) => b[0] as i8 as f64,
-                    ("U", 1) => b[0] as f64,
-                    ("I", 2) => i16::from_le_bytes(b[..2].try_into().unwrap()) as f64,
-                    ("U", 2) => u16::from_le_bytes(b[..2].try_into().unwrap()) as f64,
-                    ("I", 4) => i32::from_le_bytes(b[..4].try_into().unwrap()) as f64,
-                    _ => u32::from_le_bytes(b[..4].try_into().unwrap()) as f64,
-                }
-            };
             for i in 0..points {
                 let at = i * row;
-                let p = xyz.map(|c| value(&body[at + offsets[c]..], &kinds[c]));
+                let p = [0, 1, 2].map(|a| readers[a](&body[at + offsets[xyz[a]]..]));
                 if p.iter().all(|c| c.is_finite()) {
                     out.push(p);
                 }
@@ -352,16 +332,66 @@ pub fn read_pcd(path: &Path) -> Result<Vec<[f64; 3]>, String> {
     Ok(out)
 }
 
+/// How to read a binary PCD value of `TYPE` `t` and `SIZE` `size`
+/// (little-endian), or `None` for one that is not read.
+fn binary_reader(t: &str, size: usize) -> Option<fn(&[u8]) -> f64> {
+    Some(match (t, size) {
+        ("F", 4) => |b| f32::from_le_bytes(b[..4].try_into().unwrap()) as f64,
+        ("F", 8) => |b| f64::from_le_bytes(b[..8].try_into().unwrap()),
+        ("I", 1) => |b| b[0] as i8 as f64,
+        ("U", 1) => |b| b[0] as f64,
+        ("I", 2) => |b| i16::from_le_bytes(b[..2].try_into().unwrap()) as f64,
+        ("U", 2) => |b| u16::from_le_bytes(b[..2].try_into().unwrap()) as f64,
+        ("I", 4) => |b| i32::from_le_bytes(b[..4].try_into().unwrap()) as f64,
+        ("U", 4) => |b| u32::from_le_bytes(b[..4].try_into().unwrap()) as f64,
+        _ => return None,
+    })
+}
+
 // --- where a pack keeps its point cloud map -------------------------------------
 
-fn asset_maps(pack_dir: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
-    let text = std::fs::read_to_string(pack_dir.join(ASSET_FILE)).ok()?;
-    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
-    json.get("maps")?.as_object().cloned()
+/// A content pack map's Autoware map directory, with a point cloud map.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AutowareMap {
+    /// The directory: Lanelet2 map, `map_projector_info.yaml`, point cloud.
+    pub dir: PathBuf,
+    /// Its point cloud map, which exists.
+    pub pointcloud: PathBuf,
+}
+
+impl AutowareMap {
+    /// Whether the map's frame is CARLA's with y flipped, as the simulator
+    /// reads it: a `Local` projector (`map_projector_info.yaml`), or none
+    /// named. Any other (MGRS, UTM, ...) puts the map off by its projector's
+    /// offset, which the simulator does not know.
+    pub fn in_carla_frame(&self) -> bool {
+        let Ok(text) = std::fs::read_to_string(self.dir.join("map_projector_info.yaml")) else {
+            return true;
+        };
+        text.lines()
+            .filter_map(|l| l.trim().strip_prefix("projector_type:"))
+            .all(|v| v.trim().trim_matches(['"', '\'']) == "Local")
+    }
+}
+
+/// The Autoware maps with a point cloud map of the content pack at
+/// `pack_dir`, by short map name: the `autoware` formats of its
+/// [`ASSET_FILE`] (none without one).
+pub fn autoware_maps(pack_dir: &Path) -> Vec<(String, AutowareMap)> {
+    let Some(maps) = std::fs::read_to_string(pack_dir.join(ASSET_FILE))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|j| j.get("maps")?.as_object().cloned())
+    else {
+        return vec![];
+    };
+    maps.iter()
+        .filter_map(|(name, entry)| Some((name.clone(), autoware_entry(pack_dir, entry)?)))
+        .collect()
 }
 
 /// The point cloud map of a map's `autoware` format in the asset file.
-fn autoware_entry(pack_dir: &Path, entry: &serde_json::Value) -> Option<(PathBuf, PathBuf)> {
+fn autoware_entry(pack_dir: &Path, entry: &serde_json::Value) -> Option<AutowareMap> {
     let autoware = entry.get("formats")?.get("autoware")?;
     let dir = pack_dir.join(autoware.get("path")?.as_str()?);
     let files = autoware.get("files");
@@ -378,17 +408,10 @@ fn autoware_entry(pack_dir: &Path, entry: &serde_json::Value) -> Option<(PathBuf
             }
         })
         .unwrap_or_else(|| dir.join("pointcloud_map.pcd"));
-    named.is_file().then_some((dir, named))
-}
-
-/// The point cloud map of `map` (its short name) in the content pack at
-/// `pack_dir`: the `pointcloud_map` of its `autoware` format in the pack's
-/// [`ASSET_FILE`], when there is one and it exists.
-pub fn pack_pointcloud(pack_dir: &Path, map: &str) -> Option<PathBuf> {
-    let maps = asset_maps(pack_dir)?;
-    let short = map.rsplit('/').next().unwrap_or(map);
-    let entry = maps.get(short)?;
-    autoware_entry(pack_dir, entry).map(|(_, pcd)| pcd)
+    named.is_file().then_some(AutowareMap {
+        dir,
+        pointcloud: named,
+    })
 }
 
 /// The point cloud map of the Autoware map directory that `path` (the
@@ -408,14 +431,10 @@ pub fn autoware_pointcloud(path: &Path) -> Option<PathBuf> {
     let mut pack = dir.parent();
     while let Some(p) = pack {
         if p.join(crate::content::MANIFEST).is_file() {
-            for entry in asset_maps(p)?.values() {
-                if let Some((auto_dir, pcd)) = autoware_entry(p, entry) {
-                    if std::fs::canonicalize(&auto_dir).ok().as_deref() == Some(dir.as_path()) {
-                        return Some(pcd);
-                    }
-                }
-            }
-            return None;
+            return autoware_maps(p)
+                .into_iter()
+                .find(|(_, m)| std::fs::canonicalize(&m.dir).ok().as_deref() == Some(dir.as_path()))
+                .map(|(_, m)| m.pointcloud);
         }
         pack = p.parent();
     }
@@ -536,7 +555,7 @@ mod tests {
         std::os::unix::fs::symlink(&outside, auto.join("lanelet2_map.osm")).unwrap();
         #[cfg(not(unix))]
         std::fs::write(auto.join("lanelet2_map.osm"), "").unwrap();
-        assert_eq!(pack_pointcloud(&pack, "Town"), None);
+        assert!(autoware_maps(&pack).is_empty());
         assert_eq!(autoware_pointcloud(&auto.join("lanelet2_map.osm")), None);
         std::fs::write(
             pack.join(ASSET_FILE),
@@ -546,11 +565,20 @@ mod tests {
         )
         .unwrap();
         // Listed, but not there.
-        assert_eq!(pack_pointcloud(&pack, "Town"), None);
+        assert!(autoware_maps(&pack).is_empty());
         std::fs::write(auto.join("pointcloud_map.pcd"), "").unwrap();
         let pcd = std::fs::canonicalize(auto.join("pointcloud_map.pcd")).unwrap();
-        let found = pack_pointcloud(&pack, "/TownPack/Maps/Town").unwrap();
-        assert_eq!(std::fs::canonicalize(found).unwrap(), pcd);
+        let maps = autoware_maps(&pack);
+        assert_eq!(maps.len(), 1);
+        assert_eq!(maps[0].0, "Town");
+        assert_eq!(std::fs::canonicalize(&maps[0].1.pointcloud).unwrap(), pcd);
+        // No projector info, or a Local one: CARLA's frame; MGRS is not.
+        assert!(maps[0].1.in_carla_frame());
+        let info = auto.join("map_projector_info.yaml");
+        std::fs::write(&info, "projector_type: Local\n").unwrap();
+        assert!(maps[0].1.in_carla_frame());
+        std::fs::write(&info, "projector_type: MGRS\nvertical_datum: WGS84\n").unwrap();
+        assert!(!maps[0].1.in_carla_frame());
         let found = autoware_pointcloud(&auto.join("lanelet2_map.osm")).unwrap();
         assert_eq!(std::fs::canonicalize(found).unwrap(), pcd);
         // A directory of the pack that is not the Autoware map: none.

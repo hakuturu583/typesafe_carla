@@ -333,9 +333,9 @@ pub struct World {
     /// content pack's Autoware map (`occlusion.rs`), when it was loaded from
     /// one that has it. `sensor.other.obstacle` does not see through it.
     pub occlusion: Option<Arc<crate::occlusion::Occlusion>>,
-    /// The point cloud maps read, by file, so that loading a map again does
-    /// not read its point cloud again.
-    occlusions: HashMap<PathBuf, Arc<crate::occlusion::Occlusion>>,
+    /// The point cloud map [`Self::occlusion`] was read from, so that
+    /// reloading the map does not read it again.
+    occlusion_file: Option<PathBuf>,
     pub streams: Arc<Streams>,
     pub stream_port: u16,
     pub contacts: HashSet<(ActorId, ActorId)>,
@@ -523,13 +523,13 @@ fn body_mass(a: &Actor) -> f32 {
     }
 }
 
-/// Distance along a ray (origin, unit dir) to an actor's box inflated by `r`.
 /// A CARLA world location in the map frame the point cloud map is in
 /// (Autoware's: y flipped).
 fn map_frame(l: &Vec3) -> [f64; 3] {
     [l.x as f64, -(l.y as f64), l.z as f64]
 }
 
+/// Distance along a ray (origin, unit dir) to an actor's box inflated by `r`.
 fn ray_box(origin: &Vec3, dir: &Vec3, a: &Actor, r: f32) -> Option<f32> {
     let rot = Rotation {
         pitch: a.tf.rotation.pitch,
@@ -822,7 +822,7 @@ impl World {
             maps_dir,
             packs: vec![],
             occlusion: None,
-            occlusions: HashMap::new(),
+            occlusion_file: None,
             streams,
             stream_port,
             contacts: HashSet::new(),
@@ -1119,20 +1119,30 @@ impl World {
 
     /// The static background of the current map, when it is a mounted
     /// pack's map whose Autoware map has a point cloud map
-    /// (`occlusion::pack_pointcloud`); read once per file. A point cloud that
-    /// cannot be read is reported, and the map loads without one.
+    /// (`PackMap::autoware`) in CARLA's frame; the current one's kept when
+    /// it is the same file. A point cloud that cannot be read is reported,
+    /// and the map loads without one.
     fn pack_occlusion(&mut self) -> Option<Arc<crate::occlusion::Occlusion>> {
         let current = self.map_name.trim_start_matches('/');
-        let (pack, m) = self.packs.iter().filter(|p| p.mounted).find_map(|p| {
-            p.maps
-                .iter()
-                .find(|m| m.package.trim_start_matches('/') == current)
-                .map(|m| (p, m))
-        })?;
-        let pcd = crate::occlusion::pack_pointcloud(&pack.path, &m.name)?;
-        if let Some(o) = self.occlusions.get(&pcd) {
-            return Some(o.clone());
+        let m = self
+            .packs
+            .iter()
+            .filter(|p| p.mounted)
+            .flat_map(|p| &p.maps)
+            .find(|m| m.package.trim_start_matches('/') == current)?;
+        let autoware = m.autoware.as_ref()?;
+        if !autoware.in_carla_frame() {
+            eprintln!(
+                "mini-carla: {}: no static background: its Autoware map's projector is not Local",
+                m.name
+            );
+            return None;
         }
+        let pcd = autoware.pointcloud.clone();
+        if self.occlusion_file.as_ref() == Some(&pcd) && self.occlusion.is_some() {
+            return self.occlusion.clone();
+        }
+        self.occlusion_file = None;
         match crate::occlusion::Occlusion::from_files(std::slice::from_ref(&pcd)) {
             Ok(o) => {
                 eprintln!(
@@ -1141,9 +1151,8 @@ impl World {
                     pcd.display(),
                     o.len()
                 );
-                let o = Arc::new(o);
-                self.occlusions.insert(pcd, o.clone());
-                Some(o)
+                self.occlusion_file = Some(pcd);
+                Some(Arc::new(o))
             }
             Err(e) => {
                 eprintln!("mini-carla: {}: no static background: {e}", m.name);
@@ -1968,14 +1977,6 @@ impl World {
                     let origin = a.tf.location;
                     let dir = a.tf.rotation.forward();
                     let reach = m.distance + m.hit_radius;
-                    // Where the ray meets the static background, if it does:
-                    // nothing beyond is seen.
-                    let wall = self.occlusion.as_ref().and_then(|o| {
-                        let end = origin.add(
-                            &dir.scale(m.distance + 1.0 + crate::occlusion::END_CLEARANCE_M as f32),
-                        );
-                        o.first_blocked(map_frame(&origin), map_frame(&end))
-                    });
                     let mut best: Option<(f32, ActorId)> = None;
                     for o in self.actors.values() {
                         if o.id == a.parent
@@ -1991,13 +1992,23 @@ impl World {
                             continue;
                         }
                         if let Some(t) = ray_box(&origin, &dir, o, m.hit_radius) {
-                            let hidden = wall.is_some_and(|w| t as f64 > w);
-                            if t <= m.distance && !hidden && best.is_none_or(|b| t < b.0) {
+                            if t <= m.distance && best.is_none_or(|b| t < b.0) {
                                 best = Some((t, o.id));
                             }
                         }
                     }
                     let Some((dist, other)) = best else { continue };
+                    // The static background, if any, hides the nearest actor
+                    // -- and every one beyond it -- when it stands before it.
+                    if let Some(o) = &self.occlusion {
+                        let end = origin
+                            .add(&dir.scale(dist + 1.0 + crate::occlusion::END_CLEARANCE_M as f32));
+                        if o.first_blocked(map_frame(&origin), map_frame(&end))
+                            .is_some_and(|w| w < dist as f64)
+                        {
+                            continue;
+                        }
+                    }
                     let self_actor = if a.parent != 0 { a.parent } else { a.id };
                     Value::Array(vec![
                         self.actor_value(&self.actors[&self_actor]),
@@ -2536,8 +2547,15 @@ mod tests {
             }
         }
         std::fs::write(auto.join("pointcloud_map.pcd"), pcd).unwrap();
+        // The pack is read when it is mounted.
+        let mut w = world();
+        w.mount_pack(pack.to_str().unwrap()).unwrap();
         w.load_map("Grid", true).unwrap();
         assert!(w.occlusion.is_some());
+        // Reloaded, the same background: not read again.
+        let first = w.occlusion.clone().unwrap();
+        w.load_map("Grid", true).unwrap();
+        assert!(Arc::ptr_eq(&first, w.occlusion.as_ref().unwrap()));
         // GridTown, not a pack's map: none.
         w.load_map("GridTown", true).unwrap();
         assert!(w.occlusion.is_none());
@@ -2871,6 +2889,7 @@ mod pack_tests {
                 name: "Town".into(),
                 package: format!("/{name}/Maps/Town"),
                 xodr: Some(xodr.to_path_buf()),
+                autoware: None,
             }],
         }
     }

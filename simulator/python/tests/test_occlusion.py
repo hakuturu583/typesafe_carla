@@ -63,6 +63,5 @@ def test_from_files_and_the_pack_lookup(tmp_path: Path) -> None:
     )
     pcd = occlusion.autoware_pointcloud(osm)
     assert pcd is not None and pcd.resolve() == (auto / "pointcloud_map.pcd").resolve()
-    assert occlusion.pack_pointcloud(pack, "Town") == pcd
     background = Occlusion.from_files([pcd])
     assert background.visible((0.0, 0.0, 1.2), [(10.0, 0.0, 1.3)]) == [False]

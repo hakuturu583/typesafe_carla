@@ -6,18 +6,11 @@ from pathlib import Path
 from typing import Optional, Sequence, Union
 
 __version__: str
-VOXEL_M: float
-OBSTACLE_MIN_HEIGHT_M: float
-OBSTACLE_MAX_HEIGHT_M: float
-OCCLUDER_MIN_SIZE_M: float
-GROUND_CELL_M: float
-END_CLEARANCE_M: float
 ASSET_FILE: str
 
 _Point = tuple[float, float, float]
 
 def serve(argv: Sequence[str]) -> int: ...
-def pack_pointcloud(pack_dir: Union[str, PathLike[str]], map: str) -> Optional[Path]: ...
 def autoware_pointcloud(path: Union[str, PathLike[str]]) -> Optional[Path]: ...
 
 class Occlusion:
