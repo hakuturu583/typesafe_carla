@@ -336,6 +336,9 @@ pub struct World {
     /// The point cloud map [`Self::occlusion`] was read from, so that
     /// reloading the map does not read it again.
     occlusion_file: Option<PathBuf>,
+    /// The `.xodr` file the current map was read from, when it was served
+    /// as one (a path, or `--maps-dir`'s `<Name>.xodr`), resolved.
+    map_file: Option<PathBuf>,
     pub streams: Arc<Streams>,
     pub stream_port: u16,
     pub contacts: HashSet<(ActorId, ActorId)>,
@@ -823,6 +826,7 @@ impl World {
             packs: vec![],
             occlusion: None,
             occlusion_file: None,
+            map_file: None,
             streams,
             stream_port,
             contacts: HashSet::new(),
@@ -979,6 +983,25 @@ impl World {
         Ok(())
     }
 
+    /// The `.xodr` file `name` is served as: `name` itself when it is the
+    /// path of one, else `--maps-dir`'s `<Name>.xodr`.
+    fn served_xodr(&self, name: &str) -> Option<PathBuf> {
+        let direct = PathBuf::from(name);
+        if direct.extension().map(|e| e == "xodr").unwrap_or(false) && direct.exists() {
+            return Some(direct);
+        }
+        let short = name
+            .rsplit('/')
+            .next()
+            .unwrap_or(name)
+            .trim_end_matches(".xodr");
+        if short.is_empty() || short == "GridTown" || short == "OpenDriveMap" {
+            return None;
+        }
+        let p = self.maps_dir.as_ref()?.join(format!("{short}.xodr"));
+        p.exists().then_some(p)
+    }
+
     /// Finds the OpenDRIVE of a map name ("Town01", "Carla/Maps/Town01", a path).
     pub fn resolve_map(&self, name: &str) -> Result<(String, String), String> {
         let short = name
@@ -999,17 +1022,9 @@ impl World {
                 None => Err("no OpenDRIVE has been sent (generate_opendrive_world)".into()),
             };
         }
-        let direct = PathBuf::from(name);
-        if direct.extension().map(|e| e == "xodr").unwrap_or(false) && direct.exists() {
-            let xml = std::fs::read_to_string(&direct).map_err(|e| e.to_string())?;
+        if let Some(p) = self.served_xodr(name) {
+            let xml = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
             return Ok((format!("Carla/Maps/{short}"), xml));
-        }
-        if let Some(dir) = &self.maps_dir {
-            let p = dir.join(format!("{short}.xodr"));
-            if p.exists() {
-                let xml = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
-                return Ok((format!("Carla/Maps/{short}"), xml));
-            }
         }
         // A mounted pack's map: by its package first, so that a qualified name
         // picks its own pack; else by short name, the pack mounted first.
@@ -1068,6 +1083,9 @@ impl World {
     pub fn load_map(&mut self, name: &str, reset_settings: bool) -> Result<(), String> {
         let (map_name, xml) = self.resolve_map(name)?;
         let map = OpenDrive::parse(&xml)?;
+        let map_file = self
+            .served_xodr(name)
+            .and_then(|p| std::fs::canonicalize(p).ok());
         // The recorder goes with the episode it records.
         self.recorder = None;
         for stream in self.actors.values().filter_map(|a| a.stream) {
@@ -1081,6 +1099,7 @@ impl World {
         self.traffic_managers.clear();
         self.map = map;
         self.map_name = map_name;
+        self.map_file = map_file;
         self.occlusion = self.pack_occlusion();
         self.episode_id = rng_next(&mut self.rng);
         if reset_settings {
@@ -1119,22 +1138,33 @@ impl World {
 
     /// The static background of the current map, when it is a mounted
     /// pack's map whose Autoware map has a point cloud map
-    /// (`PackMap::autoware`) in CARLA's frame; the current one's kept when
-    /// it is the same file. A point cloud that cannot be read is reported,
-    /// and the map loads without one.
+    /// (`PackMap::autoware`), or an `.xodr` served from a content pack's
+    /// Autoware map directory (its `<Map>.xodr` beside the Lanelet2 map;
+    /// [`crate::occlusion::autoware_map_at`]), in CARLA's frame; the current
+    /// one's kept when it is the same file. A point cloud that cannot be read
+    /// is reported, and the map loads without one.
     fn pack_occlusion(&mut self) -> Option<Arc<crate::occlusion::Occlusion>> {
         let current = self.map_name.trim_start_matches('/');
-        let m = self
+        let (name, autoware) = match self
             .packs
             .iter()
             .filter(|p| p.mounted)
             .flat_map(|p| &p.maps)
-            .find(|m| m.package.trim_start_matches('/') == current)?;
-        let autoware = m.autoware.as_ref()?;
+            .find(|m| m.package.trim_start_matches('/') == current)
+        {
+            Some(m) => (m.name.clone(), m.autoware.clone()?),
+            None => {
+                let file = self.map_file.as_ref()?;
+                let autoware = crate::occlusion::autoware_map_at(file)?;
+                (
+                    current.rsplit('/').next().unwrap_or(current).to_string(),
+                    autoware,
+                )
+            }
+        };
         if !autoware.in_carla_frame() {
             eprintln!(
-                "mini-carla: {}: no static background: its Autoware map's projector is not Local",
-                m.name
+                "mini-carla: {name}: no static background: its Autoware map's projector is not Local"
             );
             return None;
         }
@@ -1146,8 +1176,7 @@ impl World {
         match crate::occlusion::Occlusion::from_files(std::slice::from_ref(&pcd)) {
             Ok(o) => {
                 eprintln!(
-                    "mini-carla: static background of {} from {} ({} occupied voxels)",
-                    m.name,
+                    "mini-carla: static background of {name} from {} ({} occupied voxels)",
                     pcd.display(),
                     o.len()
                 );
@@ -1155,7 +1184,7 @@ impl World {
                 Some(Arc::new(o))
             }
             Err(e) => {
-                eprintln!("mini-carla: {}: no static background: {e}", m.name);
+                eprintln!("mini-carla: {name}: no static background: {e}");
                 None
             }
         }
@@ -2559,6 +2588,28 @@ mod tests {
         // GridTown, not a pack's map: none.
         w.load_map("GridTown", true).unwrap();
         assert!(w.occlusion.is_none());
+
+        // Not mounted: an .xodr served from the pack's Autoware map
+        // directory has it too, given as a path or linked into --maps-dir.
+        let xodr = auto.join("Grid.xodr");
+        std::fs::copy(pack.join("Content/Grid.xodr"), &xodr).unwrap();
+        let mut w = world();
+        w.load_map(xodr.to_str().unwrap(), true).unwrap();
+        assert!(w.occlusion.is_some());
+        let served = pack.with_extension("maps");
+        std::fs::create_dir_all(&served).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&xodr, served.join("Served.xodr")).unwrap();
+            let mut w = World::new(Arc::new(Streams::default()), 2001, Some(served.clone()), 7);
+            w.load_map("Served", true).unwrap();
+            assert!(w.occlusion.is_some());
+            // The one beside it, outside the Autoware map directory: none.
+            std::fs::copy(&xodr, served.join("Plain.xodr")).unwrap();
+            w.load_map("Plain", true).unwrap();
+            assert!(w.occlusion.is_none());
+        }
+        std::fs::remove_dir_all(&served).ok();
         std::fs::remove_dir_all(&pack).ok();
     }
 
