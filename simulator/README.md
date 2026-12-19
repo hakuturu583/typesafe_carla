@@ -182,7 +182,12 @@ and lists it in `Content/Config/roadgen_asset.json`, the map's `autoware`
 format (`pointcloud_map` in its `files`, else `pointcloud_map.pcd` in its
 folder), as roadgen's `carla_pack_assets` writes it; the pack is read when it
 is mounted. Loading that map reads the point cloud (not again when the same
-map is reloaded) as the map's **static background**
+map is reloaded) as the map's **static background**. So does an `.xodr`
+served from that Autoware map directory without mounting the pack -- a path
+given to `load_world`, or a `--maps-dir` `<Name>.xodr` linked to it --
+whose pack is found by walking up from where the file (the link followed)
+lies: a pack roadgen wrote, its OpenDRIVE beside the Lanelet2 map, runs with
+its background without being cooked for CARLA
 (`src/occlusion.rs`), and `sensor.other.obstacle` does not see through it, as
 CARLA's does not see through the meshes: an actor behind a building is not
 detected. The point cloud is in the Autoware map frame, which is CARLA's with

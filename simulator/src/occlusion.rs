@@ -415,12 +415,19 @@ fn autoware_entry(pack_dir: &Path, entry: &serde_json::Value) -> Option<Autoware
 }
 
 /// The point cloud map of the Autoware map directory that `path` (the
-/// directory, or a file in it such as its `lanelet2_map.osm`) is: found by
-/// walking up to the content pack holding it (its `carla-pack.json`) and
-/// looking the directory up among the `autoware` formats of the pack's
-/// [`ASSET_FILE`]. `None` for anything else: a map that is not a content
-/// pack's Autoware map has no static background.
+/// directory, or a file in it such as its `lanelet2_map.osm`) is
+/// ([`autoware_map_at`]). `None` for anything else: a map that is not a
+/// content pack's Autoware map has no static background.
 pub fn autoware_pointcloud(path: &Path) -> Option<PathBuf> {
+    autoware_map_at(path).map(|m| m.pointcloud)
+}
+
+/// The Autoware map directory that `path` (the directory, or a file in it)
+/// is, with a point cloud map: found by walking up to the content pack
+/// holding it (its `carla-pack.json`) and looking the directory up among the
+/// `autoware` formats of the pack's [`ASSET_FILE`]. A file that is a link is
+/// taken where it sits; resolve it first to look where it points.
+pub fn autoware_map_at(path: &Path) -> Option<AutowareMap> {
     // The directory, resolved -- not a file in it, which may be a link to a
     // file elsewhere.
     let dir = if path.is_dir() {
@@ -434,7 +441,7 @@ pub fn autoware_pointcloud(path: &Path) -> Option<PathBuf> {
             return autoware_maps(p)
                 .into_iter()
                 .find(|(_, m)| std::fs::canonicalize(&m.dir).ok().as_deref() == Some(dir.as_path()))
-                .map(|(_, m)| m.pointcloud);
+                .map(|(_, m)| m);
         }
         pack = p.parent();
     }
