@@ -984,12 +984,10 @@ impl World {
     }
 
     /// The `.xodr` file `name` is served as: `name` itself when it is the
-    /// path of one, else `--maps-dir`'s `<Name>.xodr`.
+    /// path of one, else `--maps-dir`'s `<Name>.xodr`; `None` for the names
+    /// [`Self::resolve_map`] serves itself (GridTown, OpenDriveMap), whatever
+    /// file they name.
     fn served_xodr(&self, name: &str) -> Option<PathBuf> {
-        let direct = PathBuf::from(name);
-        if direct.extension().map(|e| e == "xodr").unwrap_or(false) && direct.exists() {
-            return Some(direct);
-        }
         let short = name
             .rsplit('/')
             .next()
@@ -997,6 +995,10 @@ impl World {
             .trim_end_matches(".xodr");
         if short.is_empty() || short == "GridTown" || short == "OpenDriveMap" {
             return None;
+        }
+        let direct = PathBuf::from(name);
+        if direct.extension().map(|e| e == "xodr").unwrap_or(false) && direct.exists() {
+            return Some(direct);
         }
         let p = self.maps_dir.as_ref()?.join(format!("{short}.xodr"));
         p.exists().then_some(p)
@@ -2609,6 +2611,14 @@ mod tests {
             w.load_map("Plain", true).unwrap();
             assert!(w.occlusion.is_none());
         }
+        // A file named as a map the simulator serves itself loads that map,
+        // without the background.
+        let grid = auto.join("GridTown.xodr");
+        std::fs::copy(&xodr, &grid).unwrap();
+        let mut w = world();
+        w.load_map(grid.to_str().unwrap(), true).unwrap();
+        assert_eq!(w.map_name, "Carla/Maps/GridTown");
+        assert!(w.occlusion.is_none());
         std::fs::remove_dir_all(&served).ok();
         std::fs::remove_dir_all(&pack).ok();
     }
