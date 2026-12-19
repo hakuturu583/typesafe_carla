@@ -1,7 +1,7 @@
 [package]
 name = "mini-carla-python"
 # Kept equal to mini-carla's (tools/bump_version.py): the wheel's version.
-version = "1.4.0"
+version = "1.5.0"
 edition = "2021"
 description = "mini-carla's Python extension (mini_carla._native): the simulator, run in the interpreter's process, and its static background"
 license = "MIT"
