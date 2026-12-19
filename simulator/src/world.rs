@@ -329,6 +329,13 @@ pub struct World {
     pub maps_dir: Option<PathBuf>,
     /// Content packs known to the server, mounted or not (`content.rs`).
     pub packs: Vec<crate::content::Pack>,
+    /// The static background of the current map: the point cloud map of a
+    /// content pack's Autoware map (`occlusion.rs`), when it was loaded from
+    /// one that has it. `sensor.other.obstacle` does not see through it.
+    pub occlusion: Option<Arc<crate::occlusion::Occlusion>>,
+    /// The point cloud map [`Self::occlusion`] was read from, so that
+    /// reloading the map does not read it again.
+    occlusion_file: Option<PathBuf>,
     pub streams: Arc<Streams>,
     pub stream_port: u16,
     pub contacts: HashSet<(ActorId, ActorId)>,
@@ -514,6 +521,12 @@ fn body_mass(a: &Actor) -> f32 {
         Kind::Vehicle(v) => v.mass,
         _ => WALKER_MASS,
     }
+}
+
+/// A CARLA world location in the map frame the point cloud map is in
+/// (Autoware's: y flipped).
+fn map_frame(l: &Vec3) -> [f64; 3] {
+    [l.x as f64, -(l.y as f64), l.z as f64]
 }
 
 /// Distance along a ray (origin, unit dir) to an actor's box inflated by `r`.
@@ -808,6 +821,8 @@ impl World {
             custom_opendrive: None,
             maps_dir,
             packs: vec![],
+            occlusion: None,
+            occlusion_file: None,
             streams,
             stream_port,
             contacts: HashSet::new(),
@@ -1066,6 +1081,7 @@ impl World {
         self.traffic_managers.clear();
         self.map = map;
         self.map_name = map_name;
+        self.occlusion = self.pack_occlusion();
         self.episode_id = rng_next(&mut self.rng);
         if reset_settings {
             self.settings = EpisodeSettings::default();
@@ -1099,6 +1115,50 @@ impl World {
         self.bump_static_version();
         self.map_changed = true;
         Ok(())
+    }
+
+    /// The static background of the current map, when it is a mounted
+    /// pack's map whose Autoware map has a point cloud map
+    /// (`PackMap::autoware`) in CARLA's frame; the current one's kept when
+    /// it is the same file. A point cloud that cannot be read is reported,
+    /// and the map loads without one.
+    fn pack_occlusion(&mut self) -> Option<Arc<crate::occlusion::Occlusion>> {
+        let current = self.map_name.trim_start_matches('/');
+        let m = self
+            .packs
+            .iter()
+            .filter(|p| p.mounted)
+            .flat_map(|p| &p.maps)
+            .find(|m| m.package.trim_start_matches('/') == current)?;
+        let autoware = m.autoware.as_ref()?;
+        if !autoware.in_carla_frame() {
+            eprintln!(
+                "mini-carla: {}: no static background: its Autoware map's projector is not Local",
+                m.name
+            );
+            return None;
+        }
+        let pcd = autoware.pointcloud.clone();
+        if self.occlusion_file.as_ref() == Some(&pcd) && self.occlusion.is_some() {
+            return self.occlusion.clone();
+        }
+        self.occlusion_file = None;
+        match crate::occlusion::Occlusion::from_files(std::slice::from_ref(&pcd)) {
+            Ok(o) => {
+                eprintln!(
+                    "mini-carla: static background of {} from {} ({} occupied voxels)",
+                    m.name,
+                    pcd.display(),
+                    o.len()
+                );
+                self.occlusion_file = Some(pcd);
+                Some(Arc::new(o))
+            }
+            Err(e) => {
+                eprintln!("mini-carla: {}: no static background: {e}", m.name);
+                None
+            }
+        }
     }
 
     fn create_traffic_lights(&mut self) {
@@ -1938,6 +1998,17 @@ impl World {
                         }
                     }
                     let Some((dist, other)) = best else { continue };
+                    // The static background, if any, hides the nearest actor
+                    // -- and every one beyond it -- when it stands before it.
+                    if let Some(o) = &self.occlusion {
+                        let end = origin
+                            .add(&dir.scale(dist + 1.0 + crate::occlusion::END_CLEARANCE_M as f32));
+                        if o.first_blocked(map_frame(&origin), map_frame(&end))
+                            .is_some_and(|w| w < dist as f64)
+                        {
+                            continue;
+                        }
+                    }
                     let self_actor = if a.parent != 0 { a.parent } else { a.id };
                     Value::Array(vec![
                         self.actor_value(&self.actors[&self_actor]),
@@ -2439,6 +2510,107 @@ mod tests {
     }
 
     #[test]
+    fn a_pack_s_autoware_point_cloud_is_the_static_background() {
+        let pack = std::env::temp_dir().join(format!("mc-bg-pack-{}", std::process::id()));
+        let auto = pack.join("Content/HDMaps/Grid/autoware");
+        std::fs::create_dir_all(&auto).unwrap();
+        std::fs::create_dir_all(pack.join("Content/Config")).unwrap();
+        std::fs::write(
+            pack.join("Content/Grid.xodr"),
+            crate::gridmap::generate(&Default::default()),
+        )
+        .unwrap();
+        std::fs::write(
+            pack.join("carla-pack.json"),
+            r#"{"name": "GridPack", "maps": [{"name": "Grid", "xodr": "Grid.xodr"}]}"#,
+        )
+        .unwrap();
+        let mut w = world();
+        w.mount_pack(pack.to_str().unwrap()).unwrap();
+        // A pack without an Autoware map: no background.
+        w.load_map("Grid", true).unwrap();
+        assert!(w.occlusion.is_none());
+        std::fs::write(
+            pack.join(crate::occlusion::ASSET_FILE),
+            r#"{"schema": 1, "maps": {"Grid": {"formats": {"autoware": {"type": "directory",
+               "path": "Content/HDMaps/Grid/autoware"}}}}}"#,
+        )
+        .unwrap();
+        let mut pcd = b"VERSION 0.7\nFIELDS x y z\nSIZE 4 4 4\nTYPE F F F\nCOUNT 1 1 1\n\
+                        WIDTH 64\nHEIGHT 1\nPOINTS 64\nDATA binary\n"
+            .to_vec();
+        for i in 0..8 {
+            for k in 0..8 {
+                for v in [10.0f32 + 0.25 * i as f32, 0.0, 0.25 * k as f32] {
+                    pcd.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+        }
+        std::fs::write(auto.join("pointcloud_map.pcd"), pcd).unwrap();
+        // The pack is read when it is mounted.
+        let mut w = world();
+        w.mount_pack(pack.to_str().unwrap()).unwrap();
+        w.load_map("Grid", true).unwrap();
+        assert!(w.occlusion.is_some());
+        // Reloaded, the same background: not read again.
+        let first = w.occlusion.clone().unwrap();
+        w.load_map("Grid", true).unwrap();
+        assert!(Arc::ptr_eq(&first, w.occlusion.as_ref().unwrap()));
+        // GridTown, not a pack's map: none.
+        w.load_map("GridTown", true).unwrap();
+        assert!(w.occlusion.is_none());
+        std::fs::remove_dir_all(&pack).ok();
+    }
+
+    #[test]
+    fn the_obstacle_sensor_does_not_see_through_the_static_background() {
+        let mut w = world();
+        let cone = cone_at(&mut w, 36.0);
+        let tf = Transform {
+            location: Vec3::new(30.0, 1.75, 0.0),
+            rotation: Rotation::default(),
+        };
+        let car = w.spawn(desc("vehicle.ue4.audi.tt"), tf, 0).unwrap();
+        let sensor = w
+            .spawn(
+                desc_with("sensor.other.obstacle", &[("distance", "10")]),
+                Transform::at(Vec3::new(0.0, 0.0, 0.5), 0.0),
+                car,
+            )
+            .unwrap();
+        let stream = w.actors[&sensor].stream.unwrap();
+        w.streams
+            .subscribe_local(stream, 1, std::sync::Arc::new(|_: &[u8]| {}));
+        let ground = w.ground_z(34.0, 1.75, 0.0) as f64;
+        // A wall across the lane at x = 34, between the car and the cone,
+        // in the map frame (y flipped), on ground around it.
+        let mut points = vec![];
+        for i in 0..40 {
+            for j in 0..40 {
+                points.push([20.0 + i as f64, -20.0 + j as f64, ground]);
+            }
+        }
+        for j in 0..80 {
+            for k in 0..16 {
+                points.push([
+                    34.0,
+                    -1.75 - 10.0 + j as f64 * 0.25,
+                    ground + k as f64 * 0.25,
+                ]);
+            }
+        }
+        w.occlusion = Some(Arc::new(crate::occlusion::Occlusion::from_points(&points)));
+        w.tick();
+        assert!(
+            !w.take_outbox().iter().any(|(s, _)| *s == stream),
+            "{cone} seen through the wall"
+        );
+        w.occlusion = None;
+        w.tick();
+        assert!(w.take_outbox().iter().any(|(s, _)| *s == stream));
+    }
+
+    #[test]
     fn a_mesh_prop_takes_a_known_mesh_s_box_scaled() {
         let mut w = world();
         let at = Transform::default();
@@ -2717,6 +2889,7 @@ mod pack_tests {
                 name: "Town".into(),
                 package: format!("/{name}/Maps/Town"),
                 xodr: Some(xodr.to_path_buf()),
+                autoware: None,
             }],
         }
     }

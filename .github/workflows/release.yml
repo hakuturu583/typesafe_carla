@@ -253,7 +253,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add python/typesafe_carla/__init__.py \
             simulator/Cargo.toml simulator/Cargo.lock simulator/python/mini_carla/__init__.py \
-            simulator/wasm/Cargo.toml simulator/capi/Cargo.toml
+            simulator/wasm/Cargo.toml simulator/capi/Cargo.toml simulator/pyext/Cargo.toml
           git commit -m "chore(release): ${TAG}"
           git tag -a "${TAG}" -m "Release ${TAG}" -m "${NOTES//\`/}"
           git push origin "HEAD:main"
@@ -564,7 +564,9 @@ jobs:
 
   mini-carla:
     # The CARLA-compatible simulator (simulator/): a maturin wheel per
-    # architecture, holding the Rust executable and the Python launcher, with
+    # architecture, holding the PyO3 extension (simulator/pyext: the
+    # simulator, which the `mini-carla` script runs, and its static
+    # background) and the Python launcher, with
     # the release's version (tools/bump_version.py keeps simulator/Cargo.toml
     # equal to it); the sdist once.
     name: mini-carla (${{ matrix.arch.name }})
@@ -616,6 +618,8 @@ jobs:
           assert mini_carla.__version__ == os.environ["VERSION"], (mini_carla.__version__, os.environ["VERSION"])
           with mini_carla.Simulator(port=0, sync=True, fixed_delta=0.05) as sim:
               print(sim, sim.read_log().strip())
+          from mini_carla.occlusion import Occlusion
+          assert len(Occlusion.from_points([(0.0, 0.0, 0.0)])) == 0
           PY
       - uses: actions/upload-artifact@v4
         with: { name: "dist-mini-carla-${{ matrix.arch.name }}", path: simulator/dist/* }

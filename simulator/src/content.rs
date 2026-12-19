@@ -218,6 +218,9 @@ pub struct PackMap {
     pub package: String,
     /// The map's OpenDRIVE file, if the manifest names one.
     pub xodr: Option<PathBuf>,
+    /// The map's Autoware map with its point cloud map, if the pack's
+    /// `roadgen_asset.json` lists one (`occlusion::autoware_maps`).
+    pub autoware: Option<crate::occlusion::AutowareMap>,
 }
 
 #[derive(Clone, Debug)]
@@ -266,6 +269,7 @@ impl Pack {
                 manifest.display()
             ));
         }
+        let mut autoware = crate::occlusion::autoware_maps(&dir);
         let mut maps = vec![];
         for m in json
             .get("maps")
@@ -285,10 +289,15 @@ impl Pack {
                 x if x.is_empty() => None,
                 x => Some(dir.join("Content").join(x)),
             };
+            let autoware = autoware
+                .iter()
+                .position(|(n, _)| *n == map_name)
+                .map(|i| autoware.swap_remove(i).1);
             maps.push(PackMap {
                 name: map_name,
                 package,
                 xodr,
+                autoware,
             });
         }
         let dir = std::fs::canonicalize(&dir).unwrap_or(dir);

@@ -19,10 +19,16 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 
+[project.scripts]
+# The simulator, run by the extension (mini_carla._native.serve): one build
+# for the command and the library.
+mini-carla = "mini_carla._cli:entry"
+
 [tool.maturin]
-# Ships the Rust executable (mini-carla) in the wheel's scripts and
-# the Python launcher package beside it.
-bindings = "bin"
+# A PyO3 extension (pyext/: mini_carla._native, the whole simulator and its
+# static background, src/occlusion.rs) beside the Python launcher package.
+bindings = "pyo3"
+manifest-path = "pyext/Cargo.toml"
 python-source = "python"
-module-name = "mini_carla"
+module-name = "mini_carla._native"
 strip = true

@@ -8,8 +8,9 @@ scikit-build-core), and mini-carla's, which is released with the same version:
 `simulator/Cargo.toml` (the crate, and through maturin the wheel), its entry
 in `simulator/Cargo.lock`, and its Python launcher's `__version__` -- and
 mini-carla-wasm's (`simulator/wasm/Cargo.toml`, the same lock file), the
-browser build of the same simulator, and mini-carla-capi's
-(`simulator/capi/Cargo.toml`), its in-process C ABI. The auto-release job calls this rather than editing by hand.
+browser build of the same simulator, mini-carla-capi's
+(`simulator/capi/Cargo.toml`), its in-process C ABI, and mini-carla-python's
+(`simulator/pyext/Cargo.toml`), the extension the wheel is built from. The auto-release job calls this rather than editing by hand.
 
     tools/bump_version.py patch          # 0.1.0 -> 0.1.1
     tools/bump_version.py minor          # 0.1.0 -> 0.2.0
@@ -46,6 +47,12 @@ VERSIONS = (
     (
         Path("simulator/Cargo.lock"),
         re.compile(r'(name = "mini-carla-capi"\nversion = )"([^"]+)"'),
+    ),
+    # The wheel's version: maturin builds it from the extension crate.
+    (Path("simulator/pyext/Cargo.toml"), re.compile(r'(?m)^(version = )"([^"]+)"')),
+    (
+        Path("simulator/Cargo.lock"),
+        re.compile(r'(name = "mini-carla-python"\nversion = )"([^"]+)"'),
     ),
 )
 VERSION_FILES = tuple(rel for rel, _ in VERSIONS)

@@ -20,11 +20,14 @@
 //! give it its map as text (`World::load_opendrive`).
 
 pub mod blueprints;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod cli;
 pub mod clock;
 pub mod content;
 pub mod geo;
 pub mod gridmap;
 pub mod msg;
+pub mod occlusion;
 pub mod odr;
 pub mod powertrain;
 pub mod recorder;
