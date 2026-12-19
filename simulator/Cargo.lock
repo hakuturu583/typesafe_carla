@@ -285,7 +285,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mini-carla"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "rmpv",
  "serde_json",
@@ -296,7 +296,7 @@ dependencies = [
 
 [[package]]
 name = "mini-carla-capi"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "mini-carla",
  "rmpv",
@@ -304,7 +304,7 @@ dependencies = [
 
 [[package]]
 name = "mini-carla-python"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "mini-carla",
  "pyo3",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "mini-carla-wasm"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "mini-carla",
  "rmpv",

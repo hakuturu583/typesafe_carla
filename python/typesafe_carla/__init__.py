@@ -6,4 +6,4 @@ LibCarla through a C ABI (``libtypesafe_carla_ffi``, loaded with ctypes);
 :mod:`typesafe_carla.paths` locates that native library.
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
