@@ -23,7 +23,7 @@ vehicle model reduced to one axis ([Vehicle dynamics](#vehicle-dynamics)).
 | Walkers | `WalkerControl`, and server-side navigation for `controller.ai.walker` (start/go_to_location/set_max_speed/stop, random sidewalk destinations) |
 | Traffic lights | From the map's signals (`1000001`), grouped per junction, cycling green → yellow → all-red; set state/times, freeze, reset, group queries; a vehicle reports the light whose trigger box its bounding box overlaps (`is_at_traffic_light`). The box is CARLA's (`UTrafficLightComponent::InitializeSign`): 3 m long, half the lane wide, centred 3 m of reference-line `s` before the signal (before the end of the lane into the junction for a signal in it), held within the lane. On a left-hand-traffic road, CARLA 1.0 and ue5-dev step by the lane's sign, which puts the box at the stop line, and ue58-dev steps against travel: `--carla-ref` (default `$TYPESAFE_CARLA_CARLA_REF`, else `ue58-dev`) picks which |
 | Stop signs | From the map's signals (`206`), with CARLA's box (the traffic light's): a vehicle that enters it reads a red light (not at a traffic light) for 2 s, then green, so the Traffic Manager stops and goes on |
-| Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle`, `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side). GNSS reads the map's `<geoReference>` and `<offset>` as LibCarla does (`GeoReferenceParser`, `geom::GeoProjection`): `tmerc` (with `+k`, `+x_0`, `+y_0`; not `+k_0`), `utm`, `merc` and `lcc` on the ellipsoid given, matching the client's `Map.transform_to_geolocation`. The refs differ, and `--carla-ref` picks which: ue58-dev and 1.0 negate CARLA's y into the northing, ue5-dev does not (its latitudes grow southwards), 1.0 negates it again before a UTM offset, and 0.10.0 adds metres to `+lat_0` / `+lon_0` on a scaled Mercator |
+| Sensors | Bounding-box based: `sensor.other.collision`, `sensor.other.obstacle` (which does not see through a content pack's Autoware point cloud map: [The static background](#the-static-background-a-packs-point-cloud-map)), `sensor.other.gnss`, `sensor.other.imu`, `sensor.other.lane_invasion` (client-side). GNSS reads the map's `<geoReference>` and `<offset>` as LibCarla does (`GeoReferenceParser`, `geom::GeoProjection`): `tmerc` (with `+k`, `+x_0`, `+y_0`; not `+k_0`), `utm`, `merc` and `lcc` on the ellipsoid given, matching the client's `Map.transform_to_geolocation`. The refs differ, and `--carla-ref` picks which: ue58-dev and 1.0 negate CARLA's y into the northing, ue5-dev does not (its latitudes grow southwards), 1.0 negates it again before a UTM offset, and 0.10.0 adds metres to `+lat_0` / `+lon_0` on a scaled Mercator |
 | Recorder | `start_recorder` writes CARLA 1.0's recorder files, and `show_recorder_file_info`, `show_recorder_collisions` and `show_recorder_actors_blocked` read them (and CARLA's) back as CARLA's text ([Recorder](#recorder)) |
 | Not supported | Anything that needs rendering — cameras, LiDAR, radar, G-buffers, textures. Spawning a camera, LiDAR or radar fails, or, with `--rendering-sensors warn` (`MINI_CARLA_RENDERING_SENSORS=warn`), gives a warning and a sensor that never sends data ([Rendering sensors](#rendering-sensors)). Also the replayer (`replay_file`) |
 
@@ -173,12 +173,52 @@ works unchanged. Base release, platform and the cooked containers are not
 checked: a pack built for any CARLA release mounts. A map without an `xodr`
 in the manifest cannot be loaded.
 
+### The static background: a pack's point cloud map
+
+mini-carla has no meshes, so buildings, walls and trees are not there -- except
+for a content pack built for Autoware. Such a pack carries its map's Autoware
+map directory (Lanelet2 map, `map_projector_info.yaml`, `pointcloud_map.pcd`)
+and lists it in `Content/Config/roadgen_asset.json`, the map's `autoware`
+format (`pointcloud_map` in its `files`, else `pointcloud_map.pcd` in its
+folder), as roadgen's `carla_pack_assets` writes it. Loading that map reads the
+point cloud (once per file) as the map's **static background**
+(`src/occlusion.rs`), and `sensor.other.obstacle` does not see through it, as
+CARLA's does not see through the meshes: an actor behind a building is not
+detected. The point cloud is in the Autoware map frame, CARLA's with y flipped.
+Any other map, or a pack without one, has no background, and nothing changes.
+
+The background is occupied voxels: the ground is the lowest point of each 4 m
+cell, a point 0.5 m to 3 m above it occupies its 0.5 m voxel, and a group of
+touching occupied cells smaller than 2 m (a pole, a post, a sign box, a tree
+trunk) is dropped. A line of sight is blocked by an occupied voxel on it, but
+for the metre next to either end. `PCD` files `DATA ascii` and `binary` are
+read; `binary_compressed` is refused (the map loads without a background, with
+a message).
+
+The same model is in the wheel for Python (`mini_carla.occlusion`), for a host
+that measures what a road user sees from the same point cloud --
+autoware_carla_scenario's route search does, for its blind corners:
+
+```python
+from mini_carla.occlusion import Occlusion, autoware_pointcloud
+
+pcd = autoware_pointcloud("TownPack/Content/HDMaps/Town/autoware/lanelet2_map.osm")
+background = Occlusion.from_files([pcd])                # None: not a pack's Autoware map
+background.visible((x, y, 1.2), [(tx, ty, 1.3)])        # [True] / [False], map frame
+background.first_blocked((x, y, 1.2), (tx, ty, 1.3))    # metres to the first voxel, or None
+```
+
 ## Python launcher
 
 ```sh
-pip install mini-carla         # Linux x86_64 / aarch64 wheels, with the executable
+pip install mini-carla         # Linux x86_64 / aarch64 wheels
 pip install ./simulator        # from a checkout: builds the wheel with maturin (needs cargo)
 ```
+
+The wheel is a PyO3 extension (`pyext/`, `mini_carla._native`) holding the
+whole simulator: the `mini-carla` command it installs is a Python script that
+runs it in its process (`mini_carla._native.serve`), and `mini_carla.occlusion`
+is the static background beside it.
 
 Its version is typesafe-carla's: both are released together
 (`tools/bump_version.py` sets them all).
@@ -277,8 +317,12 @@ destroyed, and a file ending in a frame's end prints its blank line twice.
   control and props: `data/carla-1.0-blueprints.json`, written by
   `tools/carla_blueprints.py` and `tools/carla_props_from_content.py`).
 - `src/recorder.rs` — CARLA's recorder files and their queries.
+- `src/occlusion.rs` — the static background, from a content pack's Autoware
+  point cloud map ([The static background](#the-static-background-a-packs-point-cloud-map)).
+- `src/cli.rs` — the command line, which the executable (`src/main.rs`) and
+  the Python extension (`pyext/`, `mini_carla._native.serve`) run.
 - `src/lib.rs` — all of the above as the `mini_carla` library, which the
-  executable (`src/main.rs`) serves and other hosts can drive directly.
+  executable serves and other hosts can drive directly.
 
 ```sh
 cargo test --workspace

@@ -84,6 +84,16 @@ jobs:
       - run: cargo test --workspace
       - name: The library without its network features
         run: cargo test --lib --no-default-features
+      - name: The wheel (PyO3 extension) and its Python tests
+        run: |
+          set -euo pipefail
+          pip install --quiet maturin
+          maturin build --release --out /tmp/mcwheel
+          python -m venv /tmp/mcvenv
+          /tmp/mcvenv/bin/pip install --quiet /tmp/mcwheel/*.whl pytest msgpack
+          /tmp/mcvenv/bin/mini-carla --help > /dev/null
+          # From outside the source tree, so the installed package is tested.
+          cd /tmp && /tmp/mcvenv/bin/python -m pytest -q "$GITHUB_WORKSPACE/simulator/python/tests"
       - name: Build for wasm32-unknown-unknown
         run: |
           cargo build --lib --no-default-features --target wasm32-unknown-unknown
